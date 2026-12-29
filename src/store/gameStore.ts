@@ -19,7 +19,7 @@ import type { ActionError, ActionResult, EventOutcome, GameState } from '../type
 export const SAVE_KEY = 'interet-compose-save';
 
 /** À augmenter quand GameState change de forme, en complétant `upgradeSave`. */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 /** Résultat du dernier choix, à raconter au joueur. */
 export interface ResolvedEvent {
@@ -55,7 +55,7 @@ interface GameStore {
 const createNewGame = (): GameState => createInitialState(Math.floor(Math.random() * 2 ** 32));
 
 /** Version 1 → 2 : ajoute les entreprises et le prix des actifs apparus depuis. */
-function upgradeSave(game: GameState): GameState {
+function addLevelFour(game: GameState): GameState {
   const { prices } = createInitialState(0).market;
   return {
     ...game,
@@ -70,12 +70,22 @@ function upgradeSave(game: GameState): GameState {
   };
 }
 
+/** Convertit une ancienne sauvegarde ; renvoie undefined si sa version est inconnue. */
+function upgradeSave(game: GameState, version: number): GameState | undefined {
+  if (version !== 1 && version !== 2) {
+    return undefined;
+  }
+  // Version 2 → 3 : les mois passés n'étaient pas enregistrés, les courbes partent d'aujourd'hui.
+  return { ...(version === 1 ? addLevelFour(game) : game), history: [] };
+}
+
 /** Une sauvegarde abîmée, ou faite avec d'autres actifs, bloquerait le moteur. */
 function isUsableSave(game: Partial<GameState> | undefined): game is GameState {
   return (
     Number.isInteger(game?.month) &&
     Number.isFinite(game?.cash) &&
     Array.isArray(game?.businesses) &&
+    Array.isArray(game?.history) &&
     GAME_DATA.assets.every(
       (asset) =>
         !('initialPrice' in asset) || Number.isFinite(game?.market?.prices?.[asset.id]),
@@ -138,7 +148,7 @@ export const useGameStore = create<GameStore>()(
       partialize: ({ game }) => ({ game }),
       migrate: (saved, version) => {
         const { game } = (saved ?? {}) as { game?: GameState };
-        return { game: version === 1 && game?.market ? upgradeSave(game) : undefined };
+        return { game: game?.market && upgradeSave(game, version) };
       },
       merge: (saved, current) => {
         const game = (saved as { game?: Partial<GameState> } | undefined)?.game;

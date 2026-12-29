@@ -27,13 +27,13 @@ export function SaleConfirmation({
   const [isConfirming, setIsConfirming] = useState(false);
   if (!isConfirming) {
     return (
-      <Button className="mt-3" onClick={() => setIsConfirming(true)}>
+      <Button className="mt-4" onClick={() => setIsConfirming(true)}>
         Vendre
       </Button>
     );
   }
   return (
-    <div className="mt-3 space-y-3 text-sm">
+    <div className="mt-4 animate-rise space-y-3 text-sm">
       <p>
         {preview.ok
           ? `Après ${deductions}, la vente ${describeProceeds(preview.state.cash - cash)}.`

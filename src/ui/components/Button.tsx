@@ -1,10 +1,10 @@
 import type { ButtonHTMLAttributes } from 'react';
 
 const VARIANTS = {
-  primary: 'bg-sun text-ink hover:bg-sun-deep active:bg-sun-deep',
-  dark: 'bg-ink text-white hover:bg-ink/90',
-  outline: 'border border-line bg-white text-ink hover:border-ink-soft',
-  danger: 'bg-loss text-white hover:bg-loss/90',
+  primary: 'bg-ink text-canvas hover:bg-white',
+  outline: 'bg-raised text-ink hover:bg-line',
+  selected: 'bg-raised text-ink ring-1 ring-inset ring-ink-soft',
+  danger: 'bg-loss text-canvas hover:bg-loss/90',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -15,7 +15,7 @@ export function Button({ variant = 'outline', className = '', ...props }: Button
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-xl px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft ${VARIANTS[variant]} ${className}`}
+      className={`min-h-11 rounded-full px-5 py-2 font-medium transition duration-200 ease-soft not-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-soft/60 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );

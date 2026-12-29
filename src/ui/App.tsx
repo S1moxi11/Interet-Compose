@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { getNetWorth } from '../core/engine';
+import { useMemo, useState } from 'react';
+import { getHistory, getNetWorth } from '../core/engine';
 import { useGameStore } from '../store/gameStore';
 import type { GameState } from '../types';
 import { Button } from './components/Button';
@@ -27,7 +27,9 @@ export function App() {
   const [isEventPostponed, setIsEventPostponed] = useState(false);
   const [isConfirmingRestart, setIsConfirmingRestart] = useState(false);
 
+  const history = useMemo(() => getHistory(game), [game]);
   const isBankrupt = game.status === 'bankrupt';
+  const isEventPending = game.pendingEventId !== null;
 
   const startOver = () => {
     restart();
@@ -41,38 +43,60 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
+  const mainButton = (
+    <Button
+      variant="primary"
+      className="min-h-14 w-full px-8 text-base"
+      onClick={() => {
+        if (!isEventPending) {
+          nextMonth();
+        }
+        setIsEventPostponed(false);
+      }}
+    >
+      {isEventPending ? 'Répondre à l’événement' : 'Passer au mois suivant'}
+    </Button>
+  );
+
   return (
     <div className="min-h-dvh">
-      <Header game={game} onRestart={() => setIsConfirmingRestart(true)} />
+      <Header game={game} onRestart={() => setIsConfirmingRestart(true)} action={mainButton} />
 
       {/* Un onglet à la fois sur mobile, les deux vues côte à côte sur ordinateur. */}
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 pt-4 pb-44 lg:grid-cols-[5fr_6fr] lg:items-start lg:px-8 lg:pt-6 lg:pb-12">
-        <div className={`lg:sticky lg:top-36 ${tab === 'dashboard' ? '' : 'hidden lg:block'}`}>
-          <Dashboard
-            game={game}
-            onNextMonth={() => {
-              nextMonth();
-              setIsEventPostponed(false);
-            }}
-            onOpenEvent={() => setIsEventPostponed(false)}
-          />
+      <main className="mx-auto grid max-w-6xl gap-8 px-5 pt-3 pb-48 lg:grid-cols-2 lg:items-start lg:px-8 lg:pt-6 lg:pb-16">
+        {/* L'animation repart à chaque fois qu'un onglet caché réapparaît. */}
+        <div className={`min-w-0 animate-rise ${tab === 'dashboard' ? '' : 'hidden lg:block'}`}>
+          <Dashboard game={game} history={history} />
         </div>
-        <div className={tab === 'portfolio' ? '' : 'hidden lg:block'}>
-          <Portfolio game={game} />
+        <div className={`min-w-0 animate-rise ${tab === 'portfolio' ? '' : 'hidden lg:block'}`}>
+          <Portfolio game={game} history={history} />
         </div>
       </main>
 
+      {/* Sur mobile, le bouton reste au même endroit, sous le pouce, au-dessus du menu. */}
+      {tab === 'dashboard' && (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 bg-linear-to-t from-canvas from-60% px-5 pt-10 pb-3 lg:hidden">
+          {mainButton}
+        </div>
+      )}
+
       <nav
         aria-label="Vues du jeu"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
+        <span
+          aria-hidden="true"
+          className={`absolute -top-px left-0 flex w-1/2 justify-center transition-transform duration-400 ease-soft ${tab === 'portfolio' ? 'translate-x-full' : ''}`}
+        >
+          <span className="h-0.5 w-12 rounded-full bg-ink" />
+        </span>
         {TABS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => selectTab(id)}
-            className={`h-16 border-t-4 text-sm font-semibold ${tab === id ? 'border-ink text-ink' : 'border-transparent text-ink-soft'}`}
+            className={`h-16 text-sm font-medium transition-colors duration-300 ${tab === id ? 'text-ink' : 'text-ink-soft'}`}
           >
             {label}
           </button>
@@ -131,7 +155,7 @@ function BankruptDialog({ game, onRestart }: { game: GameState; onRestart: () =>
       </p>
       <p className="mt-3">
         Patrimoine net :{' '}
-        <span className="font-semibold text-loss tabular-nums">
+        <span className="font-medium text-loss tabular-nums">
           {formatEuros(getNetWorth(game))}
         </span>
       </p>

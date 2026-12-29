@@ -283,6 +283,14 @@ export interface MonthlyReport {
   failedBusinesses: Business[];
 }
 
+/** Situation à la fin d'un mois, pour tracer les courbes. */
+export interface MonthlySnapshot {
+  month: number;
+  netWorth: number;
+  /** Prix de chaque actif de marché, par identifiant. */
+  prices: Record<string, number>;
+}
+
 export interface GameState {
   /** Nombre de mois écoulés depuis le début de la partie. */
   month: number;
@@ -313,6 +321,8 @@ export interface GameState {
   /** Dernier mois d'apparition de chaque événement. */
   eventHistory: Record<string, number>;
   lastReport: MonthlyReport | null;
+  /** Mois terminés, du plus ancien au plus récent. Le mois en cours n'y figure pas encore. */
+  history: MonthlySnapshot[];
 }
 
 /** Raison pour laquelle une action est refusée ; l'interface la traduit pour le joueur. */

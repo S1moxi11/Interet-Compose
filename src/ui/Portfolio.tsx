@@ -5,12 +5,16 @@ import type {
   AssetDefinition,
   CheckingAsset,
   GameState,
+  MonthlySnapshot,
   SavingsAsset,
   SecurityAsset,
 } from '../types';
-import { AssetCard, Facts, SignedValue } from './components/AssetCard';
+import { getChange, getPricePoints, keepLastMonths } from './chart';
+import { AssetCard, AssetList, ExpandableRow, Facts } from './components/AssetCard';
 import { BusinessCard } from './components/BusinessCard';
+import { HistoryChart } from './components/Chart';
 import { RealEstateCard } from './components/RealEstateCard';
+import { SignedValue } from './components/SignedValue';
 import { TradePanel } from './components/TradePanel';
 import { UnlockConditions } from './components/UnlockConditions';
 import {
@@ -18,43 +22,55 @@ import {
   formatCents,
   formatEuros,
   formatPercent,
+  formatSignedCents,
   formatSignedEuros,
   formatSignedPercent,
   formatUnits,
 } from './format';
 
-export function Portfolio({ game }: { game: GameState }) {
+interface PortfolioProps {
+  game: GameState;
+  history: MonthlySnapshot[];
+}
+
+export function Portfolio({ game, history }: PortfolioProps) {
   const unlocked = GAME_DATA.assets.filter((asset) => isAssetUnlocked(asset, game.unlockedLevel));
   const locked = GAME_DATA.assets.filter((asset) => !isAssetUnlocked(asset, game.unlockedLevel));
 
   return (
-    <div className="space-y-4">
-      <h2 className="sr-only">Portefeuille</h2>
-      {unlocked.map((asset) => (
-        <UnlockedAsset key={asset.id} asset={asset} game={game} />
-      ))}
-      {locked.length > 0 && (
-        <section className="space-y-3 pt-2">
-          <h2 className="font-bold">À débloquer</h2>
-          {locked.map((asset) => (
-            <LockedAsset key={asset.id} asset={asset} game={game} />
+    <div className="space-y-8">
+      <section>
+        <h2 className="mb-3 px-1 text-sm text-ink-soft">Tes placements</h2>
+        <AssetList>
+          {unlocked.map((asset) => (
+            <UnlockedAsset key={asset.id} asset={asset} game={game} history={history} />
           ))}
+        </AssetList>
+      </section>
+      {locked.length > 0 && (
+        <section>
+          <h2 className="mb-3 px-1 text-sm text-ink-soft">À débloquer</h2>
+          <AssetList>
+            {locked.map((asset) => (
+              <LockedAsset key={asset.id} asset={asset} game={game} />
+            ))}
+          </AssetList>
         </section>
       )}
     </div>
   );
 }
 
-function UnlockedAsset({ asset, game }: { asset: AssetDefinition; game: GameState }) {
+function UnlockedAsset({ asset, game, history }: PortfolioProps & { asset: AssetDefinition }) {
   switch (asset.kind) {
     case 'checking':
       return <CheckingCard asset={asset} game={game} />;
     case 'savings':
       return <SavingsCard asset={asset} game={game} />;
     case 'security':
-      return <SecurityCard asset={asset} game={game} />;
+      return <SecurityCard asset={asset} game={game} history={history} />;
     case 'realEstate':
-      return <RealEstateCard asset={asset} game={game} />;
+      return <RealEstateCard asset={asset} game={game} history={history} />;
     case 'business':
       return <BusinessCard asset={asset} game={game} />;
   }
@@ -63,28 +79,29 @@ function UnlockedAsset({ asset, game }: { asset: AssetDefinition; game: GameStat
 function LockedAsset({ asset, game }: { asset: AssetDefinition; game: GameState }) {
   const isNextLevel = asset.unlockLevel === game.unlockedLevel + 1;
   return (
-    <article className="rounded-2xl border border-line p-5">
-      <div className="flex items-center gap-2.5">
-        <LockIcon />
-        <h3 className="text-lg font-bold">{asset.name}</h3>
-        <span className="ml-auto shrink-0 text-sm font-medium text-ink-soft">
+    <ExpandableRow
+      title={asset.name}
+      aside={
+        <span className="flex shrink-0 items-center gap-2 text-sm text-ink-soft">
+          <LockIcon />
           Niveau {asset.unlockLevel}
         </span>
-      </div>
-      <p className="mt-1 mb-4 text-sm text-pretty text-ink-soft">{asset.description}</p>
+      }
+    >
+      <p className="mb-5 text-sm text-pretty text-ink-soft">{asset.description}</p>
       {!isNextLevel && (
-        <p className="mb-3 text-sm font-medium">
+        <p className="mb-4 text-sm font-medium">
           Atteins d’abord le niveau {asset.unlockLevel - 1}, puis :
         </p>
       )}
       <UnlockConditions game={game} level={asset.unlockLevel} />
-    </article>
+    </ExpandableRow>
   );
 }
 
 function LockIcon() {
   return (
-    <svg viewBox="0 0 20 20" className="size-5 shrink-0 text-ink-soft" role="img" aria-label="Verrouillé">
+    <svg viewBox="0 0 20 20" className="size-4 shrink-0" role="img" aria-label="Verrouillé">
       <path
         d="M6 9V6.5a4 4 0 0 1 8 0V9"
         fill="none"
@@ -99,7 +116,12 @@ function LockIcon() {
 
 function CheckingCard({ asset, game }: { asset: CheckingAsset; game: GameState }) {
   return (
-    <AssetCard name={asset.name} description={asset.description} value={formatEuros(game.cash)}>
+    <AssetCard
+      name={asset.name}
+      description={asset.description}
+      subtitle="Disponible tout de suite"
+      value={game.cash}
+    >
       <Facts
         items={[
           { label: 'Rendement', value: '0 %' },
@@ -118,7 +140,14 @@ function SavingsCard({ asset, game }: { asset: SavingsAsset; game: GameState }) 
   const isFull = room < 0.01;
 
   return (
-    <AssetCard name={asset.name} description={asset.description} value={formatEuros(balance)}>
+    <AssetCard
+      name={asset.name}
+      description={asset.description}
+      subtitle={`${formatPercent(asset.annualRate)}/an garanti`}
+      value={balance}
+      // Le premier placement du joueur : il doit trouver le bouton sans chercher.
+      isOpenAtFirst={game.unlockedLevel === 1}
+    >
       <Facts
         items={[
           { label: 'Rendement garanti', value: `${formatPercent(asset.annualRate)}/an` },
@@ -153,25 +182,61 @@ function SavingsCard({ asset, game }: { asset: SavingsAsset; game: GameState }) 
   );
 }
 
+/** Prix du moment et variation depuis le mois dernier. */
+function PriceWithChange({ price, previousPrice }: { price: number; previousPrice?: number }) {
+  const rate = previousPrice === undefined ? null : getChange(previousPrice, price).rate;
+  return (
+    <>
+      {formatCents(price)}
+      {rate !== null && (
+        <>
+          {' '}
+          <SignedValue value={rate}>{formatSignedPercent(rate)}</SignedValue>
+        </>
+      )}
+    </>
+  );
+}
+
 function getRiskLabel(volatility: number): string {
   if (volatility < 0.08) return 'Modéré';
   if (volatility < 0.2) return 'Élevé';
   return volatility < 0.5 ? 'Très élevé' : 'Extrême';
 }
 
-function SecurityCard({ asset, game }: { asset: SecurityAsset; game: GameState }) {
+function SecurityCard({ asset, game, history }: PortfolioProps & { asset: SecurityAsset }) {
   const { buyUnits, sellUnits } = useGameStore.getState();
   const price = game.market.prices[asset.id];
   const holding = game.holdings[asset.id];
   const value = holding ? holding.units * price : 0;
   const gain = holding ? value - holding.costBasis : 0;
+  const points = getPricePoints(history, asset.id);
 
   /** Convertit un montant en parts ; tout vendre ne laisse aucun reste dû aux arrondis. */
   const toUnits = (amount: number) =>
     holding && amount >= value ? holding.units : amount / price;
 
   return (
-    <AssetCard name={asset.name} description={asset.description} value={formatEuros(value)}>
+    <AssetCard
+      name={asset.name}
+      description={asset.description}
+      subtitle={<PriceWithChange price={price} previousPrice={points.at(-2)?.value} />}
+      value={value}
+      note={
+        holding && (
+          <SignedValue value={gain}>{formatSignedPercent(gain / holding.costBasis)}</SignedValue>
+        )
+      }
+      recentPrices={keepLastMonths(points, 12).map((point) => point.value)}
+    >
+      <div className="mt-5">
+        <HistoryChart
+          label={`Courbe du prix, ${asset.name}`}
+          points={points}
+          formatValue={formatCents}
+          formatChange={formatSignedCents}
+        />
+      </div>
       <Facts
         items={[
           { label: 'Prix de la part', value: formatCents(price) },

@@ -5,9 +5,10 @@ import { useGameStore } from '../../store/gameStore';
 import type { Business, BusinessAsset, GameState } from '../../types';
 import { formatEuros, formatPercent, formatSignedEuros } from '../format';
 import { ERROR_MESSAGES } from '../messages';
-import { AssetCard, Facts, SignedValue } from './AssetCard';
+import { AssetCard, Facts } from './AssetCard';
 import { Button } from './Button';
 import { SaleConfirmation } from './SaleConfirmation';
+import { SignedValue } from './SignedValue';
 
 export function BusinessCard({ asset, game }: { asset: BusinessAsset; game: GameState }) {
   const business = game.businesses.find(({ assetId }) => assetId === asset.id);
@@ -15,7 +16,8 @@ export function BusinessCard({ asset, game }: { asset: BusinessAsset; game: Game
     <AssetCard
       name={asset.name}
       description={asset.description}
-      value={formatEuros(business ? getBusinessValue(business, asset) : 0)}
+      subtitle={business ? 'En activité' : 'Pas encore créée'}
+      value={business ? getBusinessValue(business, asset) : 0}
     >
       {business ? (
         <OwnedBusiness key={business.id} business={business} asset={asset} game={game} />
@@ -93,15 +95,15 @@ function LaunchForm({ asset, game }: { asset: BusinessAsset; game: GameState }) 
         ]}
       />
       <Button
-        variant={isOpen ? 'dark' : 'outline'}
-        className="mt-4 w-full"
+        variant={isOpen ? 'selected' : 'outline'}
+        className="mt-5 w-full"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
       >
         {isOpen ? 'Masquer le projet' : 'Étudier le projet'}
       </Button>
       {isOpen && (
-        <div className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
+        <div className="mt-5 animate-rise space-y-3 border-t border-line pt-5 text-sm">
           <p>
             Tu paies {formatEuros(cost)} tout de suite. Le premier mois devrait te coûter environ{' '}
             {formatEuros(-firstMonthProfit)}, puis les pertes diminuent. Il faut{' '}
@@ -118,7 +120,7 @@ function LaunchForm({ asset, game }: { asset: BusinessAsset; game: GameState }) 
             </p>
           )}
           <Button
-            variant="dark"
+            variant="primary"
             className="w-full"
             disabled={!preview.ok}
             onClick={() => createBusiness(asset.id)}

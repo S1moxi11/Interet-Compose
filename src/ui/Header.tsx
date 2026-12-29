@@ -1,69 +1,121 @@
+import type { ReactNode } from 'react';
 import { getNetWorth } from '../core/engine';
+import { useSettingsStore } from '../store/settingsStore';
 import type { GameState, UnlockLevel } from '../types';
+import { AnimatedNumber } from './components/AnimatedNumber';
 import { formatEuros, formatGameDate, getAge } from './format';
+import { playSounds } from './sound';
 
 const LEVELS: UnlockLevel[] = [1, 2, 3, 4];
 
 interface HeaderProps {
   game: GameState;
   onRestart: () => void;
+  /** Bouton principal, affiché ici sur ordinateur seulement. */
+  action: ReactNode;
 }
 
-export function Header({ game, onRestart }: HeaderProps) {
+export function Header({ game, onRestart, action }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 bg-ink pt-[env(safe-area-inset-top)] text-white">
-      <div className="mx-auto max-w-6xl px-4 pt-2 pb-3 lg:px-8 lg:pt-3 lg:pb-4">
+    <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <div className="mx-auto max-w-6xl px-5 pt-1 pb-3 lg:px-8 lg:pt-3 lg:pb-5">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm">
-            <span className="inline-block font-semibold first-letter:uppercase">
+            <span className="inline-block font-medium first-letter:uppercase">
               {formatGameDate(game.month)}
             </span>
-            <span className="text-white/70">, {getAge(game.month)} ans</span>
+            <span className="text-ink-soft"> · {getAge(game.month)} ans</span>
           </p>
-          <button
-            type="button"
-            onClick={onRestart}
-            className="-mr-2 min-h-11 rounded-lg px-2 text-sm text-white/80 underline decoration-white/40 underline-offset-4 hover:text-white"
-          >
-            Recommencer
-          </button>
+          <div className="-mr-3 flex">
+            <SoundButton />
+            <IconButton label="Recommencer une partie" onClick={onRestart}>
+              <path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1M4.2 3.5v3h3" />
+            </IconButton>
+          </div>
         </div>
 
-        <dl className="grid grid-cols-[1fr_1fr_auto] items-end gap-x-4">
-          <Stat label="Compte courant" value={game.cash} />
-          <Stat label="Patrimoine net" value={getNetWorth(game)} />
-          <div>
-            <dt className="text-xs text-white/70">Niveau</dt>
-            <dd>
-              <span className="text-lg font-bold tabular-nums sm:text-2xl">
-                {game.unlockedLevel}
-                <span className="text-sm font-medium text-white/70"> / 4</span>
-              </span>
-              <span className="mt-0.5 flex gap-1" aria-hidden="true">
-                {LEVELS.map((level) => (
-                  <span
-                    key={level}
-                    className={`h-1 w-3 rounded-full ${level <= game.unlockedLevel ? 'bg-sun' : 'bg-white/25'}`}
-                  />
-                ))}
-              </span>
-            </dd>
-          </div>
-        </dl>
+        <div className="lg:flex lg:items-end lg:justify-between lg:gap-8">
+          <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1.5 text-sm lg:grid-cols-[auto_auto] lg:justify-start lg:gap-x-10">
+            <div className="col-span-2">
+              <dt className="text-ink-soft">Patrimoine net</dt>
+              <dd
+                className={`text-[2.75rem] leading-none font-semibold tracking-[-0.04em] whitespace-nowrap lg:text-6xl ${getNetWorth(game) < 0 ? 'text-loss' : ''}`}
+              >
+                <AnimatedNumber value={getNetWorth(game)} format={formatEuros} hasTint />
+              </dd>
+            </div>
+            <div className="flex gap-2 whitespace-nowrap">
+              <dt className="text-ink-soft">Compte courant</dt>
+              <dd className={`font-medium ${game.cash < 0 ? 'text-loss' : ''}`}>
+                <AnimatedNumber value={game.cash} format={formatEuros} hasTint />
+              </dd>
+            </div>
+            <div className="flex items-baseline gap-2 whitespace-nowrap">
+              <dt className="text-ink-soft">Niveau</dt>
+              <dd className="flex items-center gap-2 font-medium tabular-nums">
+                {game.unlockedLevel} / 4
+                <span className="flex gap-0.5" aria-hidden="true">
+                  {LEVELS.map((level) => (
+                    <span
+                      key={level}
+                      className={`h-2.5 w-1 rounded-full transition-colors duration-500 ${level <= game.unlockedLevel ? 'bg-ink' : 'bg-line'}`}
+                    />
+                  ))}
+                </span>
+              </dd>
+            </div>
+          </dl>
+          <div className="hidden lg:block">{action}</div>
+        </div>
       </div>
     </header>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function SoundButton() {
+  const { isMuted, toggleMuted } = useSettingsStore();
   return (
-    <div className="min-w-0 pb-1.5">
-      <dt className="text-xs text-white/70">{label}</dt>
-      <dd
-        className={`text-lg font-bold whitespace-nowrap tabular-nums sm:text-2xl ${value < 0 ? 'text-[#ffa9a3]' : ''}`}
+    <IconButton
+      label={isMuted ? 'Activer le son' : 'Couper le son'}
+      onClick={() => {
+        toggleMuted();
+        // Un aperçu quand le son revient ; rien ne sort s'il vient d'être coupé.
+        playSounds(['salary']);
+      }}
+    >
+      <path d="M3.5 8v4h2.5l3.5 3V5L6 8z" />
+      {isMuted ? <path d="m12.5 8 4 4m0-4-4 4" /> : <path d="M12.5 7.5a3.5 3.5 0 0 1 0 5M14.8 5.5a6.4 6.4 0 0 1 0 9" />}
+    </IconButton>
+  );
+}
+
+interface IconButtonProps {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+function IconButton({ label, onClick, children }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex size-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-ink"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        className="size-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        {formatEuros(value)}
-      </dd>
-    </div>
+        {children}
+      </svg>
+    </button>
   );
 }

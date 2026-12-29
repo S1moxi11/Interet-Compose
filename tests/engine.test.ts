@@ -11,6 +11,8 @@ import {
   getMonthlyExpenses,
   getMonthlySalary,
   getNetWorth,
+  getHistory,
+  getSaleResult,
   getRemainingDebt,
   sellBusiness,
   sellProperty,
@@ -32,6 +34,7 @@ import type {
   GameData,
   GameState,
   LifeEvent,
+  RealEstateAsset,
 } from '../src/types';
 
 const SAVINGS = 'regulated-savings';
@@ -522,6 +525,80 @@ describe('création d’entreprise', () => {
   });
 });
 
+describe('historique mensuel', () => {
+  it('commence vide et ajoute un point par mois terminé', () => {
+    expect(createInitialState(1).history).toEqual([]);
+    const { history } = play(start(), 24);
+    expect(history.map(({ month }) => month)).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    expect(history[0].netWorth).toBe(1_500);
+    expect(history[0].prices).toEqual(createInitialState(1).market.prices);
+  });
+
+  it('enregistre la fin du mois, achats et ventes du joueur compris', () => {
+    const rich = start({ cash: 10_000, unlockedLevel: 4 });
+    const bought = unwrap(buySecurity(rich, CRYPTO, 5_000)).state;
+    const { history } = play(bought, 1);
+    // 1 % de frais sur 5 000 €
+    expect(history[0].netWorth).toBeCloseTo(9_950, 8);
+  });
+
+  it('termine toujours par la situation actuelle, sans l’enregistrer', () => {
+    const state = play(start(), 3);
+    const poorer = { ...state, cash: state.cash - 100 };
+    expect(getHistory(poorer)).toHaveLength(4);
+    expect(getHistory(poorer).at(-1)).toEqual({
+      month: 3,
+      netWorth: getNetWorth(poorer),
+      prices: poorer.market.prices,
+    });
+    expect(poorer.history).toHaveLength(3);
+  });
+
+  it('n’est pas modifié quand le mois suivant est refusé', () => {
+    const state = { ...play(start(), 2), pendingEventId: 'car-breakdown' };
+    expect(advanceMonth(state)).toEqual(refusal('event-pending'));
+    expect(state.history).toHaveLength(2);
+  });
+});
+
+describe('getSaleResult', () => {
+  const investor = () => start({ cash: 100_000, unlockedLevel: 4 });
+
+  it('compte frais et impôt sur la vente partielle d’un titre', () => {
+    const bought = unwrap(buySecurity(investor(), CRYPTO, 1_000)).state;
+    const doubled = withPrices(bought, { [CRYPTO]: 2_000 });
+    const sold = unwrap(sellSecurity(doubled, CRYPTO, bought.holdings[CRYPTO].units / 2)).state;
+    const received = 0.495 * 2_000 * 0.99;
+    expect(getSaleResult(doubled, sold)!.cost).toBeCloseTo(500, 8);
+    expect(getSaleResult(doubled, sold)!.gain).toBeCloseTo((received - 500) * (1 - 0.314), 8);
+  });
+
+  it('est négatif pour une vente à perte', () => {
+    const bought = unwrap(buySecurity(investor(), CRYPTO, 1_000)).state;
+    const halved = withPrices(bought, { [CRYPTO]: 500 });
+    const sold = unwrap(sellSecurity(halved, CRYPTO, bought.holdings[CRYPTO].units)).state;
+    expect(getSaleResult(halved, sold)!.gain).toBeCloseTo(0.99 * 500 * 0.99 - 1_000, 8);
+  });
+
+  it('ne confond pas le remboursement du crédit avec une perte', () => {
+    const plan = { downPayment: 60_000, durationMonths: 240 };
+    const owner = unwrap(buyProperty(start({ cash: 90_000, unlockedLevel: 4, baseSalary: 6_000 }), FLAT, plan)).state;
+    const price = 200_000;
+    const risen = withPrices(owner, { [FLAT]: price });
+    const sold = unwrap(sellProperty(risen, 'property-1')).state;
+    const flat = GAME_DATA.assets.find(({ id }) => id === FLAT) as RealEstateAsset;
+    const beforeTax = price * (1 - flat.resaleFeeRate) - owner.properties[0].costBasis;
+    expect(getSaleResult(risen, sold)!.gain).toBeCloseTo(beforeTax * (1 - 0.362), 6);
+  });
+
+  it('ne prend ni un achat ni un versement pour une vente', () => {
+    const before = investor();
+    expect(getSaleResult(before, unwrap(startBusiness(before, COMPANY)).state)).toBeNull();
+    expect(getSaleResult(before, unwrap(buySecurity(before, ETF, 500)).state)).toBeNull();
+    expect(getSaleResult(before, unwrap(depositToSavings(before, SAVINGS, 500)).state)).toBeNull();
+  });
+});
+
 describe('événements de vie', () => {
   it('bloque le mois suivant tant que le joueur n’a pas choisi', () => {
     const data = dataWithEvent([{ cash: -100 }]);
@@ -761,7 +838,12 @@ describe('parties complètes jouées au hasard', () => {
           report.overdraftFees;
         expect(report.netCashFlow).toBeCloseTo(lines, 6);
         expect(after.cash - before.cash).toBeCloseTo(report.netCashFlow, 6);
-        expectCleanNumbers(after);
+        // Seul le dernier point de l'historique est nouveau : inutile de tout revérifier.
+        const { history, ...current } = after;
+        expectCleanNumbers(current);
+        expectCleanNumbers(history.at(-1));
+        expect(history).toHaveLength(after.month);
+        expect(history.at(-1)!.netWorth).toBe(getNetWorth(before));
       });
     }
     // Vérifie que ces parties passent bien par les situations du niveau 4.

@@ -49,15 +49,15 @@ export function AmountForm({
   };
 
   return (
-    <form onSubmit={submit} className="mt-4 border-t border-line pt-4">
-      <label htmlFor={inputId} className="font-semibold">
+    <form onSubmit={submit} className="mt-5 animate-rise border-t border-line pt-5">
+      <label htmlFor={inputId} className="font-medium">
         {label}
       </label>
       <p className="text-sm text-ink-soft">
         {maxLabel} : <span className="tabular-nums">{formatCents(floorToCents(max))}</span>
       </p>
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <div className="relative min-w-36 flex-1">
           <input
             id={inputId}
@@ -72,9 +72,9 @@ export function AmountForm({
               setError(null);
             }}
             aria-invalid={error !== null}
-            className="min-h-11 w-full rounded-xl border border-line bg-white py-2 pr-9 pl-3 text-lg tabular-nums"
+            className="min-h-11 w-full rounded-full border border-line bg-canvas py-2 pr-10 pl-5 text-lg tabular-nums placeholder:text-ink-soft"
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-soft">
+          <span className="pointer-events-none absolute top-1/2 right-5 -translate-y-1/2 text-ink-soft">
             €
           </span>
         </div>
@@ -82,7 +82,7 @@ export function AmountForm({
           {SHORTCUTS.map((shortcut) => (
             <Button
               key={shortcut.label}
-              className="px-3 text-sm"
+              className="px-4 text-sm"
               disabled={max < 0.01}
               onClick={() => fill(shortcut.share)}
             >
@@ -100,7 +100,7 @@ export function AmountForm({
           {ERROR_MESSAGES[error]}
         </p>
       )}
-      <Button type="submit" variant="dark" className="mt-3 w-full">
+      <Button type="submit" variant="primary" className="mt-4 w-full">
         {submitLabel}
       </Button>
     </form>

@@ -38,14 +38,14 @@ export function Dialog({ title, eyebrow, onClose, children }: DialogProps) {
         event.preventDefault();
         onClose();
       }}
-      className="mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink shadow-2xl backdrop:bg-ink/60 sm:m-auto sm:max-w-lg sm:rounded-3xl sm:p-7"
+      className="mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:animate-pop sm:rounded-3xl sm:border sm:p-8"
     >
-      {eyebrow && <p className="text-sm font-medium text-ink-soft">{eyebrow}</p>}
+      {eyebrow && <p className="text-sm text-ink-soft">{eyebrow}</p>}
       <h2
         id={titleId}
         ref={titleRef}
         tabIndex={-1}
-        className="text-2xl font-bold text-balance outline-none"
+        className="mt-0.5 text-2xl font-semibold tracking-tight text-balance outline-none"
       >
         {title}
       </h2>

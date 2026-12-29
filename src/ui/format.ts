@@ -26,24 +26,39 @@ const signedPercent = new Intl.NumberFormat('fr-FR', {
   maximumFractionDigits: 1,
   signDisplay: 'exceptZero',
 });
+const signedCents = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  signDisplay: 'exceptZero',
+});
 const units = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
+const shortMonthName = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' });
 const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 
-/** Remplace le trait d'union par un vrai signe moins, de la même largeur que le +. */
-const withMinusSign = (text: string): string => text.replace('-', '−');
+/**
+ * Remplace le trait d'union par un vrai signe moins, de la même largeur que le +, et l'espace fine
+ * des milliers, absente de la police du jeu, par une espace insécable normale.
+ */
+const polish = (text: string): string => text.replace('-', '−').replaceAll('\u202f', '\u00a0');
 
-export const formatEuros = (amount: number): string => withMinusSign(euros.format(amount));
+export const formatEuros = (amount: number): string => polish(euros.format(amount));
 export const formatSignedEuros = (amount: number): string =>
-  withMinusSign(signedEuros.format(amount));
-export const formatCents = (amount: number): string => withMinusSign(cents.format(amount));
-export const formatPercent = (rate: number): string => withMinusSign(percent.format(rate));
+  polish(signedEuros.format(amount));
+export const formatCents = (amount: number): string => polish(cents.format(amount));
+export const formatSignedCents = (amount: number): string =>
+  polish(signedCents.format(amount));
+export const formatPercent = (rate: number): string => polish(percent.format(rate));
 export const formatSignedPercent = (rate: number): string =>
-  withMinusSign(signedPercent.format(rate));
-export const formatUnits = (count: number): string => units.format(count);
+  polish(signedPercent.format(rate));
+export const formatUnits = (count: number): string => polish(units.format(count));
 
 /** « janvier 2027 » pour le mois 0. */
 export const formatGameDate = (month: number): string =>
   monthName.format(new Date(START_YEAR, month, 1));
+
+/** « janv. 2027 » pour le mois 0. */
+export const formatShortDate = (month: number): string =>
+  shortMonthName.format(new Date(START_YEAR, month, 1));
 
 export const getAge = (month: number): number => START_AGE + Math.floor(month / 12);
 

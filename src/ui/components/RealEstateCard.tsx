@@ -2,28 +2,53 @@ import { useState } from 'react';
 import { buyProperty, getRemainingDebt, sellProperty } from '../../core/engine';
 import { calculateMonthlyPayment } from '../../core/finance';
 import { useGameStore } from '../../store/gameStore';
-import type { ActionError, GameState, Property, RealEstateAsset } from '../../types';
-import { formatEuros, formatPercent } from '../format';
+import type {
+  ActionError,
+  GameState,
+  MonthlySnapshot,
+  Property,
+  RealEstateAsset,
+} from '../../types';
+import { getPricePoints, keepLastMonths } from '../chart';
+import { formatEuros, formatPercent, formatSignedEuros } from '../format';
 import { ERROR_MESSAGES } from '../messages';
 import { AssetCard, Facts } from './AssetCard';
 import { Button } from './Button';
+import { HistoryChart } from './Chart';
 import { SaleConfirmation } from './SaleConfirmation';
 
 const DOWN_PAYMENT_SHARES = [0.1, 0.2, 0.3, 0.5, 1];
 const DURATIONS_IN_YEARS = [10, 15, 20, 25];
 
-export function RealEstateCard({ asset, game }: { asset: RealEstateAsset; game: GameState }) {
+interface RealEstateCardProps {
+  asset: RealEstateAsset;
+  game: GameState;
+  history: MonthlySnapshot[];
+}
+
+export function RealEstateCard({ asset, game, history }: RealEstateCardProps) {
   const [isBuying, setIsBuying] = useState(false);
   const { priceLevel, prices } = game.market;
   const owned = game.properties.filter(({ assetId }) => assetId === asset.id);
   const price = prices[asset.id];
+  const points = getPricePoints(history, asset.id);
 
   return (
     <AssetCard
       name={asset.name}
       description={asset.description}
-      value={formatEuros(owned.length * price)}
+      subtitle={formatEuros(price)}
+      value={owned.length * price}
+      recentPrices={keepLastMonths(points, 12).map((point) => point.value)}
     >
+      <div className="mt-5">
+        <HistoryChart
+          label={`Courbe du prix, ${asset.name}`}
+          points={points}
+          formatValue={formatEuros}
+          formatChange={formatSignedEuros}
+        />
+      </div>
       <Facts
         items={[
           { label: 'Prix du marché', value: formatEuros(price) },
@@ -46,8 +71,8 @@ export function RealEstateCard({ asset, game }: { asset: RealEstateAsset; game: 
       )}
 
       <Button
-        variant={isBuying ? 'dark' : 'outline'}
-        className="mt-4 w-full"
+        variant={isBuying ? 'selected' : 'outline'}
+        className="mt-5 w-full"
         aria-expanded={isBuying}
         onClick={() => setIsBuying(!isBuying)}
       >
@@ -73,8 +98,8 @@ function OwnedProperty({
   const { loan } = property;
 
   return (
-    <li className="rounded-xl bg-canvas p-4">
-      <h4 className="font-semibold">{name}</h4>
+    <li className="rounded-2xl border border-line bg-canvas p-4">
+      <h4 className="font-medium">{name}</h4>
       <Facts
         items={
           loan
@@ -131,7 +156,7 @@ function PurchaseForm({ asset, game, onPurchased }: PurchaseFormProps) {
   const error: ActionError | null = preview.ok ? null : preview.error;
 
   return (
-    <div className="mt-4 space-y-4 border-t border-line pt-4">
+    <div className="mt-5 animate-rise space-y-5 border-t border-line pt-5">
       <Choices
         legend="Apport"
         options={DOWN_PAYMENT_SHARES.filter((value) => value >= asset.loan.minDownPaymentRate).map(
@@ -176,7 +201,7 @@ function PurchaseForm({ asset, game, onPurchased }: PurchaseFormProps) {
         </p>
       )}
       <Button
-        variant="dark"
+        variant="primary"
         className="w-full"
         disabled={error !== null}
         onClick={() => {
@@ -193,7 +218,7 @@ function PurchaseForm({ asset, game, onPurchased }: PurchaseFormProps) {
 
 function Row({ label, value, isStrong }: { label: string; value: string; isStrong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${isStrong ? 'font-semibold' : ''}`}>
+    <div className={`flex justify-between gap-3 ${isStrong ? 'font-medium' : ''}`}>
       <dt className={isStrong ? '' : 'text-ink-soft'}>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
@@ -210,13 +235,13 @@ interface ChoicesProps {
 function Choices({ legend, options, selected, onSelect }: ChoicesProps) {
   return (
     <fieldset>
-      <legend className="mb-2 font-semibold">{legend}</legend>
+      <legend className="mb-2.5 font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(({ value, label }) => (
           <Button
             key={value}
-            variant={value === selected ? 'dark' : 'outline'}
-            className="px-3 text-sm"
+            variant={value === selected ? 'selected' : 'outline'}
+            className="px-4 text-sm"
             aria-pressed={value === selected}
             onClick={() => onSelect(value)}
           >

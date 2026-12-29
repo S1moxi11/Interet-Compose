@@ -16,6 +16,7 @@ import type {
   LifeEvent,
   MarketAsset,
   MonthlyReport,
+  MonthlySnapshot,
   Property,
   SecurityAsset,
 } from '../types';
@@ -147,6 +148,44 @@ export function getNetWorth(state: GameState, data: GameData = GAME_DATA): numbe
   );
 }
 
+const takeSnapshot = (state: GameState, data: GameData): MonthlySnapshot => ({
+  month: state.month,
+  netWorth: getNetWorth(state, data),
+  prices: state.market.prices,
+});
+
+/** Tous les mois connus, suivis de la situation actuelle : le dernier point est toujours à jour. */
+export function getHistory(state: GameState, data: GameData = GAME_DATA): MonthlySnapshot[] {
+  return [...state.history, takeSnapshot(state, data)];
+}
+
+/** Total payé pour tout ce que le joueur possède, et dettes restantes. */
+function getCostAndDebt(state: GameState): { cost: number; debt: number } {
+  const owned = [...Object.values(state.holdings), ...state.properties, ...state.businesses];
+  return {
+    cost: sum(owned.map(({ costBasis }) => costBasis)),
+    debt: sum(state.properties.map(({ loan }) => getRemainingDebt(loan))),
+  };
+}
+
+/**
+ * Ce qu'a donné une vente : prix payé à l'époque pour ce qui est vendu, et plus-value
+ * (ou perte) après frais et impôt. Renvoie null si rien n'a été vendu entre les deux états.
+ */
+export function getSaleResult(
+  beforeSale: GameState,
+  afterSale: GameState,
+): { cost: number; gain: number } | null {
+  const before = getCostAndDebt(beforeSale);
+  const after = getCostAndDebt(afterSale);
+  const cost = before.cost - after.cost;
+  if (cost <= 0) {
+    return null;
+  }
+  const received = afterSale.cash - beforeSale.cash + (before.debt - after.debt);
+  return { cost, gain: received - cost };
+}
+
 export function getUnlockMetrics(state: GameState, data: GameData = GAME_DATA): UnlockMetrics {
   return {
     month: state.month,
@@ -225,6 +264,7 @@ export function createInitialState(seed: number, data: GameData = GAME_DATA): Ga
     pendingEventId: null,
     eventHistory: {},
     lastReport: null,
+    history: [],
     ...STARTING_SITUATION,
   };
 }
@@ -516,6 +556,8 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     modifiers: state.modifiers.filter(({ lastMonth }) => lastMonth > month),
     scheduledEffects: state.scheduledEffects.filter(({ dueMonth }) => dueMonth > month),
     lastReport: report,
+    // Le mois se termine : ses derniers achats, ventes et choix y sont compris.
+    history: getHistory(state, data),
   };
 
   // 4. Conséquences différées des anciens choix, puis moral.

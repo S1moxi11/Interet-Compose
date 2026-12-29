@@ -1,42 +1,139 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { formatEuros } from '../format';
+import { AnimatedNumber } from './AnimatedNumber';
+import { Sparkline } from './Chart';
 
-interface AssetCardProps {
-  name: string;
-  description: string;
-  /** Valeur détenue, affichée en grand à droite du nom. */
-  value?: string;
-  children?: ReactNode;
+/** Liste d'actifs dans une seule carte, séparés par un filet. */
+export function AssetList({ children }: { children: ReactNode }) {
+  return (
+    <div className="divide-y divide-line rounded-3xl border border-line bg-card">{children}</div>
+  );
 }
 
-export function AssetCard({ name, description, value, children }: AssetCardProps) {
+interface ExpandableRowProps {
+  title: string;
+  /** Ligne discrète sous le nom. */
+  subtitle?: ReactNode;
+  /** Partie droite de la ligne. */
+  aside: ReactNode;
+  isOpenAtFirst?: boolean;
+  children: ReactNode;
+}
+
+/** Ligne qui s'ouvre d'un appui pour montrer le détail. */
+export function ExpandableRow({
+  title,
+  subtitle,
+  aside,
+  isOpenAtFirst = false,
+  children,
+}: ExpandableRowProps) {
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
+  const contentId = useId();
+
   return (
-    <article className="rounded-2xl bg-white p-5">
-      <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-lg font-bold">{name}</h3>
-        {value && <p className="shrink-0 text-lg font-bold tabular-nums">{value}</p>}
+    <article>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex min-h-18 w-full items-center gap-3 rounded-3xl px-5 py-4 text-left transition-colors hover:bg-raised/50"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{title}</span>
+            {subtitle && (
+              <span className="mt-0.5 block text-sm text-ink-soft tabular-nums">{subtitle}</span>
+            )}
+          </span>
+          {aside}
+          <Chevron isOpen={isOpen} />
+        </button>
+      </h3>
+      <div id={contentId}>
+        {isOpen && <div className="animate-rise px-5 pt-1 pb-6">{children}</div>}
       </div>
-      <p className="mt-1 text-sm text-pretty text-ink-soft">{description}</p>
-      {children}
     </article>
   );
 }
 
-/** Caractéristiques d'un actif, sur deux colonnes. */
+function Chevron({ isOpen }: { isOpen: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      className={`size-3 shrink-0 text-ink-soft transition-transform duration-300 ease-soft ${isOpen ? 'rotate-180' : ''}`}
+    >
+      <path
+        d="M2 4.5 6 8.5l4-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+interface AssetCardProps {
+  name: string;
+  description: string;
+  subtitle: ReactNode;
+  /** Valeur détenue, en euros. */
+  value: number;
+  /** Précision sous la valeur, par exemple le gain. */
+  note?: ReactNode;
+  /** Prix récents, pour la mini-courbe. */
+  recentPrices?: number[];
+  isOpenAtFirst?: boolean;
+  children: ReactNode;
+}
+
+export function AssetCard({
+  name,
+  description,
+  subtitle,
+  value,
+  note,
+  recentPrices,
+  isOpenAtFirst,
+  children,
+}: AssetCardProps) {
+  return (
+    <ExpandableRow
+      title={name}
+      subtitle={subtitle}
+      isOpenAtFirst={isOpenAtFirst}
+      aside={
+        <>
+          {recentPrices && <Sparkline values={recentPrices} />}
+          <span className="min-w-18 shrink-0 text-right tabular-nums">
+            <span className={`block font-medium ${value === 0 ? 'text-ink-soft' : ''}`}>
+              <AnimatedNumber value={value} format={formatEuros} />
+            </span>
+            {note && <span className="mt-0.5 block text-sm">{note}</span>}
+          </span>
+        </>
+      }
+    >
+      <p className="text-sm text-pretty text-ink-soft">{description}</p>
+      {children}
+    </ExpandableRow>
+  );
+}
+
+/** Caractéristiques d'un actif, sur deux ou trois colonnes. */
 export function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+    <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
       {items.map(({ label, value }) => (
         <div key={label}>
           <dt className="text-xs text-ink-soft">{label}</dt>
-          <dd className="font-semibold tabular-nums">{value}</dd>
+          <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
   );
-}
-
-/** Montant coloré selon son signe, avec un + ou un − explicite. */
-export function SignedValue({ value, children }: { value: number; children: ReactNode }) {
-  const tone = value > 0 ? 'text-gain' : value < 0 ? 'text-loss' : '';
-  return <span className={tone}>{children}</span>;
 }

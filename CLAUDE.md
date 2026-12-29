@@ -19,6 +19,7 @@ src/
 ├── core/                  # Moteur de simulation pur (zéro dépendance UI/React)
 │   ├── engine.ts          # Boucle de jeu (passer au mois suivant, appliquer les effets)
 │   ├── finance.ts         # Formules mathématiques (intérêts, inflation, crédits, impôts)
+│   ├── business.ts        # Vie d'une entreprise (lancement, bénéfices, valeur, échec)
 │   ├── market.ts          # Simulation des cours (volatilité, cycles économiques, krachs)
 │   └── unlocks.ts         # Vérification des conditions de déblocage des actifs
 ├── data/                  # Données du jeu séparées du code (JSON)
@@ -26,13 +27,17 @@ src/
 │   ├── events.json        # Événements de vie et choix aléatoires ou scénarisés
 │   └── careers.json       # Métiers, salaires, évolutions
 ├── store/                 # État global du jeu et sauvegarde (LocalStorage / Fichier)
-│   └── gameStore.ts
+│   ├── gameStore.ts       # Partie en cours, sauvegarde versionnée et migrations
+│   └── settingsStore.ts   # Réglages du joueur (son), gardés d'une partie à l'autre
 ├── types/                 # Interfaces TypeScript partagées
 │   └── index.ts
 └── ui/                    # Composants visuels uniquement (affichent l'état, envoient des actions)
     ├── Dashboard.tsx
     ├── EventModal.tsx
-    └── Portfolio.tsx
+    ├── Portfolio.tsx
+    ├── chart.ts           # Géométrie des courbes (fonctions pures, testées)
+    ├── sound.ts           # Choix et synthèse des sons (Web Audio API)
+    └── components/        # Briques réutilisables (Button, Chart, AnimatedNumber, Dialog...)
 
 ## 4. Règles financières réalistes (Immuables)
 1. **Unité de temps :** 1 tour = 1 mois. Tous les taux annuels `R_annuel` doivent être convertis en taux mensuels composés :
@@ -60,7 +65,22 @@ src/
 - **Simplicité d'abord :** Ne pas ajouter de librairies externes lourdes sans justification. Privilégier des interfaces claires et réactives (mobile-first).
 - **Langue :** Le code (noms de variables, fonctions, types) est en **anglais**. L'interface visible par le joueur, les textes de `data/*.json` et les commentaires métier complexes sont en **français**.
 
-## 6. Commandes utiles
+## 6. Direction artistique
+Référence : Trade Republic. Minimaliste, chic, épuré. En cas de doute, enlever plutôt qu'ajouter.
+
+- **Couleurs :** définies une seule fois dans `src/index.css` (`@theme`). Ne jamais écrire un code couleur dans un composant.
+  - Fond `canvas` #0B0B0C, cartes `card` #141416, surfaces posées sur une carte `raised` #1E1E21, bordures fines `line` #262629.
+  - Texte `ink` #F5F5F7, texte secondaire `ink-soft` #9B9BA3.
+  - `gain` émeraude #14B88A et `loss` corail #FF5A4F sont les **deux seules couleurs** : elles signalent un gain, une perte ou un danger, jamais une décoration. Le signe + ou − (ou un texte) accompagne toujours la couleur.
+  - Le bouton principal est blanc sur noir. Un seul par vue.
+- **Typographie :** Geist, embarquée dans le jeu. Graisses 400, 500 et 600 seulement. Le patrimoine net est le plus grand élément de l'écran. Tous les montants utilisent `tabular-nums` et les fonctions de `src/ui/format.ts`.
+- **Mise en page :** mobile d'abord (375 px), beaucoup d'espace, cartes `rounded-3xl`, boutons en pilule de 44 px de haut minimum. Les actifs forment une liste de lignes qui s'ouvrent d'un appui.
+- **Courbes :** SVG maison, sans librairie. Ligne de 2 px, dégradé léger dessous, ni grille ni axe des montants. La couleur suit la variation sur la durée affichée. Toute courbe se lit au doigt, à la souris et au clavier.
+- **Mouvement :** court (0,2 à 0,9 s) et amorti (`ease-soft`). Les montants défilent avec `AnimatedNumber`. Toujours respecter `prefers-reduced-motion`.
+- **Sons :** synthétisés dans `src/ui/sound.ts`, sans fichier audio, brefs et discrets. Un son ne porte jamais seul une information : l'écran la montre aussi. Le bouton muet les coupe tous.
+- **Historique :** le moteur enregistre chaque mois terminé dans `GameState.history` ; l'interface lit `getHistory()`, qui y ajoute la situation actuelle.
+
+## 7. Commandes utiles
 - `npm run dev` : Lancer le serveur de développement.
 - `npm run test` : Lancer les tests unitaires du moteur financier.
 - `npm run build` : Compiler le projet pour vérifier qu'il n'y a aucune erreur TypeScript.

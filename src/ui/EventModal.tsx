@@ -27,10 +27,10 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
       <p className="mt-2 text-pretty">{event.description}</p>
       <p className="mt-3 text-sm text-ink-soft">
         Sur ton compte courant :{' '}
-        <span className="font-semibold text-ink tabular-nums">{formatEuros(game.cash)}</span>
+        <span className="font-medium text-ink tabular-nums">{formatEuros(game.cash)}</span>
       </p>
 
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-5 space-y-2.5">
         {event.choices.map((choice) => (
           <li key={choice.id}>
             <ChoiceButton
@@ -71,15 +71,15 @@ function ChoiceButton({ choice, priceLevel, isAvailable, onChoose }: ChoiceButto
       type="button"
       disabled={!isAvailable}
       onClick={onChoose}
-      className="w-full rounded-2xl border-2 border-line bg-white p-4 text-left transition-colors hover:border-ink disabled:cursor-not-allowed disabled:border-transparent disabled:bg-canvas disabled:text-ink-soft"
+      className="w-full rounded-2xl border border-transparent bg-raised p-4 text-left transition duration-200 ease-soft not-disabled:hover:border-ink-soft not-disabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:border-line disabled:bg-transparent disabled:text-ink-soft"
     >
-      <span className="block font-semibold">{choice.label}</span>
-      <span className="mt-1.5 flex flex-wrap gap-1.5 text-sm">
+      <span className="block font-medium">{choice.label}</span>
+      <span className="mt-2 flex flex-wrap gap-1.5 text-sm">
         {lines.map((line) => (
           <EffectTag key={line.text} line={line} isMuted={!isAvailable} />
         ))}
         {isUncertain && (
-          <span className="rounded-md bg-canvas px-2 py-0.5 font-medium">Suite incertaine</span>
+          <span className="rounded-full bg-line px-2.5 py-0.5">Suite incertaine</span>
         )}
       </span>
       {!isAvailable && (
@@ -95,7 +95,7 @@ function EffectTag({ line, isMuted = false }: { line: EffectLine; isMuted?: bool
   const tones = { good: 'bg-gain-soft text-gain', bad: 'bg-loss-soft text-loss' };
   return (
     <span
-      className={`rounded-md px-2 py-0.5 font-medium tabular-nums ${isMuted ? 'bg-line text-ink-soft' : tones[line.tone]}`}
+      className={`rounded-full px-2.5 py-0.5 tabular-nums ${isMuted ? 'bg-line text-ink-soft' : tones[line.tone]}`}
     >
       {line.text}
     </span>

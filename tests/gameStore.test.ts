@@ -46,7 +46,9 @@ describe('gameStore', () => {
     const current = await openGame();
     current.store.getState().nextMonth();
     // Recrée la forme exacte d'une sauvegarde de la version 1.
-    const { businesses, nextBusinessNumber, ...oldGame } = structuredClone(current.readSave());
+    const { businesses, nextBusinessNumber, history, ...oldGame } = structuredClone(
+      current.readSave(),
+    );
     delete oldGame.market.prices.crypto;
     const { businessProfit, failedBusinesses, ...oldReport } = oldGame.lastReport!;
     const oldSave = {
@@ -61,9 +63,26 @@ describe('gameStore', () => {
     expect(game.cash).toBe(oldGame.cash);
     expect(game.market.prices).toEqual({ ...oldGame.market.prices, crypto: 1_000 });
     expect(game.businesses).toEqual([]);
+    expect(game.history).toEqual([]);
     expect(game.lastReport).toMatchObject({ businessProfit: 0, failedBusinesses: [] });
     expect(store.getState().nextMonth()).toBeNull();
     expect(readSave().month).toBe(2);
+  });
+
+  it('reprend une partie d’avant les courbes, qui partent alors d’aujourd’hui', async () => {
+    const current = await openGame();
+    current.store.getState().nextMonth();
+    current.store.setState(({ game }) => ({ game: { ...game, pendingEventId: null } }));
+    const { history, ...oldGame } = current.readSave();
+    localStorage.setItem(
+      current.SAVE_KEY,
+      JSON.stringify({ state: { game: oldGame }, version: 2 }),
+    );
+
+    const { store } = await openGame();
+    expect(store.getState().game).toEqual({ ...oldGame, history: [] });
+    expect(store.getState().nextMonth()).toBeNull();
+    expect(store.getState().game.history.map(({ month }) => month)).toEqual([1]);
   });
 
   it('recommence une partie neuve et remplace la sauvegarde', async () => {
@@ -97,8 +116,8 @@ describe('gameStore', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 2 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 2 })],
+    ['vide', JSON.stringify({ state: {}, version: 3 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 3 })],
     ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une autre version', JSON.stringify({ state: { game: { month: 5 } }, version: 99 })],
   ])('démarre une partie neuve si la sauvegarde est %s', async (_label, content) => {

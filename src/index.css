@@ -1,21 +1,83 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/geist';
 
+/* Direction artistique : voir la section 6 de CLAUDE.md. */
 @theme {
-  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --font-sans: 'Geist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 
-  --color-ink: #17203a;
-  --color-ink-soft: #55607a;
-  --color-canvas: #f1f4f9;
-  --color-line: #dbe1ec;
-  --color-sun: #ffc53d;
-  --color-sun-deep: #f5ae0b;
-  --color-gain: #0b7a4b;
-  --color-gain-soft: #e2f5ec;
-  --color-loss: #c0322b;
-  --color-loss-soft: #fdeceb;
+  /* Du plus sombre au plus clair : fond, carte, surface posée sur une carte, bordure. */
+  --color-canvas: #0b0b0c;
+  --color-card: #141416;
+  --color-raised: #1e1e21;
+  --color-line: #262629;
+
+  --color-ink: #f5f5f7;
+  --color-ink-soft: #9b9ba3;
+
+  /* Les deux seules couleurs du jeu, réservées aux gains et aux pertes. */
+  --color-gain: #14b88a;
+  --color-gain-soft: #10261f;
+  --color-loss: #ff5a4f;
+  --color-loss-soft: #2b1715;
+
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-rise: rise 380ms var(--ease-soft) backwards;
+  --animate-sheet: sheet 420ms var(--ease-soft) backwards;
+  --animate-pop: pop 280ms var(--ease-soft) backwards;
+  --animate-fade: fade 280ms ease-out backwards;
+  --animate-reveal: reveal 900ms var(--ease-soft) backwards;
+  --animate-halo: halo 900ms ease-out both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  @keyframes sheet {
+    from {
+      translate: 0 100%;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Dévoile une courbe de gauche à droite. */
+  @keyframes reveal {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  /* Onde autour du dernier point d'une courbe. */
+  @keyframes halo {
+    from {
+      opacity: 0.5;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      scale: 4;
+    }
+  }
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-canvas text-ink antialiased;
   }
@@ -25,7 +87,17 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-sun-deep);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

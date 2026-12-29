@@ -7,7 +7,7 @@ interface MeterProps {
   tone?: 'default' | 'good' | 'bad';
 }
 
-const TONES = { default: 'bg-sun-deep', good: 'bg-gain', bad: 'bg-loss' };
+const TONES = { default: 'bg-ink', good: 'bg-gain', bad: 'bg-loss' };
 
 export function Meter({ label, ratio, valueText, tone = 'default' }: MeterProps) {
   const percentage = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
@@ -19,10 +19,10 @@ export function Meter({ label, ratio, valueText, tone = 'default' }: MeterProps)
       aria-valuemax={100}
       aria-valuenow={percentage}
       aria-valuetext={valueText}
-      className="h-2 overflow-hidden rounded-full bg-line"
+      className="h-1 overflow-hidden rounded-full bg-line"
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-300 ${TONES[tone]}`}
+        className={`h-full rounded-full transition-[width] duration-700 ease-soft ${TONES[tone]}`}
         style={{ width: `${percentage}%` }}
       />
     </div>
