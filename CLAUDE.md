@@ -1,0 +1,66 @@
+# CLAUDE.md — Guide d'architecture et de développement
+
+## 1. Vision du projet
+Jeu de simulation de gestion de patrimoine et de choix de vie (tour par tour mensuel).
+Le joueur incarne un individu qui démarre avec un capital modeste et doit faire évoluer son portefeuille à travers des choix de vie (carrière, logement, dépenses, formation) et des choix d'investissement débloqués progressivement.
+**Objectif pédagogique :** Apprendre les vrais mécanismes financiers (intérêts composés, inflation, diversification, effet de levier, risque/rendement, fiscalité) par l'expérience et les conséquences réelles sur le solde.
+
+## 2. Stack technique (À conserver ou adapter)
+- **Moteur / Frontend :** React + TypeScript + Vite (pour UI riche, tableaux de bord et graphiques).
+- **Packaging :** Capacitor (iOS / Android) et Tauri ou Electron (Steam / Desktop).
+- **Styles :** Tailwind CSS.
+- **State Management :** Zustand (store léger et sérialisable pour la sauvegarde).
+- **Tests :** Vitest (obligatoire pour le moteur financier).
+
+## 3. Architecture des dossiers (Séparation stricte)
+Ne jamais mélanger les calculs financiers et les composants d'interface (UI).
+
+src/
+├── core/                  # Moteur de simulation pur (zéro dépendance UI/React)
+│   ├── engine.ts          # Boucle de jeu (passer au mois suivant, appliquer les effets)
+│   ├── finance.ts         # Formules mathématiques (intérêts, inflation, crédits, impôts)
+│   ├── market.ts          # Simulation des cours (volatilité, cycles économiques, krachs)
+│   └── unlocks.ts         # Vérification des conditions de déblocage des actifs
+├── data/                  # Données du jeu séparées du code (JSON)
+│   ├── assets.json        # Définition des investissements (Livret, ETF, Immo, Crypto...)
+│   ├── events.json        # Événements de vie et choix aléatoires ou scénarisés
+│   └── careers.json       # Métiers, salaires, évolutions
+├── store/                 # État global du jeu et sauvegarde (LocalStorage / Fichier)
+│   └── gameStore.ts
+├── types/                 # Interfaces TypeScript partagées
+│   └── index.ts
+└── ui/                    # Composants visuels uniquement (affichent l'état, envoient des actions)
+    ├── Dashboard.tsx
+    ├── EventModal.tsx
+    └── Portfolio.tsx
+
+## 4. Règles financières réalistes (Immuables)
+1. **Unité de temps :** 1 tour = 1 mois. Tous les taux annuels `R_annuel` doivent être convertis en taux mensuels composés :
+   `taux_mensuel = Math.pow(1 + R_annuel, 1 / 12) - 1`
+   **Exception, les crédits :** ils utilisent le taux proportionnel des banques, `taux_mensuel = R_annuel / 12`.
+2. **Arrondis et précision :** Tous les calculs monétaires internes se font en nombres décimaux précis, et ne sont arrondis à 2 décimales (ou à l'entier) qu'au moment de l'affichage. Pas de valeurs `NaN` ou `-0`.
+3. **Inflation :** Une inflation annuelle (ex: 2% à 3% par défaut, variable selon les cycles) érode le pouvoir d'achat du cash dormant sur le compte courant et augmente progressivement le coût de la vie.
+4. **Liquidité vs Rendement :**
+   - Compte courant : 0% de rendement, liquidité immédiate.
+   - Livret réglementé : rendement faible et sûr, plafond strict.
+   - Actions / ETF : rendement moyen positif sur le long terme, mais volatilité mensuelle et risque de krach temporaire.
+   - Immobilier : faible liquidité, frais de notaire à l'achat, crédit amortissable (formule classique d'annuité constante), loyers perçus et charges/vacance locative possibles.
+   - Crypto / Startup : très forte volatilité, risque élevé de perte en capital.
+5. **Fiscalité simplifiée mais réelle :** Les plus-values ne sont imposées qu'à la vente (retrait), et les revenus du travail/locatifs sont soumis à l'impôt selon le barème défini dans `finance.ts`.
+6. **Progression par paliers (Déblocages) :**
+   - **Niveau 1 (Départ) :** Compte courant, Livret épargne sécurisé, budget/dépenses de vie.
+   - **Niveau 2 :** ETF généraliste, Actions individuelles, Formation / Évolution de carrière.
+   - **Niveau 3 :** Immobilier locatif (avec effet de levier / crédit bancaire), SCPI.
+   - **Niveau 4 :** Création d'entreprise, Actifs alternatifs / Crypto, Optimisation fiscale.
+
+## 5. Conventions de code et flux de travail pour Claude
+- **Data-Driven :** Ne jamais coder en dur un événement de vie ou un actif financier dans un fichier `.ts` ou `.tsx`. Toujours les ajouter dans `src/data/*.json`.
+- **Fonctions pures :** Toute fonction dans `src/core/` doit être déterministe (ou accepter un générateur/seed contrôlé) et testable unitairement.
+- **Avant d'ajouter une nouvelle mécanique financière :** écrire d'abord ou en même temps le test unitaire dans `tests/` vérifiant les cas limites (solde à 0, plafond dépassé, découvert, krach).
+- **Simplicité d'abord :** Ne pas ajouter de librairies externes lourdes sans justification. Privilégier des interfaces claires et réactives (mobile-first).
+- **Langue :** Le code (noms de variables, fonctions, types) est en **anglais**. L'interface visible par le joueur, les textes de `data/*.json` et les commentaires métier complexes sont en **français**.
+
+## 6. Commandes utiles
+- `npm run dev` : Lancer le serveur de développement.
+- `npm run test` : Lancer les tests unitaires du moteur financier.
+- `npm run build` : Compiler le projet pour vérifier qu'il n'y a aucune erreur TypeScript.

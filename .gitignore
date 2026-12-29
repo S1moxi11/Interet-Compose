@@ -1,0 +1,28 @@
+# Dépendances
+node_modules/
+
+# Builds et caches
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Configuration locale et secrets
+*.local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Journaux
+logs/
+*.log
+
+# Éditeurs et système
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
