@@ -3,6 +3,7 @@ import {
   annualToMonthlyRate,
   buildAmortizationSchedule,
   calculateCapitalGainsTax,
+  calculateDividendTax,
   calculateIncomeTax,
   calculateMonthlyPayment,
   calculateMonthlyTax,
@@ -285,6 +286,13 @@ describe('fiscalité', () => {
     expect(calculateCapitalGainsTax(1_000, 'realEstate')).toBeCloseTo(362, 8);
     expect(calculateCapitalGainsTax(0, 'security')).toBe(0);
     expect(calculateCapitalGainsTax(-1_000, 'security')).toBe(0);
+  });
+
+  it('impose à 31,4 % le bénéfice versé par une entreprise, jamais ses pertes', () => {
+    expect(calculateDividendTax(1_000)).toBeCloseTo(314, 8);
+    expect(calculateDividendTax(0)).toBe(0);
+    expect(calculateDividendTax(-500)).toBe(0);
+    expect(() => calculateDividendTax(NaN)).toThrow(RangeError);
   });
 
   it('refuse les montants invalides', () => {

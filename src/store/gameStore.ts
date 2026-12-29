@@ -8,16 +8,18 @@ import {
   createInitialState,
   depositToSavings,
   GAME_DATA,
+  sellBusiness,
   sellProperty,
   sellSecurity,
+  startBusiness,
   withdrawFromSavings,
 } from '../core/engine';
 import type { ActionError, ActionResult, EventOutcome, GameState } from '../types';
 
 export const SAVE_KEY = 'interet-compose-save';
 
-/** À augmenter quand GameState change de forme : les anciennes sauvegardes sont alors ignorées. */
-const SAVE_VERSION = 1;
+/** À augmenter quand GameState change de forme, en complétant `upgradeSave`. */
+const SAVE_VERSION = 2;
 
 /** Résultat du dernier choix, à raconter au joueur. */
 export interface ResolvedEvent {
@@ -45,21 +47,38 @@ interface GameStore {
     [assetId: string, plan: { downPayment: number; durationMonths: number }]
   >;
   resellProperty: Command<[propertyId: string]>;
+  createBusiness: Command<[assetId: string]>;
+  resellBusiness: Command<[businessId: string]>;
 }
 
 // Le hasard non contrôlé s'arrête ici : le moteur ne reçoit que la graine.
 const createNewGame = (): GameState => createInitialState(Math.floor(Math.random() * 2 ** 32));
+
+/** Version 1 → 2 : ajoute les entreprises et le prix des actifs apparus depuis. */
+function upgradeSave(game: GameState): GameState {
+  const { prices } = createInitialState(0).market;
+  return {
+    ...game,
+    market: { ...game.market, prices: { ...prices, ...game.market.prices } },
+    businesses: [],
+    nextBusinessNumber: 1,
+    lastReport: game.lastReport && {
+      ...game.lastReport,
+      businessProfit: 0,
+      failedBusinesses: [],
+    },
+  };
+}
 
 /** Une sauvegarde abîmée, ou faite avec d'autres actifs, bloquerait le moteur. */
 function isUsableSave(game: Partial<GameState> | undefined): game is GameState {
   return (
     Number.isInteger(game?.month) &&
     Number.isFinite(game?.cash) &&
+    Array.isArray(game?.businesses) &&
     GAME_DATA.assets.every(
       (asset) =>
-        asset.kind === 'checking' ||
-        asset.kind === 'savings' ||
-        Number.isFinite(game?.market?.prices?.[asset.id]),
+        !('initialPrice' in asset) || Number.isFinite(game?.market?.prices?.[asset.id]),
     )
   );
 }
@@ -107,6 +126,8 @@ export const useGameStore = create<GameStore>()(
         sellUnits: (assetId, units) => run((game) => sellSecurity(game, assetId, units)),
         purchaseProperty: (assetId, plan) => run((game) => buyProperty(game, assetId, plan)),
         resellProperty: (propertyId) => run((game) => sellProperty(game, propertyId)),
+        createBusiness: (assetId) => run((game) => startBusiness(game, assetId)),
+        resellBusiness: (businessId) => run((game) => sellBusiness(game, businessId)),
       };
     },
     {
@@ -115,6 +136,10 @@ export const useGameStore = create<GameStore>()(
       version: SAVE_VERSION,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ game }) => ({ game }),
+      migrate: (saved, version) => {
+        const { game } = (saved ?? {}) as { game?: GameState };
+        return { game: version === 1 && game?.market ? upgradeSave(game) : undefined };
+      },
       merge: (saved, current) => {
         const game = (saved as { game?: Partial<GameState> } | undefined)?.game;
         return isUsableSave(game) ? { ...current, game } : current;

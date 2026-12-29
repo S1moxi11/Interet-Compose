@@ -38,6 +38,9 @@ export function Dashboard({ game, onNextMonth, onOpenEvent }: DashboardProps) {
       </div>
 
       {game.cash < 0 && <OverdraftWarning cash={game.cash} />}
+      {game.lastReport?.failedBusinesses.map((business) => (
+        <BusinessFailure key={business.id} costBasis={business.costBasis} />
+      ))}
       {game.lastReport ? (
         <MonthSummary month={game.month} report={game.lastReport} />
       ) : (
@@ -66,6 +69,18 @@ function OverdraftWarning({ cash }: { cash: number }) {
   );
 }
 
+function BusinessFailure({ costBasis }: { costBasis: number }) {
+  return (
+    <section role="status" className="rounded-2xl bg-loss-soft p-4 text-loss">
+      <h2 className="font-bold">Ton entreprise a fermé</h2>
+      <p className="mt-1 text-sm text-ink">
+        Les clients n’ont pas suivi. Tu perds les {formatEuros(costBasis)} investis au départ, et
+        ton moral en prend un coup. Rien ne t’empêche de retenter ta chance.
+      </p>
+    </section>
+  );
+}
+
 interface Line {
   label: string;
   amount: number;
@@ -78,6 +93,7 @@ function MonthSummary({ month, report }: { month: number; report: MonthlyReport 
   const income = nonZero([
     { label: 'Salaire', amount: report.salary },
     { label: 'Loyers perçus', amount: report.rent },
+    { label: 'Bénéfice de l’entreprise', amount: Math.max(0, report.businessProfit) },
     { label: 'Événements', amount: Math.max(0, report.eventCash) },
   ]);
   const spending = nonZero([
@@ -85,6 +101,7 @@ function MonthSummary({ month, report }: { month: number; report: MonthlyReport 
     { label: 'Impôt', amount: report.tax },
     { label: 'Mensualités de crédit', amount: report.loanPayments },
     { label: 'Charges locatives', amount: report.propertyCharges },
+    { label: 'Pertes de l’entreprise', amount: Math.max(0, -report.businessProfit) },
     { label: 'Agios', amount: report.overdraftFees },
     { label: 'Événements', amount: Math.max(0, -report.eventCash) },
   ]);

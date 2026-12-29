@@ -62,5 +62,45 @@
       "minDownPaymentRate": 0.1,
       "maxDebtRatio": 0.35
     }
+  },
+  {
+    "id": "crypto",
+    "kind": "security",
+    "name": "Cryptomonnaie",
+    "description": "Un pari plus qu’un placement : ni loyer ni bénéfice ne soutient son prix. Quelques gagnants multiplient leur mise, mais la plupart y perdent. N’y mets que ce que tu acceptes de perdre.",
+    "unlockLevel": 4,
+    "initialPrice": 1000,
+    "annualReturn": -0.15,
+    "annualVolatility": 0.75,
+    "marketSensitivity": 2,
+    "transactionFeeRate": 0.01
+  },
+  {
+    "id": "own-company",
+    "kind": "business",
+    "name": "Ton entreprise",
+    "description": "Tu investis ton argent dans ta propre activité. Les premiers mois coûtent plus qu’ils ne rapportent, et quatre entreprises sur dix ferment avant cinq ans. Celles qui percent peuvent valoir plusieurs fois la mise.",
+    "unlockLevel": 4,
+    "startupCost": 40000,
+    "targetMonthlyProfit": 900,
+    "profitVolatility": 0.5,
+    "marketSensitivity": 0.5,
+    "valuationMultiple": 4,
+    "saleFeeRate": 0.05,
+    "failureMorale": -20,
+    "rampUpMonths": 18,
+    "launchProfitRatio": -1,
+    "launchValueRatio": 0.3,
+    "earlyStage": {
+      "durationMonths": 36,
+      "annualGrowth": 0.1,
+      "annualVolatility": 0.7,
+      "monthlyFailureRate": 0.01
+    },
+    "matureStage": {
+      "annualGrowth": 0.03,
+      "annualVolatility": 0.25,
+      "monthlyFailureRate": 0.007
+    }
   }
 ]

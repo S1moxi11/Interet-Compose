@@ -162,8 +162,15 @@ const TAXABLE_SALARY_SHARE = 0.9;
 const TAXABLE_RENT_SHARE = 0.7;
 const RENTAL_SOCIAL_CONTRIBUTION_RATE = 0.172;
 
-/** Titres : flat tax. Immobilier : 19 % + 17,2 %, sans abattement pour durée de détention. */
-const CAPITAL_GAINS_TAX_RATES = { security: 0.314, realEstate: 0.362 };
+/** Flat tax : dividendes et plus-values sur titres, cryptomonnaies et parts d'entreprise. */
+const FLAT_TAX_RATE = 0.314;
+
+/** Immobilier : 19 % + 17,2 %, sans abattement pour durée de détention. */
+const CAPITAL_GAINS_TAX_RATES = {
+  security: FLAT_TAX_RATE,
+  business: FLAT_TAX_RATE,
+  realEstate: 0.362,
+};
 
 /** Impôt annuel sur le revenu, après abattements, selon le barème progressif. */
 export function calculateIncomeTax(annualTaxableIncome: number): number {
@@ -193,6 +200,12 @@ export function calculateMonthlyTax(
   const taxableRent = monthlyRent * 12 * TAXABLE_RENT_SHARE;
   const incomeTax = calculateIncomeTax((taxableSalary + taxableRent) / priceLevel) * priceLevel;
   return (incomeTax + taxableRent * RENTAL_SOCIAL_CONTRIBUTION_RATE) / 12;
+}
+
+/** Impôt sur le bénéfice que l'entreprise verse au joueur. Une perte n'est pas imposée. */
+export function calculateDividendTax(businessProfit: number): number {
+  assertFinite(businessProfit, 'businessProfit');
+  return businessProfit > 0 ? businessProfit * FLAT_TAX_RATE : 0;
 }
 
 /** Impôt sur une plus-value, dû seulement à la vente. Une moins-value n'est pas imposée. */

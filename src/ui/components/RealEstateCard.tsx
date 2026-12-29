@@ -3,10 +3,11 @@ import { buyProperty, getRemainingDebt, sellProperty } from '../../core/engine';
 import { calculateMonthlyPayment } from '../../core/finance';
 import { useGameStore } from '../../store/gameStore';
 import type { ActionError, GameState, Property, RealEstateAsset } from '../../types';
-import { formatCents, formatEuros, formatPercent } from '../format';
+import { formatEuros, formatPercent } from '../format';
 import { ERROR_MESSAGES } from '../messages';
 import { AssetCard, Facts } from './AssetCard';
 import { Button } from './Button';
+import { SaleConfirmation } from './SaleConfirmation';
 
 const DOWN_PAYMENT_SHARES = [0.1, 0.2, 0.3, 0.5, 1];
 const DURATIONS_IN_YEARS = [10, 15, 20, 25];
@@ -68,10 +69,8 @@ function OwnedProperty({
   name: string;
   game: GameState;
 }) {
-  const [isConfirming, setIsConfirming] = useState(false);
   const { resellProperty } = useGameStore.getState();
   const { loan } = property;
-  const preview = sellProperty(game, property.id);
 
   return (
     <li className="rounded-xl bg-canvas p-4">
@@ -93,33 +92,17 @@ function OwnedProperty({
             : [{ label: 'Crédit', value: 'Aucun' }]
         }
       />
-      {!isConfirming ? (
-        <Button className="mt-3" onClick={() => setIsConfirming(true)}>
-          Vendre
-        </Button>
-      ) : (
-        <div className="mt-3 space-y-3 text-sm">
-          <p>
-            {preview.ok
-              ? `Après frais d’agence, impôt et remboursement du crédit, la vente ${describeProceeds(preview.state.cash - game.cash)}.`
-              : 'La vente ne suffirait pas à rembourser le crédit, et ton compte ne peut pas combler la différence.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {preview.ok && (
-              <Button variant="danger" onClick={() => resellProperty(property.id)}>
-                Confirmer la vente
-              </Button>
-            )}
-            <Button onClick={() => setIsConfirming(false)}>Garder le bien</Button>
-          </div>
-        </div>
-      )}
+      <SaleConfirmation
+        cash={game.cash}
+        preview={sellProperty(game, property.id)}
+        deductions="frais d’agence, impôt et remboursement du crédit"
+        refusal="La vente ne suffirait pas à rembourser le crédit, et ton compte ne peut pas combler la différence."
+        keepLabel="Garder le bien"
+        onConfirm={() => resellProperty(property.id)}
+      />
     </li>
   );
 }
-
-const describeProceeds = (amount: number): string =>
-  amount >= 0 ? `te rapporterait ${formatCents(amount)}` : `te coûterait ${formatCents(-amount)}`;
 
 interface PurchaseFormProps {
   asset: RealEstateAsset;

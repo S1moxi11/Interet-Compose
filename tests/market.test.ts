@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GAME_DATA } from '../src/core/engine';
 import { annualToMonthlyRate } from '../src/core/finance';
 import {
   advanceMarket,
@@ -9,9 +10,9 @@ import {
   nextPhase,
   type RandomGenerator,
 } from '../src/core/market';
-import type { MarketAsset, MarketPhase, MarketState } from '../src/types';
+import type { MarketAsset, MarketPhase, MarketState, SecurityAsset } from '../src/types';
 
-const etf: MarketAsset = {
+const etf: SecurityAsset = {
   id: 'etf',
   kind: 'security',
   name: 'ETF',
@@ -30,7 +31,7 @@ const fixedRandom = (value: number): RandomGenerator => ({
   getState: () => 0,
 });
 
-const simulate = (seed: number, months: number, assets = [etf]): MarketState[] => {
+const simulate = (seed: number, months: number, assets: MarketAsset[] = [etf]): MarketState[] => {
   const random = createRandom(seed);
   const history = [createMarket(assets)];
   for (let month = 0; month < months; month++) {
@@ -184,5 +185,25 @@ describe('advanceMarket', () => {
     };
     expect(lossShare(12)).toBeGreaterThan(0.15);
     expect(lossShare(240)).toBeLessThan(0.1);
+  });
+});
+
+describe('cryptomonnaie (vraies données du jeu)', () => {
+  const crypto = GAME_DATA.assets.find(({ id }) => id === 'crypto') as SecurityAsset;
+  const multiples = Array.from({ length: 1_000 }, (_, seed) => {
+    const history = simulate(seed * 7_919 + 5, 60, [crypto]);
+    return history.at(-1)!.prices.crypto / crypto.initialPrice;
+  });
+  const share = (test: (multiple: number) => boolean) =>
+    multiples.filter(test).length / multiples.length;
+
+  it('fait perdre de l’argent à la majorité des joueurs en 5 ans', () => {
+    expect(share((multiple) => multiple < 1)).toBeGreaterThan(0.55);
+    expect(share((multiple) => multiple < 0.25)).toBeGreaterThan(0.2);
+  });
+
+  it('enrichit fortement une petite minorité', () => {
+    expect(share((multiple) => multiple >= 5)).toBeGreaterThan(0.03);
+    expect(share((multiple) => multiple >= 5)).toBeLessThan(0.15);
   });
 });

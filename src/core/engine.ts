@@ -6,6 +6,7 @@ import type {
   ActionResult,
   ActiveLoan,
   AssetDefinition,
+  Business,
   EventChoice,
   EventChoiceResult,
   EventEffect,
@@ -18,9 +19,11 @@ import type {
   Property,
   SecurityAsset,
 } from '../types';
+import { advanceBusiness, getBusinessValue } from './business';
 import {
   buildAmortizationSchedule,
   calculateCapitalGainsTax,
+  calculateDividendTax,
   calculateMonthlyPayment,
   calculateMonthlyTax,
   compoundFutureValue,
@@ -129,20 +132,25 @@ export function getRemainingDebt(loan: ActiveLoan | null): number {
 }
 
 /** Patrimoine net : tout ce que le joueur possède moins ce qu'il doit, avant impôt de vente. */
-export function getNetWorth(state: GameState): number {
+export function getNetWorth(state: GameState, data: GameData = GAME_DATA): number {
   const { prices } = state.market;
   return (
     state.cash +
     sum(Object.values(state.savings)) +
     sum(Object.entries(state.holdings).map(([assetId, { units }]) => units * prices[assetId])) +
-    sum(state.properties.map(({ assetId, loan }) => prices[assetId] - getRemainingDebt(loan)))
+    sum(state.properties.map(({ assetId, loan }) => prices[assetId] - getRemainingDebt(loan))) +
+    sum(
+      state.businesses.map((business) =>
+        getBusinessValue(business, requireAsset(data, business.assetId, 'business')),
+      ),
+    )
   );
 }
 
-export function getUnlockMetrics(state: GameState): UnlockMetrics {
+export function getUnlockMetrics(state: GameState, data: GameData = GAME_DATA): UnlockMetrics {
   return {
     month: state.month,
-    netWorth: getNetWorth(state),
+    netWorth: getNetWorth(state, data),
     // Au moins 1 € de dépenses, pour ne jamais diviser par zéro.
     emergencyFundMonths:
       sum(Object.values(state.savings)) / Math.max(1, getMonthlyExpenses(state)),
@@ -170,6 +178,13 @@ function getPropertyProceeds(property: Property, state: GameState, data: GameDat
   return received - tax - getRemainingDebt(property.loan);
 }
 
+/** Somme reçue pour la vente d'une entreprise, après frais et impôt sur la plus-value. */
+function getBusinessProceeds(business: Business, data: GameData): number {
+  const asset = requireAsset(data, business.assetId, 'business');
+  const received = getBusinessValue(business, asset) * (1 - asset.saleFeeRate);
+  return received - calculateCapitalGainsTax(received - business.costBasis, 'business');
+}
+
 /** Ce que le joueur pourrait récupérer sur son compte courant en vendant tout. */
 function getLiquidationValue(state: GameState, data: GameData): number {
   const securities = Object.entries(state.holdings).map(([assetId, holding]) => {
@@ -179,7 +194,10 @@ function getLiquidationValue(state: GameState, data: GameData): number {
   const properties = state.properties.map((property) =>
     Math.max(0, getPropertyProceeds(property, state, data)),
   );
-  return sum(Object.values(state.savings)) + sum(securities) + sum(properties);
+  const businesses = state.businesses.map((business) => getBusinessProceeds(business, data));
+  return (
+    sum(Object.values(state.savings)) + sum(securities) + sum(properties) + sum(businesses)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +217,8 @@ export function createInitialState(seed: number, data: GameData = GAME_DATA): Ga
     holdings: {},
     properties: [],
     nextPropertyNumber: 1,
+    businesses: [],
+    nextBusinessNumber: 1,
     unlockedLevel: 1,
     scheduledEffects: [],
     modifiers: [],
@@ -390,6 +410,28 @@ function settleProperties(state: GameState, data: GameData, random: RandomGenera
   return { properties, rent, propertyCharges, loanPayments };
 }
 
+/** Résultat du mois et sort de chaque entreprise du joueur. */
+function settleBusinesses(state: GameState, data: GameData, random: RandomGenerator) {
+  const businesses: Business[] = [];
+  const failedBusinesses: Business[] = [];
+  let businessProfit = 0;
+  let failureMorale = 0;
+
+  for (const current of state.businesses) {
+    const asset = requireAsset(data, current.assetId, 'business');
+    const { business, profit } = advanceBusiness(current, asset, state.market.phase, random);
+    businessProfit += profit;
+    if (business) {
+      businesses.push(business);
+    } else {
+      failedBusinesses.push(current);
+      failureMorale += asset.failureMorale;
+    }
+  }
+
+  return { businesses, failedBusinesses, businessProfit, failureMorale };
+}
+
 /** Joue un mois : revenus, impôt, dépenses, marché, puis tirage d'un éventuel événement. */
 export function advanceMonth(state: GameState, data: GameData = GAME_DATA): ActionResult {
   if (state.status === 'bankrupt') {
@@ -410,9 +452,16 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     data,
     lifeRandom,
   );
+  const { businesses, failedBusinesses, businessProfit, failureMorale } = settleBusinesses(
+    state,
+    data,
+    lifeRandom,
+  );
   const salary = getMonthlySalary(state);
   const livingExpenses = getMonthlyExpenses(state);
-  const tax = calculateMonthlyTax(salary, rent, state.market.priceLevel);
+  const tax =
+    calculateMonthlyTax(salary, rent, state.market.priceLevel) +
+    calculateDividendTax(businessProfit);
   const overdraftFees =
     state.cash < 0
       ? state.cash - compoundFutureValue(state.cash, checkingAccount.overdraftAnnualRate, 1)
@@ -420,7 +469,14 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   const dueEffects = state.scheduledEffects.filter(({ dueMonth }) => dueMonth <= month);
   const eventCash = sum(dueEffects.map(({ effect }) => effect.cash ?? 0));
   const regularCashFlow =
-    salary + rent - livingExpenses - propertyCharges - loanPayments - tax - overdraftFees;
+    salary +
+    rent +
+    businessProfit -
+    livingExpenses -
+    propertyCharges -
+    loanPayments -
+    tax -
+    overdraftFees;
 
   // 2. Intérêts des livrets, versés même au-delà du plafond de versement.
   const savings = Object.fromEntries(
@@ -433,6 +489,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   const report: MonthlyReport = {
     salary,
     rent,
+    businessProfit,
     eventCash,
     livingExpenses,
     propertyCharges,
@@ -441,6 +498,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     overdraftFees,
     netCashFlow: regularCashFlow + eventCash,
     savingsInterest: sum(Object.values(savings)) - sum(Object.values(state.savings)),
+    failedBusinesses,
   };
 
   // 3. Marché, inflation et fin des variations temporaires.
@@ -452,6 +510,8 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     cash: state.cash + regularCashFlow,
     savings,
     properties,
+    businesses,
+    morale: clampMorale(state.morale + failureMorale),
     baseExpenses: inflateCost(state.baseExpenses, market.annualInflation, 1),
     modifiers: state.modifiers.filter(({ lastMonth }) => lastMonth > month),
     scheduledEffects: state.scheduledEffects.filter(({ dueMonth }) => dueMonth > month),
@@ -473,7 +533,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
 
   // 6. Déblocages et événement du mois.
   if (!isBankrupt) {
-    next.unlockedLevel = updateUnlockedLevel(next.unlockedLevel, getUnlockMetrics(next));
+    next.unlockedLevel = updateUnlockedLevel(next.unlockedLevel, getUnlockMetrics(next, data));
     const event = drawEvent(next, data, lifeRandom);
     if (event) {
       next.pendingEventId = event.id;
@@ -697,5 +757,58 @@ export function sellProperty(
     ...state,
     cash: state.cash + proceeds,
     properties: state.properties.filter(({ id }) => id !== propertyId),
+  });
+}
+
+/** Crée une entreprise. Le joueur n'en dirige qu'une à la fois. */
+export function startBusiness(
+  state: GameState,
+  assetId: string,
+  data: GameData = GAME_DATA,
+): ActionResult {
+  const asset = findAsset(data, assetId, 'business');
+  if (!asset) {
+    return fail('unknown-asset');
+  }
+  const cost = asset.startupCost * state.market.priceLevel;
+  const error = getPurchaseError(state, asset, cost);
+  if (error) {
+    return fail(error);
+  }
+  if (state.businesses.length > 0) {
+    return fail('business-limit-reached');
+  }
+  const business: Business = {
+    id: `business-${state.nextBusinessNumber}`,
+    assetId,
+    costBasis: cost,
+    monthsActive: 0,
+    normalMonthlyProfit: asset.targetMonthlyProfit * state.market.priceLevel,
+  };
+  return succeed({
+    ...state,
+    cash: state.cash - cost,
+    businesses: [...state.businesses, business],
+    nextBusinessNumber: state.nextBusinessNumber + 1,
+  });
+}
+
+/** Vend l'entreprise à sa valeur du moment ; l'impôt sur la plus-value est prélevé à la vente. */
+export function sellBusiness(
+  state: GameState,
+  businessId: string,
+  data: GameData = GAME_DATA,
+): ActionResult {
+  if (state.status === 'bankrupt') {
+    return fail('game-over');
+  }
+  const business = state.businesses.find(({ id }) => id === businessId);
+  if (!business) {
+    return fail('insufficient-holdings');
+  }
+  return succeed({
+    ...state,
+    cash: state.cash + getBusinessProceeds(business, data),
+    businesses: state.businesses.filter(({ id }) => id !== businessId),
   });
 }

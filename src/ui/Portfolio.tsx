@@ -9,6 +9,7 @@ import type {
   SecurityAsset,
 } from '../types';
 import { AssetCard, Facts, SignedValue } from './components/AssetCard';
+import { BusinessCard } from './components/BusinessCard';
 import { RealEstateCard } from './components/RealEstateCard';
 import { TradePanel } from './components/TradePanel';
 import { UnlockConditions } from './components/UnlockConditions';
@@ -54,6 +55,8 @@ function UnlockedAsset({ asset, game }: { asset: AssetDefinition; game: GameStat
       return <SecurityCard asset={asset} game={game} />;
     case 'realEstate':
       return <RealEstateCard asset={asset} game={game} />;
+    case 'business':
+      return <BusinessCard asset={asset} game={game} />;
   }
 }
 
@@ -152,7 +155,8 @@ function SavingsCard({ asset, game }: { asset: SavingsAsset; game: GameState }) 
 
 function getRiskLabel(volatility: number): string {
   if (volatility < 0.08) return 'Modéré';
-  return volatility < 0.2 ? 'Élevé' : 'Très élevé';
+  if (volatility < 0.2) return 'Élevé';
+  return volatility < 0.5 ? 'Très élevé' : 'Extrême';
 }
 
 function SecurityCard({ asset, game }: { asset: SecurityAsset; game: GameState }) {
@@ -171,7 +175,7 @@ function SecurityCard({ asset, game }: { asset: SecurityAsset; game: GameState }
       <Facts
         items={[
           { label: 'Prix de la part', value: formatCents(price) },
-          { label: 'Rendement moyen visé', value: `${formatPercent(asset.annualReturn)}/an` },
+          { label: 'Rendement typique', value: `${formatPercent(asset.annualReturn)}/an` },
           { label: 'Risque', value: getRiskLabel(asset.annualVolatility) },
           ...(holding
             ? [

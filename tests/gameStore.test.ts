@@ -42,6 +42,30 @@ describe('gameStore', () => {
     expect(second.store.getState().game).toEqual(game);
   });
 
+  it('reprend une partie commencée avant l’arrivée de la crypto et des entreprises', async () => {
+    const current = await openGame();
+    current.store.getState().nextMonth();
+    // Recrée la forme exacte d'une sauvegarde de la version 1.
+    const { businesses, nextBusinessNumber, ...oldGame } = structuredClone(current.readSave());
+    delete oldGame.market.prices.crypto;
+    const { businessProfit, failedBusinesses, ...oldReport } = oldGame.lastReport!;
+    const oldSave = {
+      state: { game: { ...oldGame, pendingEventId: null, lastReport: oldReport } },
+      version: 1,
+    };
+    localStorage.setItem(current.SAVE_KEY, JSON.stringify(oldSave));
+
+    const { store, readSave } = await openGame();
+    const { game } = store.getState();
+    expect(game.month).toBe(1);
+    expect(game.cash).toBe(oldGame.cash);
+    expect(game.market.prices).toEqual({ ...oldGame.market.prices, crypto: 1_000 });
+    expect(game.businesses).toEqual([]);
+    expect(game.lastReport).toMatchObject({ businessProfit: 0, failedBusinesses: [] });
+    expect(store.getState().nextMonth()).toBeNull();
+    expect(readSave().month).toBe(2);
+  });
+
   it('recommence une partie neuve et remplace la sauvegarde', async () => {
     const { store, readSave } = await openGame();
     store.getState().nextMonth();
@@ -73,8 +97,9 @@ describe('gameStore', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 1 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
+    ['vide', JSON.stringify({ state: {}, version: 2 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 2 })],
+    ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une autre version', JSON.stringify({ state: { game: { month: 5 } }, version: 99 })],
   ])('démarre une partie neuve si la sauvegarde est %s', async (_label, content) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

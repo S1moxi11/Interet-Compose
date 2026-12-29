@@ -36,7 +36,7 @@ export const formatEuros = (amount: number): string => withMinusSign(euros.forma
 export const formatSignedEuros = (amount: number): string =>
   withMinusSign(signedEuros.format(amount));
 export const formatCents = (amount: number): string => withMinusSign(cents.format(amount));
-export const formatPercent = (rate: number): string => percent.format(rate);
+export const formatPercent = (rate: number): string => withMinusSign(percent.format(rate));
 export const formatSignedPercent = (rate: number): string =>
   withMinusSign(signedPercent.format(rate));
 export const formatUnits = (count: number): string => units.format(count);

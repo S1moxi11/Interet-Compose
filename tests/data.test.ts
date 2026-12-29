@@ -9,18 +9,26 @@ const ids = (items: { id: string }[]) => items.map(({ id }) => id);
 const isRate = (value: number) => value >= 0 && value < 1;
 
 describe('assets.json', () => {
-  it('contient les cinq actifs prévus, avec des identifiants uniques', () => {
-    expect(assets.map(({ kind }) => kind).sort()).toEqual(
-      ['checking', 'realEstate', 'savings', 'security', 'security'].sort(),
-    );
+  it('contient les sept actifs prévus, avec des identifiants uniques', () => {
+    expect(ids(assets)).toEqual([
+      'checking-account',
+      'regulated-savings',
+      'world-etf',
+      'single-stock',
+      'rental-apartment',
+      'crypto',
+      'own-company',
+    ]);
     expect(new Set(ids(assets)).size).toBe(assets.length);
   });
 
   it('respecte les paliers de déblocage de CLAUDE.md', () => {
-    const levels = { checking: 1, savings: 1, security: 2, realEstate: 3 };
-    for (const asset of assets) {
-      expect(asset.unlockLevel, asset.id).toBe(levels[asset.kind]);
-    }
+    const idsAtLevel = (level: number) =>
+      ids(assets.filter(({ unlockLevel }) => unlockLevel === level));
+    expect(idsAtLevel(1)).toEqual(['checking-account', 'regulated-savings']);
+    expect(idsAtLevel(2)).toEqual(['world-etf', 'single-stock']);
+    expect(idsAtLevel(3)).toEqual(['rental-apartment']);
+    expect(idsAtLevel(4)).toEqual(['crypto', 'own-company']);
   });
 
   it('définit des taux et des montants plausibles', () => {
@@ -53,17 +61,34 @@ describe('assets.json', () => {
           ]) {
             expect(isRate(rate)).toBe(true);
           }
+          break;
+        case 'business':
+          expect(asset.startupCost).toBeGreaterThan(0);
+          expect(asset.targetMonthlyProfit).toBeGreaterThan(0);
+          expect(asset.valuationMultiple).toBeGreaterThan(0);
+          expect(asset.rampUpMonths).toBeGreaterThan(0);
+          expect(asset.launchProfitRatio).toBeLessThan(0);
+          expect(asset.failureMorale).toBeLessThan(0);
+          for (const rate of [
+            asset.saleFeeRate,
+            asset.launchValueRatio,
+            asset.earlyStage.monthlyFailureRate,
+            asset.matureStage.monthlyFailureRate,
+          ]) {
+            expect(isRate(rate)).toBe(true);
+          }
       }
     }
   });
 
-  it('classe les risques dans l’ordre : immobilier, ETF, action individuelle', () => {
+  it('classe les risques dans l’ordre : immobilier, ETF, action, crypto', () => {
     const volatility = (id: string) => {
       const asset = assets.find((candidate) => candidate.id === id);
       return asset && 'annualVolatility' in asset ? asset.annualVolatility : NaN;
     };
     expect(volatility('rental-apartment')).toBeLessThan(volatility('world-etf'));
     expect(volatility('world-etf')).toBeLessThan(volatility('single-stock'));
+    expect(volatility('single-stock')).toBeLessThan(volatility('crypto'));
   });
 });
 

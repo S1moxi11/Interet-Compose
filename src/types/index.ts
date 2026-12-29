@@ -68,13 +68,14 @@ export interface SavingsAsset extends BaseAsset {
 interface MarketPricedAsset extends BaseAsset {
   /** Prix d'une part (ou d'un bien) au début de la partie. */
   initialPrice: number;
-  /** Rendement annualisé visé sur le long terme, hors loyers. */
+  /** Rendement annualisé typique (médian) sur le long terme, hors loyers. */
   annualReturn: AnnualRate;
   annualVolatility: number;
   /** Réaction aux cycles : 1 = suit le marché, 0 = y est insensible. */
   marketSensitivity: number;
 }
 
+/** Titre ou cryptomonnaie : s'achète et se vend en parts, à tout moment. */
 export interface SecurityAsset extends MarketPricedAsset {
   kind: 'security';
   /** Frais de courtage, en part du montant acheté ou vendu. */
@@ -102,8 +103,41 @@ export interface RealEstateAsset extends MarketPricedAsset {
   };
 }
 
+/** Période de la vie d'une entreprise : croissance et risques changent après les débuts. */
+export interface BusinessStage {
+  annualGrowth: AnnualRate;
+  annualVolatility: number;
+  /** Probabilité, chaque mois, que l'entreprise ferme et que la mise soit perdue. */
+  monthlyFailureRate: number;
+}
+
+export interface BusinessAsset extends BaseAsset {
+  kind: 'business';
+  /** Investissement initial, en euros du début de partie. */
+  startupCost: number;
+  /** Bénéfice mensuel visé une fois l'activité lancée, en euros du début de partie. */
+  targetMonthlyProfit: number;
+  /** Ampleur des bons et mauvais mois, en part du bénéfice normal. */
+  profitVolatility: number;
+  /** Réaction aux cycles : 1 = suit le marché, 0 = y est insensible. */
+  marketSensitivity: number;
+  /** Une entreprise se vend ce nombre d'années de bénéfices. */
+  valuationMultiple: number;
+  saleFeeRate: number;
+  /** Variation du moral en cas d'échec. */
+  failureMorale: number;
+  /** Pendant le lancement, bénéfice et valeur montent peu à peu vers leur niveau normal. */
+  rampUpMonths: number;
+  /** Bénéfice du premier mois, en part du bénéfice normal ; négatif = pertes de démarrage. */
+  launchProfitRatio: number;
+  /** Valeur de revente au premier mois, en part de la valeur normale. */
+  launchValueRatio: number;
+  earlyStage: BusinessStage & { durationMonths: number };
+  matureStage: BusinessStage;
+}
+
 export type MarketAsset = SecurityAsset | RealEstateAsset;
-export type AssetDefinition = CheckingAsset | SavingsAsset | MarketAsset;
+export type AssetDefinition = CheckingAsset | SavingsAsset | MarketAsset | BusinessAsset;
 
 // ---------------------------------------------------------------------------
 // Événements de vie (src/data/events.json)
@@ -200,6 +234,17 @@ export interface Property {
   loan: ActiveLoan | null;
 }
 
+/** Entreprise créée par le joueur. */
+export interface Business {
+  id: string;
+  assetId: string;
+  /** Investissement initial payé, en euros. */
+  costBasis: number;
+  monthsActive: number;
+  /** Bénéfice mensuel normal hors lancement : il évolue avec la croissance et la chance. */
+  normalMonthlyProfit: number;
+}
+
 /** Effet en attente ; ses montants sont déjà ajustés à l'inflation. */
 export interface ScheduledEffect {
   dueMonth: number;
@@ -215,13 +260,15 @@ export interface TemporaryModifier {
 }
 
 /**
- * Détail du mois sur le compte courant. Tous les montants sont positifs, sauf `eventCash` et
- * `netCashFlow` qui peuvent être négatifs :
- * netCashFlow = salary + rent + eventCash − toutes les autres lignes, hors savingsInterest.
+ * Détail du mois sur le compte courant. Tous les montants sont positifs, sauf `businessProfit`,
+ * `eventCash` et `netCashFlow` qui peuvent être négatifs :
+ * netCashFlow = salary + rent + businessProfit + eventCash − toutes les dépenses.
  */
 export interface MonthlyReport {
   salary: number;
   rent: number;
+  /** Bénéfice versé par l'entreprise, ou perte à combler. */
+  businessProfit: number;
   /** Gains ou coûts d'événements du mois : choix immédiats et effets différés arrivés à échéance. */
   eventCash: number;
   livingExpenses: number;
@@ -232,6 +279,8 @@ export interface MonthlyReport {
   netCashFlow: number;
   /** Intérêts des livrets : ils restent sur les livrets, hors compte courant. */
   savingsInterest: number;
+  /** Entreprises qui ont fermé ce mois-ci. */
+  failedBusinesses: Business[];
 }
 
 export interface GameState {
@@ -248,6 +297,8 @@ export interface GameState {
   holdings: Record<string, Holding>;
   properties: Property[];
   nextPropertyNumber: number;
+  businesses: Business[];
+  nextBusinessNumber: number;
   /** Salaire mensuel net avant impôt, hors variations temporaires. */
   baseSalary: number;
   /** Dépenses de vie mensuelles, hors variations temporaires. */
@@ -278,7 +329,8 @@ export type ActionError =
   | 'deposit-cap-exceeded'
   | 'invalid-loan-duration'
   | 'down-payment-too-low'
-  | 'debt-ratio-exceeded';
+  | 'debt-ratio-exceeded'
+  | 'business-limit-reached';
 
 export type ActionFailure = { ok: false; error: ActionError };
 export type ActionResult = { ok: true; state: GameState } | ActionFailure;

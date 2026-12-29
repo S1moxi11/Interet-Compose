@@ -17,6 +17,7 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'down-payment-too-low': 'La banque demande un apport plus élevé.',
   'debt-ratio-exceeded':
     'La banque refuse : tes mensualités dépasseraient la part autorisée de tes revenus. Augmente l’apport ou la durée.',
+  'business-limit-reached': 'Tu diriges déjà une entreprise. Vends-la avant d’en créer une autre.',
 };
 
 /** Texte d'une condition de déblocage, avec l'avancement du joueur. */

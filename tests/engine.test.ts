@@ -12,8 +12,10 @@ import {
   getMonthlySalary,
   getNetWorth,
   getRemainingDebt,
+  sellBusiness,
   sellProperty,
   sellSecurity,
+  startBusiness,
   withdrawFromSavings,
 } from '../src/core/engine';
 import {
@@ -24,6 +26,7 @@ import {
 import { createRandom } from '../src/core/market';
 import type {
   ActionFailure,
+  BusinessAsset,
   EventEffect,
   EventOutcome,
   GameData,
@@ -34,6 +37,8 @@ import type {
 const SAVINGS = 'regulated-savings';
 const ETF = 'world-etf';
 const FLAT = 'rental-apartment';
+const CRYPTO = 'crypto';
+const COMPANY = 'own-company';
 
 /** Mêmes actifs que le jeu, sans événement aléatoire. */
 const quietData: GameData = { ...GAME_DATA, events: [] };
@@ -365,6 +370,158 @@ describe('immobilier locatif', () => {
   });
 });
 
+describe('cryptomonnaie', () => {
+  const trader = () => start({ cash: 10_000, unlockedLevel: 4 });
+
+  it('reste verrouillée jusqu’au niveau 4', () => {
+    expect(buySecurity(start({ cash: 10_000, unlockedLevel: 3 }), CRYPTO, 100)).toEqual(
+      refusal('locked-asset'),
+    );
+    expect(buySecurity(trader(), CRYPTO, 100).ok).toBe(true);
+  });
+
+  it('prend 1 % de frais et impose le gain à la revente', () => {
+    const bought = unwrap(buySecurity(trader(), CRYPTO, 1_000)).state;
+    expect(bought.holdings[CRYPTO].units).toBeCloseTo(0.99, 10);
+    const tripled = withPrices(bought, { [CRYPTO]: 3_000 });
+    const sold = unwrap(sellSecurity(tripled, CRYPTO, bought.holdings[CRYPTO].units)).state;
+    const received = 0.99 * 3_000 * 0.99;
+    expect(sold.cash).toBeCloseTo(9_000 + received - (received - 1_000) * 0.314, 6);
+  });
+
+  it('peut perdre presque toute sa valeur sans jamais devenir négative', () => {
+    const bought = unwrap(buySecurity(trader(), CRYPTO, 10_000)).state;
+    const ruined = withPrices(bought, { [CRYPTO]: 0.01 });
+    const sold = unwrap(sellSecurity(ruined, CRYPTO, bought.holdings[CRYPTO].units)).state;
+    expect(sold.cash).toBeGreaterThan(0);
+    expect(sold.cash).toBeLessThan(1);
+  });
+});
+
+describe('création d’entreprise', () => {
+  const company = GAME_DATA.assets.find(({ id }) => id === COMPANY) as BusinessAsset;
+
+  /** Données du jeu où l'entreprise ferme à coup sûr (1) ou jamais (0), sans autre hasard. */
+  const dataWithFailureRate = (monthlyFailureRate: number): GameData => {
+    const stage = { annualGrowth: 0, annualVolatility: 0, monthlyFailureRate };
+    const asset: BusinessAsset = {
+      ...company,
+      profitVolatility: 0,
+      marketSensitivity: 0,
+      earlyStage: { ...stage, durationMonths: 36 },
+      matureStage: stage,
+    };
+    return {
+      events: [],
+      assets: GAME_DATA.assets.map((current) => (current.id === COMPANY ? asset : current)),
+    };
+  };
+  const safeData = dataWithFailureRate(0);
+  const doomedData = dataWithFailureRate(1);
+
+  const founder = (overrides: Partial<GameState> = {}) =>
+    start({ cash: 60_000, unlockedLevel: 4, ...overrides });
+  const launched = (overrides: Partial<GameState> = {}) =>
+    unwrap(startBusiness(founder(overrides), COMPANY)).state;
+  /** Remplace l'entreprise par une version déjà bien établie. */
+  const established = (normalMonthlyProfit: number) => {
+    const state = launched();
+    const [business] = state.businesses;
+    return { ...state, businesses: [{ ...business, monthsActive: 60, normalMonthlyProfit }] };
+  };
+
+  it('coûte l’investissement initial, ajusté à l’inflation', () => {
+    const state = launched();
+    expect(state.cash).toBe(20_000);
+    expect(state.businesses).toEqual([
+      {
+        id: 'business-1',
+        assetId: COMPANY,
+        costBasis: 40_000,
+        monthsActive: 0,
+        normalMonthlyProfit: 900,
+      },
+    ]);
+    const later = founder();
+    later.market = { ...later.market, priceLevel: 1.25 };
+    expect(unwrap(startBusiness(later, COMPANY)).state.cash).toBe(10_000);
+  });
+
+  it('refuse un projet verrouillé, trop cher ou en double', () => {
+    expect(startBusiness(founder({ unlockedLevel: 3 }), COMPANY)).toEqual(refusal('locked-asset'));
+    expect(startBusiness(founder({ cash: 39_999 }), COMPANY)).toEqual(
+      refusal('insufficient-funds'),
+    );
+    expect(startBusiness(founder(), 'inconnu')).toEqual(refusal('unknown-asset'));
+    expect(startBusiness({ ...launched(), cash: 90_000 }, COMPANY)).toEqual(
+      refusal('business-limit-reached'),
+    );
+    expect(startBusiness(founder({ status: 'bankrupt' }), COMPANY)).toEqual(refusal('game-over'));
+  });
+
+  it('fait payer ses pertes de démarrage au joueur, sans impôt', () => {
+    const after = play(launched(), 1, safeData);
+    const report = after.lastReport!;
+    expect(report.businessProfit).toBe(-900);
+    expect(report.tax).toBeCloseTo(calculateMonthlyTax(1_800, 0), 8);
+    expect(after.cash).toBeCloseTo(20_000 + report.netCashFlow, 8);
+  });
+
+  it('verse ses bénéfices une fois lancée, imposés à 31,4 %', () => {
+    const report = play(established(2_000), 1, safeData).lastReport!;
+    expect(report.businessProfit).toBe(2_000);
+    expect(report.tax).toBeCloseTo(calculateMonthlyTax(1_800, 0) + 628, 8);
+  });
+
+  it('peut mettre le compte à découvert si le joueur n’a pas de réserve', () => {
+    const after = play(launched({ cash: 40_100, baseSalary: 1_300 }), 1, safeData);
+    expect(after.cash).toBeLessThan(0);
+    // L'entreprise a encore une valeur de revente : la partie continue.
+    expect(after.status).toBe('playing');
+  });
+
+  it('fait perdre la mise et du moral en cas d’échec, sans dette', () => {
+    const before = launched({ morale: 60 });
+    const after = play(before, 1, doomedData);
+    expect(after.businesses).toEqual([]);
+    expect(after.lastReport!.failedBusinesses).toEqual(before.businesses);
+    expect(after.lastReport!.businessProfit).toBe(0);
+    expect(after.morale).toBe(40.5);
+    expect(getNetWorth(after)).toBe(after.cash);
+    // L'échec n'est annoncé qu'une fois, et le joueur peut recommencer.
+    expect(play(after, 1, doomedData).lastReport!.failedBusinesses).toEqual([]);
+    expect(unwrap(startBusiness({ ...after, cash: 50_000 }, COMPANY)).state.businesses[0].id).toBe(
+      'business-2',
+    );
+  });
+
+  it('compte dans le patrimoine à sa valeur de revente', () => {
+    const state = launched();
+    // 900 € × 12 mois × 4 ans × 30 % au lancement
+    expect(getNetWorth(state)).toBeCloseTo(20_000 + 12_960, 8);
+  });
+
+  it('impose la plus-value d’une belle revente', () => {
+    const state = established(5_000);
+    const sold = unwrap(sellBusiness(state, 'business-1')).state;
+    const received = 5_000 * 12 * 4 * 0.95;
+    expect(sold.businesses).toEqual([]);
+    expect(sold.cash).toBeCloseTo(20_000 + received - (received - 40_000) * 0.314, 6);
+  });
+
+  it('revend à perte sans impôt pendant le lancement', () => {
+    const sold = unwrap(sellBusiness(launched(), 'business-1')).state;
+    expect(sold.cash).toBeCloseTo(20_000 + 12_960 * 0.95, 6);
+    expect(sellBusiness(sold, 'business-1')).toEqual(refusal('insufficient-holdings'));
+  });
+
+  it('ne change pas l’évolution du marché', () => {
+    const passive = play(founder(), 60, safeData);
+    const active = play(launched(), 60, safeData);
+    expect(active.market).toEqual(passive.market);
+  });
+});
+
 describe('événements de vie', () => {
   it('bloque le mois suivant tant que le joueur n’a pas choisi', () => {
     const data = dataWithEvent([{ cash: -100 }]);
@@ -536,6 +693,10 @@ describe('déblocages en cours de partie', () => {
 function playRandomly(seed: number, months: number, onMonth: (before: GameState, after: GameState) => void) {
   const random = createRandom(seed + 999);
   let state = createInitialState(seed);
+  if (seed % 2 === 1) {
+    // Une partie sur deux démarre riche, pour jouer aussi avec les actifs du niveau 4.
+    state = { ...state, cash: 150_000, unlockedLevel: 4 };
+  }
   for (let i = 0; i < months && state.status === 'playing'; i++) {
     if (state.pendingEventId) {
       const choices = getAvailableChoices(state);
@@ -551,6 +712,10 @@ function playRandomly(seed: number, months: number, onMonth: (before: GameState,
       () => sellSecurity(state, ETF, (state.holdings[ETF]?.units ?? 0) * random.next()),
       () => buyProperty(state, FLAT, { downPayment: 15_000, durationMonths: 240 }),
       () => sellProperty(state, state.properties[0]?.id ?? ''),
+      () => buySecurity(state, CRYPTO, amount),
+      () => sellSecurity(state, CRYPTO, state.holdings[CRYPTO]?.units ?? 0),
+      () => startBusiness(state, COMPANY),
+      () => sellBusiness(state, state.businesses[0]?.id ?? ''),
     ];
     const result = actions[Math.floor(random.next() * actions.length)]();
     state = result.ok ? result.state : state;
@@ -577,12 +742,17 @@ function expectCleanNumbers(value: unknown, path = 'state'): void {
 
 describe('parties complètes jouées au hasard', () => {
   it('garde des comptes justes et des nombres valides sur 200 parties de 20 ans', () => {
+    let businessMonths = 0;
+    let failures = 0;
     for (let seed = 0; seed < 200; seed++) {
       playRandomly(seed, 240, (before, after) => {
         const report = after.lastReport!;
+        businessMonths += after.businesses.length;
+        failures += report.failedBusinesses.length;
         const lines =
           report.salary +
           report.rent +
+          report.businessProfit +
           report.eventCash -
           report.livingExpenses -
           report.propertyCharges -
@@ -594,6 +764,9 @@ describe('parties complètes jouées au hasard', () => {
         expectCleanNumbers(after);
       });
     }
+    // Vérifie que ces parties passent bien par les situations du niveau 4.
+    expect(businessMonths).toBeGreaterThan(500);
+    expect(failures).toBeGreaterThan(0);
   });
 
   it('est entièrement reproductible avec la même graine', () => {
