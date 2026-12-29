@@ -1,0 +1,66 @@
+[
+  {
+    "id": "checking-account",
+    "kind": "checking",
+    "name": "Compte courant",
+    "description": "Ton argent du quotidien, disponible à tout moment. Il ne rapporte rien : l'inflation grignote chaque mois ce que tu y laisses dormir.",
+    "unlockLevel": 1,
+    "overdraftLimit": 800,
+    "overdraftAnnualRate": 0.16
+  },
+  {
+    "id": "regulated-savings",
+    "kind": "savings",
+    "name": "Livret réglementé",
+    "description": "Une épargne garantie, disponible et sans impôt. Son taux est modeste et les versements sont plafonnés : parfait pour ton épargne de précaution.",
+    "unlockLevel": 1,
+    "annualRate": 0.017,
+    "depositCap": 22950
+  },
+  {
+    "id": "world-etf",
+    "kind": "security",
+    "name": "ETF Monde",
+    "description": "Un seul placement pour investir dans plus d'un millier d'entreprises à travers le monde. Il monte sur le long terme, mais peut perdre un tiers de sa valeur pendant un krach.",
+    "unlockLevel": 2,
+    "initialPrice": 100,
+    "annualReturn": 0.07,
+    "annualVolatility": 0.14,
+    "marketSensitivity": 1,
+    "transactionFeeRate": 0.002
+  },
+  {
+    "id": "single-stock",
+    "kind": "security",
+    "name": "Action NovaTech",
+    "description": "Tu paries sur une seule entreprise. Son cours peut doubler comme s'effondrer, et ce risque supplémentaire n'est pas mieux payé en moyenne que celui de l'ETF.",
+    "unlockLevel": 2,
+    "initialPrice": 50,
+    "annualReturn": 0.06,
+    "annualVolatility": 0.32,
+    "marketSensitivity": 1.3,
+    "transactionFeeRate": 0.005
+  },
+  {
+    "id": "rental-apartment",
+    "kind": "realEstate",
+    "name": "Studio à louer",
+    "description": "Achète à crédit et laisse les loyers rembourser une partie de la mensualité. Attention aux frais de notaire, aux charges et aux mois sans locataire : revendre vite coûte cher.",
+    "unlockLevel": 3,
+    "initialPrice": 110000,
+    "annualReturn": 0.02,
+    "annualVolatility": 0.04,
+    "marketSensitivity": 0.2,
+    "notaryFeeRate": 0.08,
+    "resaleFeeRate": 0.05,
+    "monthlyRent": 580,
+    "monthlyCharges": 130,
+    "vacancyRate": 0.06,
+    "loan": {
+      "annualRate": 0.035,
+      "maxDurationMonths": 300,
+      "minDownPaymentRate": 0.1,
+      "maxDebtRatio": 0.35
+    }
+  }
+]

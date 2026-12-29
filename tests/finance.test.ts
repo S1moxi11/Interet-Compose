@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   annualToMonthlyRate,
   buildAmortizationSchedule,
+  calculateCapitalGainsTax,
+  calculateIncomeTax,
   calculateMonthlyPayment,
+  calculateMonthlyTax,
   compoundFutureValue,
   inflateCost,
   purchasingPower,
@@ -234,5 +237,59 @@ describe('crédit immobilier', () => {
       RangeError,
     );
     expect(() => buildAmortizationSchedule({ ...mortgage, principal: NaN })).toThrow(RangeError);
+  });
+});
+
+describe('fiscalité', () => {
+  it('n’impose pas les revenus sous la première tranche', () => {
+    expect(calculateIncomeTax(0)).toBe(0);
+    expect(calculateIncomeTax(-500)).toBe(0);
+    expect(calculateIncomeTax(11_600)).toBe(0);
+  });
+
+  it('applique chaque taux à la seule part de revenu de sa tranche', () => {
+    // 17 979 × 11 % + 421 × 30 %
+    expect(calculateIncomeTax(30_000)).toBeCloseTo(2_103.99, 6);
+    // 17 979 × 11 % + 54 998 × 30 % + 15 423 × 41 %
+    expect(calculateIncomeTax(100_000)).toBeCloseTo(24_800.52, 6);
+    // … + 97 340 × 41 % + 18 083 × 45 %
+    expect(calculateIncomeTax(200_000)).toBeCloseTo(66_523.84, 6);
+  });
+
+  it('laisse toujours un gain net quand le revenu augmente d’un euro', () => {
+    for (const threshold of [11_600, 29_579, 84_577, 181_917]) {
+      const extraTax = calculateIncomeTax(threshold + 1) - calculateIncomeTax(threshold);
+      expect(extraTax).toBeGreaterThan(0);
+      expect(extraTax).toBeLessThan(1);
+    }
+  });
+
+  it('prélève l’impôt mensuel sur le salaire après 10 % d’abattement', () => {
+    // (1 800 × 12 × 0,9 − 11 600) × 11 % / 12
+    expect(calculateMonthlyTax(1_800, 0)).toBeCloseTo(71.866667, 5);
+    expect(calculateMonthlyTax(0, 0)).toBe(0);
+  });
+
+  it('ajoute les loyers au barème, plus 17,2 % de prélèvements sociaux', () => {
+    // 600 × 0,7 = 420 € imposables, à 11 % puis 17,2 %
+    const extraTax = calculateMonthlyTax(1_800, 600) - calculateMonthlyTax(1_800, 0);
+    expect(extraTax).toBeCloseTo(420 * (0.11 + 0.172), 8);
+  });
+
+  it('indexe les tranches : à pouvoir d’achat égal, la part d’impôt ne change pas', () => {
+    expect(calculateMonthlyTax(3_600, 0, 2)).toBeCloseTo(2 * calculateMonthlyTax(1_800, 0), 8);
+  });
+
+  it('impose les plus-values, jamais les moins-values', () => {
+    expect(calculateCapitalGainsTax(1_000, 'security')).toBeCloseTo(314, 8);
+    expect(calculateCapitalGainsTax(1_000, 'realEstate')).toBeCloseTo(362, 8);
+    expect(calculateCapitalGainsTax(0, 'security')).toBe(0);
+    expect(calculateCapitalGainsTax(-1_000, 'security')).toBe(0);
+  });
+
+  it('refuse les montants invalides', () => {
+    expect(() => calculateIncomeTax(NaN)).toThrow(RangeError);
+    expect(() => calculateMonthlyTax(NaN, 0)).toThrow(RangeError);
+    expect(() => calculateCapitalGainsTax(Infinity, 'security')).toThrow(RangeError);
   });
 });

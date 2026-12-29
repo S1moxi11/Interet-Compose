@@ -1,0 +1,594 @@
+import { describe, expect, it } from 'vitest';
+import {
+  advanceMonth,
+  buyProperty,
+  buySecurity,
+  chooseEventOption,
+  createInitialState,
+  depositToSavings,
+  GAME_DATA,
+  getAvailableChoices,
+  getMonthlyExpenses,
+  getMonthlySalary,
+  getNetWorth,
+  getRemainingDebt,
+  sellProperty,
+  sellSecurity,
+  withdrawFromSavings,
+} from '../src/core/engine';
+import {
+  annualToMonthlyRate,
+  calculateMonthlyPayment,
+  calculateMonthlyTax,
+} from '../src/core/finance';
+import { createRandom } from '../src/core/market';
+import type {
+  ActionFailure,
+  EventEffect,
+  EventOutcome,
+  GameData,
+  GameState,
+  LifeEvent,
+} from '../src/types';
+
+const SAVINGS = 'regulated-savings';
+const ETF = 'world-etf';
+const FLAT = 'rental-apartment';
+
+/** Mêmes actifs que le jeu, sans événement aléatoire. */
+const quietData: GameData = { ...GAME_DATA, events: [] };
+
+const start = (overrides: Partial<GameState> = {}): GameState => ({
+  ...createInitialState(123, quietData),
+  ...overrides,
+});
+
+const withPrices = (state: GameState, prices: Record<string, number>): GameState => ({
+  ...state,
+  market: { ...state.market, prices: { ...state.market.prices, ...prices } },
+});
+
+function unwrap<T extends { ok: true }>(result: T | ActionFailure): T {
+  if (!result.ok) {
+    throw new Error(`Unexpected failure: ${result.error}`);
+  }
+  return result as T;
+}
+
+const refusal = (error: ActionFailure['error']): ActionFailure => ({ ok: false, error });
+
+const play = (state: GameState, months: number, data = quietData): GameState => {
+  let current = state;
+  for (let i = 0; i < months; i++) {
+    current = unwrap(advanceMonth(current, data)).state;
+  }
+  return current;
+};
+
+/** Données de jeu avec un seul événement dont chaque choix a une issue certaine. */
+const dataWithEvent = (effects: EventEffect[], event: Partial<LifeEvent> = {}): GameData => ({
+  ...GAME_DATA,
+  events: [
+    {
+      id: 'test-event',
+      title: 'Test',
+      description: 'Test',
+      weight: 1,
+      cooldownMonths: null,
+      choices: [
+        { id: 'yes', label: 'Oui', outcomes: [{ probability: 1, text: 'Fait', effects }] },
+        { id: 'no', label: 'Non', outcomes: [{ probability: 1, text: 'Rien', effects: [] }] },
+      ],
+      ...event,
+    },
+  ],
+});
+
+/** Applique tout de suite les effets donnés, comme un choix d'événement. */
+const applyChoice = (state: GameState, effects: EventEffect[]): GameState =>
+  unwrap(
+    chooseEventOption({ ...state, pendingEventId: 'test-event' }, 'yes', dataWithEvent(effects)),
+  ).state;
+
+describe('createInitialState', () => {
+  it('démarre au niveau 1 avec un capital modeste et aucune dette', () => {
+    const state = createInitialState(1);
+    expect(state.month).toBe(0);
+    expect(state.unlockedLevel).toBe(1);
+    expect(state.cash).toBeGreaterThan(0);
+    expect(state.cash).toBeLessThan(5_000);
+    expect(getNetWorth(state)).toBe(state.cash);
+  });
+
+  it('peut être sauvegardé en JSON et repris à l’identique', () => {
+    const state = play(createInitialState(9), 1);
+    const restored: GameState = JSON.parse(JSON.stringify(state));
+    expect(restored).toEqual(state);
+    expect(advanceMonth({ ...restored, pendingEventId: null })).toEqual(
+      advanceMonth({ ...state, pendingEventId: null }),
+    );
+  });
+});
+
+describe('advanceMonth : budget mensuel', () => {
+  it('verse le salaire, puis retire l’impôt et les dépenses', () => {
+    const before = start({ cash: 1_000, baseSalary: 1_800, baseExpenses: 1_300 });
+    const after = play(before, 1);
+    const tax = calculateMonthlyTax(1_800, 0);
+    expect(after.month).toBe(1);
+    expect(after.cash).toBeCloseTo(1_000 + 1_800 - 1_300 - tax, 8);
+    expect(after.lastReport).toMatchObject({ salary: 1_800, livingExpenses: 1_300, tax });
+  });
+
+  it('augmente les dépenses avec l’inflation, mais pas le salaire', () => {
+    const before = start();
+    const after = play(before, 24);
+    const ratio = after.baseExpenses / before.baseExpenses;
+    expect(ratio).toBeGreaterThan(1.02);
+    expect(ratio).toBeCloseTo(after.market.priceLevel, 10);
+    expect(after.baseSalary).toBe(before.baseSalary);
+  });
+
+  it('laisse un compte courant et un budget à 0 à exactement 0', () => {
+    const after = play(start({ cash: 0, baseSalary: 0, baseExpenses: 0 }), 12);
+    expect(after.cash).toBe(0);
+    expect(after.status).toBe('playing');
+  });
+
+  it('ne modifie pas l’état reçu', () => {
+    const before = start({ savings: { [SAVINGS]: 100 } });
+    const snapshot = structuredClone(before);
+    advanceMonth(before, quietData);
+    expect(before).toEqual(snapshot);
+  });
+
+  it('donne le même marché quels que soient les choix du joueur', () => {
+    const passive = play(start({ cash: 80_000, unlockedLevel: 3 }), 60);
+    const investor = play(
+      unwrap(
+        buyProperty(
+          start({ cash: 80_000, unlockedLevel: 3 }),
+          FLAT,
+          { downPayment: 60_000, durationMonths: 240 },
+          quietData,
+        ),
+      ).state,
+      60,
+    );
+    expect(investor.market).toEqual(passive.market);
+  });
+});
+
+describe('découvert et faillite', () => {
+  it('facture des agios et fait baisser le moral', () => {
+    const after = play(start({ cash: -500, baseSalary: 0, baseExpenses: 0, morale: 60 }), 1);
+    expect(after.lastReport!.overdraftFees).toBeCloseTo(500 * annualToMonthlyRate(0.16), 8);
+    expect(after.cash).toBeLessThan(-500);
+    expect(after.morale).toBe(56);
+    expect(after.status).toBe('playing');
+  });
+
+  it('met fin à la partie quand le découvert autorisé est dépassé sans rien à vendre', () => {
+    const after = play(start({ cash: -700, baseSalary: 0, baseExpenses: 500 }), 1);
+    expect(after.status).toBe('bankrupt');
+    expect(advanceMonth(after, quietData)).toEqual(refusal('game-over'));
+    expect(depositToSavings(after, SAVINGS, 10)).toEqual(refusal('game-over'));
+  });
+
+  it('laisse une chance au joueur qui a encore de quoi rembourser', () => {
+    const inTrouble = { cash: -700, baseSalary: 0, baseExpenses: 500 };
+    const after = play(start({ ...inTrouble, savings: { [SAVINGS]: 5_000 } }), 1);
+    expect(after.cash).toBeLessThan(-800);
+    expect(after.status).toBe('playing');
+    expect(unwrap(withdrawFromSavings(after, SAVINGS, 4_000)).state.cash).toBeGreaterThan(0);
+  });
+});
+
+describe('livret réglementé', () => {
+  it('transfère l’argent dans les deux sens sans rien perdre', () => {
+    const deposited = unwrap(depositToSavings(start({ cash: 1_000 }), SAVINGS, 400)).state;
+    expect(deposited.cash).toBe(600);
+    expect(deposited.savings[SAVINGS]).toBe(400);
+    const withdrawn = unwrap(withdrawFromSavings(deposited, SAVINGS, 400)).state;
+    expect(withdrawn.cash).toBe(1_000);
+    expect(withdrawn.savings[SAVINGS]).toBe(0);
+  });
+
+  it('rapporte 1,7 % par an, sans impôt', () => {
+    const after = play(start({ savings: { [SAVINGS]: 10_000 } }), 12);
+    expect(after.savings[SAVINGS]).toBeCloseTo(10_170, 6);
+  });
+
+  it('accepte un versement pile au plafond et refuse un euro de plus', () => {
+    const state = start({ cash: 30_000 });
+    expect(depositToSavings(state, SAVINGS, 22_950).ok).toBe(true);
+    expect(depositToSavings(state, SAVINGS, 22_951)).toEqual(refusal('deposit-cap-exceeded'));
+  });
+
+  it('laisse les intérêts dépasser le plafond, mais plus aucun versement', () => {
+    const after = play(start({ cash: 5_000, savings: { [SAVINGS]: 22_950 } }), 1);
+    expect(after.savings[SAVINGS]).toBeGreaterThan(22_950);
+    expect(depositToSavings(after, SAVINGS, 1)).toEqual(refusal('deposit-cap-exceeded'));
+  });
+
+  it('refuse les montants impossibles', () => {
+    const state = start({ cash: 100, savings: { [SAVINGS]: 50 } });
+    expect(depositToSavings(state, SAVINGS, 101)).toEqual(refusal('insufficient-funds'));
+    expect(depositToSavings(state, 'inconnu', 10)).toEqual(refusal('unknown-asset'));
+    expect(withdrawFromSavings(state, SAVINGS, 51)).toEqual(refusal('insufficient-holdings'));
+    for (const amount of [0, -10, NaN, Infinity]) {
+      expect(depositToSavings(state, SAVINGS, amount)).toEqual(refusal('invalid-amount'));
+      expect(withdrawFromSavings(state, SAVINGS, amount)).toEqual(refusal('invalid-amount'));
+    }
+  });
+});
+
+describe('titres (ETF et action)', () => {
+  const investor = () => start({ cash: 10_000, unlockedLevel: 2 });
+
+  it('reste verrouillé au niveau 1', () => {
+    expect(buySecurity(start(), ETF, 100)).toEqual(refusal('locked-asset'));
+  });
+
+  it('prélève les frais de courtage à l’achat', () => {
+    const state = unwrap(buySecurity(investor(), ETF, 1_000)).state;
+    expect(state.cash).toBe(9_000);
+    expect(state.holdings[ETF]).toEqual({ units: 9.98, costBasis: 1_000 });
+    expect(getNetWorth(state)).toBeCloseTo(9_998, 8);
+  });
+
+  it('impose la plus-value à la vente seulement', () => {
+    const bought = unwrap(buySecurity(investor(), ETF, 1_000)).state;
+    const doubled = withPrices(bought, { [ETF]: 200 });
+    const sold = unwrap(sellSecurity(doubled, ETF, 9.98)).state;
+    const received = 9.98 * 200 * 0.998;
+    expect(sold.cash).toBeCloseTo(9_000 + received - (received - 1_000) * 0.314, 8);
+    expect(sold.holdings).toEqual({});
+  });
+
+  it('n’impose pas une vente à perte après un krach', () => {
+    const bought = unwrap(buySecurity(investor(), ETF, 1_000)).state;
+    const crashed = withPrices(bought, { [ETF]: 50 });
+    const sold = unwrap(sellSecurity(crashed, ETF, 9.98)).state;
+    expect(sold.cash).toBeCloseTo(9_000 + 9.98 * 50 * 0.998, 8);
+  });
+
+  it('répartit le prix d’achat lors d’une vente partielle', () => {
+    const bought = unwrap(buySecurity(investor(), ETF, 1_000)).state;
+    const half = unwrap(sellSecurity(bought, ETF, 4.99)).state;
+    expect(half.holdings[ETF].units).toBeCloseTo(4.99, 10);
+    expect(half.holdings[ETF].costBasis).toBeCloseTo(500, 8);
+  });
+
+  it('refuse de vendre plus que ce que le joueur détient', () => {
+    const bought = unwrap(buySecurity(investor(), ETF, 1_000)).state;
+    expect(sellSecurity(bought, ETF, 10)).toEqual(refusal('insufficient-holdings'));
+    expect(sellSecurity(investor(), ETF, 1)).toEqual(refusal('insufficient-holdings'));
+    expect(sellSecurity(bought, ETF, 0)).toEqual(refusal('invalid-amount'));
+    expect(buySecurity(investor(), ETF, 10_001)).toEqual(refusal('insufficient-funds'));
+  });
+});
+
+describe('immobilier locatif', () => {
+  const buyer = (overrides: Partial<GameState> = {}) =>
+    start({ cash: 25_000, unlockedLevel: 3, ...overrides });
+  const plan = { downPayment: 11_000, durationMonths: 240 };
+
+  it('retire l’apport et les frais de notaire, et emprunte le reste', () => {
+    const state = unwrap(buyProperty(buyer(), FLAT, plan)).state;
+    expect(state.cash).toBeCloseTo(25_000 - 11_000 - 8_800, 8);
+    expect(getRemainingDebt(state.properties[0].loan)).toBe(99_000);
+    // Acheter coûte immédiatement les frais de notaire en patrimoine.
+    expect(getNetWorth(state)).toBeCloseTo(25_000 - 8_800, 8);
+  });
+
+  it('refuse un dossier que la banque refuserait', () => {
+    expect(buyProperty(start(), FLAT, plan)).toEqual(refusal('locked-asset'));
+    expect(buyProperty(buyer({ cash: 19_000 }), FLAT, plan)).toEqual(
+      refusal('insufficient-funds'),
+    );
+    expect(buyProperty(buyer(), FLAT, { ...plan, downPayment: 10_999 })).toEqual(
+      refusal('down-payment-too-low'),
+    );
+    expect(buyProperty(buyer(), FLAT, { ...plan, durationMonths: 301 })).toEqual(
+      refusal('invalid-loan-duration'),
+    );
+    expect(buyProperty(buyer({ baseSalary: 1_000 }), FLAT, plan)).toEqual(
+      refusal('debt-ratio-exceeded'),
+    );
+    expect(buyProperty(buyer(), FLAT, { ...plan, downPayment: NaN })).toEqual(
+      refusal('invalid-amount'),
+    );
+  });
+
+  it('compte les crédits en cours dans le taux d’endettement', () => {
+    const rich = buyer({ cash: 100_000 });
+    const first = unwrap(buyProperty(rich, FLAT, plan)).state;
+    expect(buyProperty(first, FLAT, plan)).toEqual(refusal('debt-ratio-exceeded'));
+  });
+
+  it('encaisse le loyer et paie la mensualité, les charges et l’impôt', () => {
+    const bought = unwrap(buyProperty(buyer(), FLAT, plan)).state;
+    const after = play(bought, 1);
+    const report = after.lastReport!;
+    expect([0, 580]).toContain(report.rent);
+    expect(report.propertyCharges).toBe(130);
+    expect(report.loanPayments).toBeCloseTo(
+      calculateMonthlyPayment(bought.properties[0].loan!.terms),
+      6,
+    );
+    expect(getRemainingDebt(after.properties[0].loan)).toBeLessThan(99_000);
+  });
+
+  it('connaît des mois sans locataire, à peu près au taux prévu', () => {
+    let state = unwrap(
+      buyProperty(buyer({ cash: 500_000, baseExpenses: 0 }), FLAT, {
+        downPayment: 110_000,
+        durationMonths: 0,
+      }),
+    ).state;
+    expect(state.properties[0].loan).toBeNull();
+    let vacantMonths = 0;
+    for (let i = 0; i < 1_000; i++) {
+      state = play(state, 1);
+      vacantMonths += state.lastReport!.rent === 0 ? 1 : 0;
+    }
+    expect(vacantMonths).toBeGreaterThan(30);
+    expect(vacantMonths).toBeLessThan(90);
+  });
+
+  it('éteint le crédit après la dernière mensualité', () => {
+    const bought = unwrap(
+      buyProperty(buyer({ cash: 120_000 }), FLAT, { downPayment: 100_000, durationMonths: 24 }),
+    ).state;
+    const beforeLast = play(bought, 23);
+    expect(beforeLast.properties[0].loan).not.toBeNull();
+    const paidOff = play(beforeLast, 1);
+    expect(paidOff.properties[0].loan).toBeNull();
+    expect(play(paidOff, 1).lastReport!.loanPayments).toBe(0);
+  });
+
+  it('fait perdre de l’argent en cas de revente immédiate', () => {
+    const before = buyer();
+    const bought = unwrap(buyProperty(before, FLAT, plan)).state;
+    const sold = unwrap(sellProperty(bought, 'property-1')).state;
+    expect(sold.properties).toEqual([]);
+    // Notaire (8 %) et agence (5 %) perdus, aucun impôt puisqu'il n'y a pas de gain.
+    expect(sold.cash).toBeCloseTo(before.cash - 110_000 * 0.13, 6);
+  });
+
+  it('refuse une vente qui ne rembourse pas le crédit après un krach', () => {
+    const bought = unwrap(buyProperty(buyer(), FLAT, plan)).state;
+    const crashed = withPrices(bought, { [FLAT]: 70_000 });
+    expect(sellProperty(crashed, 'property-1')).toEqual(refusal('insufficient-funds'));
+    expect(sellProperty(crashed, 'inconnu')).toEqual(refusal('insufficient-holdings'));
+  });
+});
+
+describe('événements de vie', () => {
+  it('bloque le mois suivant tant que le joueur n’a pas choisi', () => {
+    const data = dataWithEvent([{ cash: -100 }]);
+    let state = start();
+    while (state.pendingEventId === null) {
+      state = play(state, 1, data);
+    }
+    expect(advanceMonth(state, data)).toEqual(refusal('event-pending'));
+    expect(chooseEventOption(state, 'inconnu', data)).toEqual(refusal('unknown-choice'));
+
+    const chosen = unwrap(chooseEventOption(state, 'yes', data));
+    expect(chosen.outcome.text).toBe('Fait');
+    expect(chosen.state.pendingEventId).toBeNull();
+    expect(advanceMonth(chosen.state, data).ok).toBe(true);
+    expect(chooseEventOption(chosen.state, 'yes', data)).toEqual(refusal('no-event-pending'));
+  });
+
+  it('change le solde, le salaire, les dépenses et le moral', () => {
+    const state = start({ cash: 1_000, baseSalary: 2_000, baseExpenses: 1_000, morale: 50 });
+    const after = applyChoice(state, [
+      { cash: -300, salaryRate: 0.1, monthlyExpenses: 50, morale: -5 },
+    ]);
+    expect(after.cash).toBe(700);
+    expect(after.baseSalary).toBeCloseTo(2_200, 8);
+    expect(after.baseExpenses).toBe(1_050);
+    expect(after.morale).toBe(45);
+  });
+
+  it('garde le moral entre 0 et 100 et les dépenses au-dessus de 0', () => {
+    const state = start();
+    expect(applyChoice(state, [{ morale: -500 }]).morale).toBe(0);
+    expect(applyChoice(state, [{ morale: 500 }]).morale).toBe(100);
+    expect(applyChoice(state, [{ monthlyExpenses: -9_999 }]).baseExpenses).toBe(0);
+  });
+
+  it('peut mettre le compte à découvert', () => {
+    expect(applyChoice(start({ cash: 100 }), [{ cash: -300 }]).cash).toBe(-200);
+  });
+
+  it('refuse une dépense volontaire au-delà du découvert autorisé', () => {
+    const data = dataWithEvent([{ cash: -4_500 }]);
+    const state = { ...start({ cash: 1_500 }), pendingEventId: 'test-event' };
+    expect(getAvailableChoices(state, data).map(({ id }) => id)).toEqual(['no']);
+    expect(chooseEventOption(state, 'yes', data)).toEqual(refusal('insufficient-funds'));
+    expect(chooseEventOption({ ...state, cash: 3_700 }, 'yes', data).ok).toBe(true);
+    expect(chooseEventOption({ ...state, cash: 3_699 }, 'yes', data).ok).toBe(false);
+  });
+
+  it('ne bloque jamais la partie quand aucun choix n’est abordable', () => {
+    const costly = (id: string, cash: number) => ({
+      id,
+      label: id,
+      outcomes: [{ probability: 1, text: id, effects: [{ cash }] }],
+    });
+    const data = dataWithEvent([], { choices: [costly('a', -500), costly('b', -900)] });
+    const state = { ...start({ cash: -700 }), pendingEventId: 'test-event' };
+    expect(getAvailableChoices(state, data)).toHaveLength(2);
+    expect(unwrap(chooseEventOption(state, 'a', data)).state.cash).toBe(-1_200);
+  });
+
+  it('ajuste les montants à l’inflation', () => {
+    const state = start({ cash: 1_000 });
+    const later = { ...state, market: { ...state.market, priceLevel: 1.5 } };
+    expect(applyChoice(later, [{ cash: -100 }]).cash).toBe(850);
+  });
+
+  it('limite un effet temporaire à sa durée exacte', () => {
+    const state = applyChoice(start({ baseSalary: 2_000, baseExpenses: 1_000 }), [
+      { salaryRate: -0.5, monthlyExpenses: 100, durationMonths: 3 },
+    ]);
+    const salaries: number[] = [];
+    let current = state;
+    for (let i = 0; i < 5; i++) {
+      current = play(current, 1);
+      salaries.push(current.lastReport!.salary);
+    }
+    expect(salaries).toEqual([1_000, 1_000, 1_000, 2_000, 2_000]);
+    expect(getMonthlyExpenses(state)).toBe(1_100);
+    expect(getMonthlyExpenses(current)).toBeCloseTo(current.baseExpenses, 8);
+    expect(current.modifiers).toEqual([]);
+  });
+
+  it('déclenche un effet différé au bon mois, une seule fois', () => {
+    const state = applyChoice(start({ baseSalary: 2_000 }), [
+      { delayMonths: 2, cash: 500, salaryRate: 0.1 },
+    ]);
+    expect(state.cash).toBe(start().cash);
+    const eventCash: number[] = [];
+    let current = state;
+    for (let i = 0; i < 4; i++) {
+      current = play(current, 1);
+      eventCash.push(current.lastReport!.eventCash);
+    }
+    expect(eventCash).toEqual([0, 500, 0, 0]);
+    expect(getMonthlySalary(current)).toBeCloseTo(2_200, 8);
+    expect(current.scheduledEffects).toEqual([]);
+  });
+
+  it('tire les issues selon leurs probabilités', () => {
+    const outcomes: EventOutcome[] = [
+      { probability: 0.7, text: 'A', effects: [] },
+      { probability: 0.3, text: 'B', effects: [] },
+    ];
+    const data = dataWithEvent([], { choices: [{ id: 'risk', label: 'Risque', outcomes }] });
+    let state = start();
+    let countA = 0;
+    for (let i = 0; i < 2_000; i++) {
+      const result = unwrap(
+        chooseEventOption({ ...state, pendingEventId: 'test-event' }, 'risk', data),
+      );
+      state = result.state;
+      countA += result.outcome.text === 'A' ? 1 : 0;
+    }
+    expect(countA / 2_000).toBeGreaterThan(0.66);
+    expect(countA / 2_000).toBeLessThan(0.74);
+  });
+
+  const occurrences = (event: Partial<LifeEvent>, months: number, state = start()): number[] => {
+    const data = dataWithEvent([], event);
+    const seen: number[] = [];
+    let current = state;
+    for (let i = 0; i < months; i++) {
+      current = play(current, 1, data);
+      if (current.pendingEventId) {
+        seen.push(current.month);
+        current = unwrap(chooseEventOption(current, 'no', data)).state;
+      }
+    }
+    return seen;
+  };
+
+  it('respecte le délai entre deux apparitions et les événements uniques', () => {
+    const repeated = occurrences({ cooldownMonths: 24 }, 300);
+    expect(repeated.length).toBeGreaterThan(3);
+    for (let i = 1; i < repeated.length; i++) {
+      expect(repeated[i] - repeated[i - 1]).toBeGreaterThanOrEqual(24);
+    }
+    expect(occurrences({ cooldownMonths: null }, 300)).toHaveLength(1);
+  });
+
+  it('respecte les conditions d’apparition', () => {
+    expect(occurrences({ conditions: { minMonth: 50 } }, 120)[0]).toBeGreaterThanOrEqual(50);
+    expect(occurrences({ conditions: { maxMorale: 35 } }, 120)).toEqual([]);
+    expect(occurrences({ conditions: { minLevel: 4 } }, 120)).toEqual([]);
+    expect(occurrences({ conditions: { maxMorale: 35 } }, 24, start({ morale: 0 }))).toHaveLength(1);
+  });
+});
+
+describe('déblocages en cours de partie', () => {
+  it('ouvre les placements après trois mois d’épargne de précaution', () => {
+    const state = start({ savings: { [SAVINGS]: 4_500 } });
+    expect(state.unlockedLevel).toBe(1);
+    const after = play(state, 1);
+    expect(after.unlockedLevel).toBe(2);
+    expect(buySecurity(after, ETF, 100).ok).toBe(true);
+  });
+});
+
+/** Joue une partie en prenant des décisions au hasard, avec les vraies données du jeu. */
+function playRandomly(seed: number, months: number, onMonth: (before: GameState, after: GameState) => void) {
+  const random = createRandom(seed + 999);
+  let state = createInitialState(seed);
+  for (let i = 0; i < months && state.status === 'playing'; i++) {
+    if (state.pendingEventId) {
+      const choices = getAvailableChoices(state);
+      const choice = choices[Math.floor(random.next() * choices.length)];
+      state = unwrap(chooseEventOption(state, choice.id)).state;
+    }
+    const amount = state.cash * random.next();
+    const actions = [
+      () => depositToSavings(state, SAVINGS, amount),
+      () => withdrawFromSavings(state, SAVINGS, (state.savings[SAVINGS] ?? 0) * random.next()),
+      () => buySecurity(state, ETF, amount),
+      () => buySecurity(state, 'single-stock', amount),
+      () => sellSecurity(state, ETF, (state.holdings[ETF]?.units ?? 0) * random.next()),
+      () => buyProperty(state, FLAT, { downPayment: 15_000, durationMonths: 240 }),
+      () => sellProperty(state, state.properties[0]?.id ?? ''),
+    ];
+    const result = actions[Math.floor(random.next() * actions.length)]();
+    state = result.ok ? result.state : state;
+
+    const before = state;
+    state = unwrap(advanceMonth(state)).state;
+    onMonth(before, state);
+  }
+  return state;
+}
+
+/** Vérifie qu'aucun nombre de l'état n'est NaN, infini ou -0. */
+function expectCleanNumbers(value: unknown, path = 'state'): void {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || Object.is(value, -0)) {
+      throw new Error(`${path} = ${Object.is(value, -0) ? '-0' : value}`);
+    }
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      expectCleanNumbers(child, `${path}.${key}`);
+    }
+  }
+}
+
+describe('parties complètes jouées au hasard', () => {
+  it('garde des comptes justes et des nombres valides sur 200 parties de 20 ans', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      playRandomly(seed, 240, (before, after) => {
+        const report = after.lastReport!;
+        const lines =
+          report.salary +
+          report.rent +
+          report.eventCash -
+          report.livingExpenses -
+          report.propertyCharges -
+          report.loanPayments -
+          report.tax -
+          report.overdraftFees;
+        expect(report.netCashFlow).toBeCloseTo(lines, 6);
+        expect(after.cash - before.cash).toBeCloseTo(report.netCashFlow, 6);
+        expectCleanNumbers(after);
+      });
+    }
+  });
+
+  it('est entièrement reproductible avec la même graine', () => {
+    const noop = () => {};
+    expect(playRandomly(77, 240, noop)).toEqual(playRandomly(77, 240, noop));
+  });
+});

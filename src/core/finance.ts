@@ -143,3 +143,63 @@ export function buildAmortizationSchedule(terms: LoanTerms): LoanInstallment[] {
 
   return schedule;
 }
+
+// ---------------------------------------------------------------------------
+// Fiscalité (France, barème 2026 pour une part, simplifiée)
+// ---------------------------------------------------------------------------
+
+/** Tranches de l'impôt sur le revenu : chaque taux ne touche que la part de revenu située dans sa tranche. */
+const INCOME_TAX_BRACKETS = [
+  { upTo: 11_600, rate: 0 },
+  { upTo: 29_579, rate: 0.11 },
+  { upTo: 84_577, rate: 0.3 },
+  { upTo: 181_917, rate: 0.41 },
+  { upTo: Infinity, rate: 0.45 },
+];
+
+/** Abattement de 10 % pour frais professionnels, de 30 % sur les loyers (régime micro-foncier). */
+const TAXABLE_SALARY_SHARE = 0.9;
+const TAXABLE_RENT_SHARE = 0.7;
+const RENTAL_SOCIAL_CONTRIBUTION_RATE = 0.172;
+
+/** Titres : flat tax. Immobilier : 19 % + 17,2 %, sans abattement pour durée de détention. */
+const CAPITAL_GAINS_TAX_RATES = { security: 0.314, realEstate: 0.362 };
+
+/** Impôt annuel sur le revenu, après abattements, selon le barème progressif. */
+export function calculateIncomeTax(annualTaxableIncome: number): number {
+  assertFinite(annualTaxableIncome, 'annualTaxableIncome');
+  let tax = 0;
+  let lowerBound = 0;
+  for (const { upTo, rate } of INCOME_TAX_BRACKETS) {
+    if (annualTaxableIncome <= lowerBound) {
+      break;
+    }
+    tax += (Math.min(annualTaxableIncome, upTo) - lowerBound) * rate;
+    lowerBound = upTo;
+  }
+  return tax;
+}
+
+/**
+ * Prélèvement à la source d'un mois sur le salaire et les loyers, comme si ce mois se répétait
+ * toute l'année. Les tranches suivent l'inflation grâce à `priceLevel` (1 = début de partie).
+ */
+export function calculateMonthlyTax(
+  monthlySalary: number,
+  monthlyRent: number,
+  priceLevel = 1,
+): number {
+  const taxableSalary = monthlySalary * 12 * TAXABLE_SALARY_SHARE;
+  const taxableRent = monthlyRent * 12 * TAXABLE_RENT_SHARE;
+  const incomeTax = calculateIncomeTax((taxableSalary + taxableRent) / priceLevel) * priceLevel;
+  return (incomeTax + taxableRent * RENTAL_SOCIAL_CONTRIBUTION_RATE) / 12;
+}
+
+/** Impôt sur une plus-value, dû seulement à la vente. Une moins-value n'est pas imposée. */
+export function calculateCapitalGainsTax(
+  gain: number,
+  assetKind: keyof typeof CAPITAL_GAINS_TAX_RATES,
+): number {
+  assertFinite(gain, 'gain');
+  return gain > 0 ? gain * CAPITAL_GAINS_TAX_RATES[assetKind] : 0;
+}

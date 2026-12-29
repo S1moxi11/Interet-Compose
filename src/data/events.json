@@ -1,0 +1,484 @@
+[
+  {
+    "id": "car-breakdown",
+    "title": "Panne de voiture",
+    "description": "Ta voiture refuse de démarrer un lundi matin. Le garagiste parle de l'embrayage.",
+    "weight": 3,
+    "cooldownMonths": 48,
+    "conditions": { "minMonth": 3 },
+    "choices": [
+      {
+        "id": "repair",
+        "label": "Faire réparer tout de suite",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La facture pique, mais la voiture repart.",
+            "effects": [{ "cash": -900, "morale": -2 }]
+          }
+        ]
+      },
+      {
+        "id": "replace",
+        "label": "Acheter une occasion plus économe",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le chèque est lourd, mais elle consomme moins et tombe moins en panne.",
+            "effects": [{ "cash": -4500, "monthlyExpenses": -25, "morale": 4 }]
+          }
+        ]
+      },
+      {
+        "id": "postpone",
+        "label": "Bricoler et repousser la réparation",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Ton bricolage tient bon. Cette fois, tu t'en sors bien.",
+            "effects": [{ "cash": -80, "morale": 2 }]
+          },
+          {
+            "probability": 0.65,
+            "text": "La voiture roule pour l'instant, mais le bruit empire. Le moteur finira par lâcher.",
+            "effects": [
+              { "cash": -80, "morale": -3 },
+              { "delayMonths": 4, "cash": -2200, "morale": -6 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "salary-review",
+    "title": "Entretien annuel",
+    "description": "Ton responsable t'attend pour faire le bilan de l'année et parler de ton salaire.",
+    "weight": 6,
+    "cooldownMonths": 12,
+    "conditions": { "minMonth": 6 },
+    "choices": [
+      {
+        "id": "negotiate",
+        "label": "Négocier une vraie augmentation",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Tes arguments ont porté : l'augmentation est accordée.",
+            "effects": [{ "salaryRate": 0.07, "morale": 6 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "« Pas de budget cette année. » Tu repars les mains vides.",
+            "effects": [{ "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "accept-standard",
+        "label": "Accepter l'augmentation proposée",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ton salaire suit à peu près la hausse des prix, sans plus.",
+            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "training",
+    "title": "Une formation qui tombe à pic",
+    "description": "Une formation reconnue dans ton métier ouvre ses inscriptions. Elle demande du temps et de l'argent avant de rapporter.",
+    "weight": 3,
+    "cooldownMonths": 60,
+    "conditions": { "minLevel": 2 },
+    "choices": [
+      {
+        "id": "full-course",
+        "label": "Payer la formation complète",
+        "outcomes": [
+          {
+            "probability": 0.85,
+            "text": "Six mois intenses, puis un diplôme qui se voit sur ta fiche de paie.",
+            "effects": [
+              { "cash": -2800, "morale": -4 },
+              { "delayMonths": 6, "salaryRate": 0.1, "morale": 8 }
+            ]
+          },
+          {
+            "probability": 0.15,
+            "text": "Le diplôme est là, mais ton employeur ne le reconnaît qu'à moitié.",
+            "effects": [
+              { "cash": -2800, "morale": -4 },
+              { "delayMonths": 6, "salaryRate": 0.03 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "evening-classes",
+        "label": "Suivre des cours du soir financés par ton CPF",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Les soirées sont longues, mais tu vas au bout.",
+            "effects": [
+              { "cash": -150, "morale": -8 },
+              { "delayMonths": 10, "salaryRate": 0.05, "morale": 6 }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "La fatigue a gagné : tu abandonnes au bout de trois mois.",
+            "effects": [{ "cash": -150, "morale": -10 }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Passer ton tour",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gardes tes soirées et ton argent.",
+            "effects": [{ "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "layoff",
+    "title": "Licenciement économique",
+    "description": "Ton entreprise ferme le site où tu travailles. Tu pars avec une indemnité et des droits au chômage.",
+    "weight": 1,
+    "cooldownMonths": 120,
+    "conditions": { "minMonth": 12 },
+    "choices": [
+      {
+        "id": "search",
+        "label": "Chercher un poste équivalent",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Quatre mois de recherche au chômage, puis un poste au même salaire.",
+            "effects": [{ "cash": 1500, "salaryRate": -0.3, "durationMonths": 4, "morale": -8 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "Le marché est bouché : il te faut neuf mois pour retrouver un poste.",
+            "effects": [{ "cash": 1500, "salaryRate": -0.3, "durationMonths": 9, "morale": -15 }]
+          }
+        ]
+      },
+      {
+        "id": "first-offer",
+        "label": "Accepter la première offre venue",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu reprends le travail aussitôt, avec un salaire plus bas.",
+            "effects": [{ "cash": 1500, "salaryRate": -0.08, "morale": -5 }]
+          }
+        ]
+      },
+      {
+        "id": "retrain",
+        "label": "En profiter pour changer de métier",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Dix mois de reconversion au chômage, puis un métier qui paie mieux.",
+            "effects": [
+              { "cash": -500, "salaryRate": -0.3, "durationMonths": 10, "morale": -4 },
+              { "delayMonths": 10, "salaryRate": 0.12, "morale": 10 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "inheritance",
+    "title": "Un petit héritage",
+    "description": "Ta grand-tante t'a laissé une somme d'argent, avec un mot : « Fais-en bon usage. »",
+    "weight": 1,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 18 },
+    "choices": [
+      {
+        "id": "keep",
+        "label": "Tout garder pour tes projets",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La somme arrive sur ton compte courant. À toi de la faire travailler.",
+            "effects": [{ "cash": 6000 }]
+          }
+        ]
+      },
+      {
+        "id": "share",
+        "label": "Partager avec ta famille",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ta famille n'oubliera pas ce geste.",
+            "effects": [{ "cash": 3000, "morale": 12 }]
+          }
+        ]
+      },
+      {
+        "id": "travel",
+        "label": "T'offrir le voyage de tes rêves",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Trois semaines inoubliables, et un petit reste sur le compte.",
+            "effects": [{ "cash": 1000, "morale": 22 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "burnout",
+    "title": "Au bord de l'épuisement",
+    "description": "Tu dors mal, tout t'agace et le dimanche soir t'angoisse. Ton médecin te conseille de lever le pied.",
+    "weight": 10,
+    "cooldownMonths": 12,
+    "conditions": { "maxMorale": 35 },
+    "choices": [
+      {
+        "id": "sick-leave",
+        "label": "Accepter l'arrêt de travail",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Trois mois de repos avec un salaire réduit. Tu respires enfin.",
+            "effects": [{ "salaryRate": -0.2, "durationMonths": 3, "morale": 25 }]
+          }
+        ]
+      },
+      {
+        "id": "push-through",
+        "label": "Serrer les dents",
+        "outcomes": [
+          {
+            "probability": 0.4,
+            "text": "La période difficile finit par passer.",
+            "effects": [{ "morale": 8 }]
+          },
+          {
+            "probability": 0.6,
+            "text": "Ton corps finit par dire stop, et l'arrêt sera bien plus long.",
+            "effects": [
+              { "morale": -8 },
+              { "delayMonths": 2, "salaryRate": -0.4, "durationMonths": 6, "morale": 15 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "change-job",
+        "label": "Prendre un poste plus calme",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gagnes moins, mais tu retrouves tes soirées et ton sommeil.",
+            "effects": [{ "salaryRate": -0.08, "morale": 30 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "housing-notice",
+    "title": "Ton propriétaire vend",
+    "description": "L'appartement que tu loues est mis en vente. Il faut trouver un autre logement.",
+    "weight": 2,
+    "cooldownMonths": 120,
+    "conditions": { "minMonth": 9 },
+    "choices": [
+      {
+        "id": "similar",
+        "label": "Trouver un logement équivalent",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Même confort, mais les loyers ont grimpé depuis ton arrivée.",
+            "effects": [{ "cash": -1200, "monthlyExpenses": 60, "morale": -1 }]
+          }
+        ]
+      },
+      {
+        "id": "smaller",
+        "label": "Prendre plus petit et plus loin",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le trajet s'allonge, le loyer s'allège.",
+            "effects": [{ "cash": -900, "monthlyExpenses": -90, "morale": -8 }]
+          }
+        ]
+      },
+      {
+        "id": "flatshare",
+        "label": "Tenter la colocation",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Tes colocataires deviennent des amis, et ton budget respire.",
+            "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": 6 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "Vaisselle, bruit, retards de loyer : l'ambiance est lourde.",
+            "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": -14 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "energy-bills",
+    "title": "Facture d'énergie salée",
+    "description": "Ton fournisseur annonce une forte hausse pour l'année qui vient.",
+    "weight": 3,
+    "cooldownMonths": 60,
+    "choices": [
+      {
+        "id": "pay",
+        "label": "Payer sans rien changer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ton confort est intact, ton budget un peu moins.",
+            "effects": [{ "monthlyExpenses": 65, "durationMonths": 12 }]
+          }
+        ]
+      },
+      {
+        "id": "cut-heating",
+        "label": "Baisser le chauffage",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Gros pulls et plaids tout l'hiver.",
+            "effects": [{ "monthlyExpenses": 15, "durationMonths": 12, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "efficient-equipment",
+        "label": "Investir dans des équipements économes",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La dépense est immédiate, l'économie revient chaque mois.",
+            "effects": [{ "cash": -900, "monthlyExpenses": -20, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "friend-loan",
+    "title": "Un ami dans le besoin",
+    "description": "Un ami proche traverse une mauvaise passe. Il te demande de lui prêter de l'argent pendant un an.",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "conditions": { "minMonth": 4 },
+    "choices": [
+      {
+        "id": "lend",
+        "label": "Lui prêter la somme",
+        "outcomes": [
+          {
+            "probability": 0.65,
+            "text": "Il te remercie et promet de tout te rendre dans un an.",
+            "effects": [
+              { "cash": -1000, "morale": 4 },
+              { "delayMonths": 12, "cash": 1000, "morale": 4 }
+            ]
+          },
+          {
+            "probability": 0.35,
+            "text": "Il te remercie et promet de tout te rendre dans un an.",
+            "effects": [
+              { "cash": -1000, "morale": 4 },
+              { "delayMonths": 12, "morale": -10 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "give",
+        "label": "Lui donner une plus petite somme",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu donnes ce que tu peux te permettre de perdre, sans rien attendre en retour.",
+            "effects": [{ "cash": -300, "morale": 6 }]
+          }
+        ]
+      },
+      {
+        "id": "refuse",
+        "label": "Refuser",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ton compte est intact, votre amitié un peu moins.",
+            "effects": [{ "morale": -7 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "miracle-investment",
+    "title": "Le placement miracle",
+    "description": "Sur les réseaux sociaux, un « expert » te promet 15 % par mois, garantis et sans risque.",
+    "weight": 2,
+    "cooldownMonths": 120,
+    "conditions": { "minMonth": 6 },
+    "choices": [
+      {
+        "id": "invest",
+        "label": "Tenter ta chance",
+        "outcomes": [
+          {
+            "probability": 0.9,
+            "text": "Le site affiche de jolis gains, mais les retraits sont « momentanément suspendus »…",
+            "effects": [
+              { "cash": -1500, "morale": 5 },
+              { "delayMonths": 3, "morale": -18 }
+            ]
+          },
+          {
+            "probability": 0.1,
+            "text": "Pris d'un doute, tu demandes à récupérer ta mise juste avant que le site disparaisse.",
+            "effects": [
+              { "cash": -1500 },
+              { "delayMonths": 2, "cash": 1500, "morale": -3 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "check",
+        "label": "Vérifier sur la liste noire de l'AMF",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le site y figure. Un rendement élevé garanti sans risque, ça n'existe pas.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  }
+]
