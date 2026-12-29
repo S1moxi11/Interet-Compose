@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
+import { createInitialState, GAME_DATA, getPlayerMetrics } from '../src/core/engine';
+import { calculateMonthlyTax } from '../src/core/finance';
 import type { EventEffect } from '../src/types';
+import { PLAYER } from './fixtures';
 
 // TypeScript ne vérifie pas le contenu des JSON : ces tests le font à sa place.
 
-const { assets, events } = GAME_DATA;
+const { assets, events, profiles, goals } = GAME_DATA;
 const ids = (items: { id: string }[]) => items.map(({ id }) => id);
 const isRate = (value: number) => value >= 0 && value < 1;
 
@@ -93,9 +95,16 @@ describe('assets.json', () => {
 });
 
 describe('events.json', () => {
-  it('contient 10 événements avec des identifiants uniques', () => {
-    expect(events).toHaveLength(10);
-    expect(new Set(ids(events)).size).toBe(10);
+  it('contient 12 événements avec des identifiants uniques', () => {
+    expect(events).toHaveLength(12);
+    expect(new Set(ids(events)).size).toBe(12);
+  });
+
+  it('réserve l’entretien annuel et le licenciement aux salariés, et les clients aux indépendants', () => {
+    const idsFor = (workStatus: string) =>
+      ids(events.filter(({ conditions }) => conditions?.workStatus === workStatus));
+    expect(idsFor('employee')).toEqual(['salary-review', 'layoff']);
+    expect(idsFor('freelance')).toEqual(['client-rates', 'lost-client']);
   });
 
   it.each(events.map((event) => [event.id, event] as const))('%s est valide', (_id, event) => {
@@ -122,6 +131,65 @@ describe('events.json', () => {
   });
 });
 
+describe('profiles.json', () => {
+  it('propose trois profils, un par situation professionnelle', () => {
+    expect(ids(profiles)).toEqual(['student', 'first-job', 'freelance']);
+    expect(profiles.map(({ workStatus }) => workStatus)).toEqual([
+      'student',
+      'employee',
+      'freelance',
+    ]);
+  });
+
+  it.each(profiles.map((profile) => [profile.id, profile] as const))(
+    '%s est valide et peut épargner dès le premier mois',
+    (_id, profile) => {
+      for (const text of [profile.name, profile.description, profile.bonus, profile.malus]) {
+        expect(text).not.toBe('');
+      }
+      expect(Number.isInteger(profile.age) && profile.age >= 18).toBe(true);
+      expect(profile.cash).toBeGreaterThan(0);
+      expect(profile.morale).toBeGreaterThan(35);
+      expect(profile.morale).toBeLessThanOrEqual(100);
+      profile.effects.forEach(expectValidEffect);
+
+      const extraExpenses = profile.effects
+        .filter(({ delayMonths }) => !delayMonths)
+        .reduce((sum, { monthlyExpenses = 0 }) => sum + monthlyExpenses, 0);
+      const tax = calculateMonthlyTax(profile.monthlyIncome, 0);
+      expect(profile.monthlyIncome - tax).toBeGreaterThan(profile.monthlyExpenses + extraExpenses);
+    },
+  );
+
+  it('annonce au joueur les vrais montants des bonus et malus', () => {
+    const [student, firstJob, freelance] = profiles;
+    expect(student.malus).toContain(`+${student.effects[0].monthlyExpenses} €`);
+    expect(student.bonus).toContain(`${student.effects[0].delayMonths! / 12} ans`);
+    expect(student.effects[0].salaryRate).toBeGreaterThan(1);
+    expect(firstJob.malus).toContain(`${firstJob.effects[0].monthlyExpenses} € par mois`);
+    expect(firstJob.malus).toContain(`${firstJob.effects[0].durationMonths! / 12} ans`);
+    expect(freelance.bonus.replace(/\s/g, '')).toContain(`${freelance.cash}€`);
+  });
+});
+
+describe('goals.json', () => {
+  it('propose trois objectifs mesurables, jamais atteints au départ', () => {
+    expect(ids(goals)).toEqual(['security', 'freedom', 'real-estate']);
+    for (const goal of goals) {
+      expect(goal.name).not.toBe('');
+      expect(goal.description).not.toBe('');
+      expect(goal.requirements.length).toBeGreaterThan(0);
+      for (const profileId of ids(profiles)) {
+        const state = createInitialState(1, { ...PLAYER, profileId, goalId: goal.id });
+        const metrics = getPlayerMetrics(state);
+        for (const { metric, required } of goal.requirements) {
+          expect(metrics[metric], `${goal.id} ${metric}`).toBeLessThan(required);
+        }
+      }
+    }
+  });
+});
+
 function hasConsequence({ cash, salaryRate, monthlyExpenses, morale }: EventEffect): boolean {
   return [cash, salaryRate, monthlyExpenses, morale].some((value) => value !== undefined);
 }
@@ -135,7 +203,10 @@ function expectValidEffect(effect: EventEffect): void {
     'monthlyExpenses',
     'morale',
   ];
-  for (const [key, value] of Object.entries(effect)) {
+  const { memory, workStatus, ...amounts } = effect;
+  expect(memory).not.toBe('');
+  expect([undefined, 'student', 'employee', 'freelance']).toContain(workStatus);
+  for (const [key, value] of Object.entries(amounts)) {
     expect(allowedKeys).toContain(key);
     expect(Number.isFinite(value) && value !== 0, key).toBe(true);
   }
@@ -145,6 +216,8 @@ function expectValidEffect(effect: EventEffect): void {
     }
   }
   if (effect.salaryRate !== undefined) {
-    expect(Math.abs(effect.salaryRate)).toBeLessThan(1);
+    // Un salaire peut doubler, mais jamais devenir négatif.
+    expect(effect.salaryRate).toBeGreaterThan(-1);
+    expect(effect.salaryRate).toBeLessThan(1.5);
   }
 }

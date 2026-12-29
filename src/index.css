@@ -24,6 +24,7 @@
 
   --animate-rise: rise 380ms var(--ease-soft) backwards;
   --animate-sheet: sheet 420ms var(--ease-soft) backwards;
+  --animate-drawer: drawer 420ms var(--ease-soft) backwards;
   --animate-pop: pop 280ms var(--ease-soft) backwards;
   --animate-fade: fade 280ms ease-out backwards;
   --animate-reveal: reveal 900ms var(--ease-soft) backwards;
@@ -38,6 +39,11 @@
   @keyframes sheet {
     from {
       translate: 0 100%;
+    }
+  }
+  @keyframes drawer {
+    from {
+      translate: 100% 0;
     }
   }
   @keyframes pop {
@@ -76,6 +82,13 @@
 @layer base {
   :root {
     color-scheme: dark;
+    /* Barres de défilement discrètes, dans la page comme dans les fenêtres. */
+    scrollbar-color: color-mix(in srgb, var(--color-ink-soft) 40%, transparent) transparent;
+  }
+
+  html,
+  dialog {
+    scrollbar-width: thin;
   }
 
   body {

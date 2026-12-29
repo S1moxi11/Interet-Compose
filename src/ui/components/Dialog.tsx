@@ -8,11 +8,20 @@ interface DialogProps {
   eyebrow?: string;
   /** Appelé avec Échap ou le geste retour. */
   onClose: () => void;
+  /** Panneau à lire plutôt qu'à répondre : collé à droite sur ordinateur, avec un bouton Fermer. */
+  isDrawer?: boolean;
   children: ReactNode;
 }
 
+const LAYOUTS = {
+  modal:
+    'max-h-[90dvh] sm:m-auto sm:max-w-lg sm:animate-pop sm:rounded-3xl sm:border sm:p-8',
+  drawer:
+    'h-[90dvh] max-h-none sm:my-0 sm:mr-0 sm:ml-auto sm:h-dvh sm:max-w-md sm:animate-drawer sm:rounded-none sm:border-t-0 sm:border-l sm:p-8',
+};
+
 /** Fenêtre modale native : panneau en bas de l'écran sur mobile, centrée sur ordinateur. */
-export function Dialog({ title, eyebrow, onClose, children }: DialogProps) {
+export function Dialog({ title, eyebrow, onClose, isDrawer = false, children }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -38,17 +47,41 @@ export function Dialog({ title, eyebrow, onClose, children }: DialogProps) {
         event.preventDefault();
         onClose();
       }}
-      className="mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:animate-pop sm:rounded-3xl sm:border sm:p-8"
+      // Un appui à côté du tiroir le referme ; une question, elle, attend une réponse.
+      onClick={(event) => {
+        if (isDrawer && event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${LAYOUTS[isDrawer ? 'drawer' : 'modal']}`}
     >
-      {eyebrow && <p className="text-sm text-ink-soft">{eyebrow}</p>}
-      <h2
-        id={titleId}
-        ref={titleRef}
-        tabIndex={-1}
-        className="mt-0.5 text-2xl font-semibold tracking-tight text-balance outline-none"
+      {/* L'en-tête d'un tiroir reste visible : son bouton Fermer sert à tout moment. */}
+      <header
+        className={
+          isDrawer
+            ? 'sticky -top-6 z-10 -mx-6 -mt-6 bg-card px-6 pt-6 pb-3 sm:-top-8 sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8'
+            : undefined
+        }
       >
-        {title}
-      </h2>
+        {isDrawer && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="float-right -mt-2 -mr-3 min-h-11 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+          >
+            Fermer
+          </button>
+        )}
+        {eyebrow && <p className="text-sm text-ink-soft">{eyebrow}</p>}
+        <h2
+          id={titleId}
+          ref={titleRef}
+          tabIndex={-1}
+          className="mt-0.5 text-2xl font-semibold tracking-tight text-balance outline-none"
+        >
+          {title}
+        </h2>
+      </header>
       <div inert={!isReady}>{children}</div>
     </dialog>
   );

@@ -1,0 +1,53 @@
+[
+  {
+    "id": "student",
+    "name": "Études avec bourse",
+    "age": 20,
+    "description": "Une bourse, un petit boulot et deux ans d’études devant toi. Le compte est presque vide, l’avenir grand ouvert.",
+    "workStatus": "student",
+    "cash": 900,
+    "monthlyIncome": 1050,
+    "monthlyExpenses": 850,
+    "morale": 65,
+    "bonus": "Diplôme dans 2 ans : tes revenus font plus que doubler",
+    "malus": "Le diplôme met fin aux tarifs étudiants : +520 € de dépenses par mois",
+    "effects": [
+      {
+        "delayMonths": 24,
+        "salaryRate": 1.05,
+        "monthlyExpenses": 520,
+        "morale": 10,
+        "workStatus": "employee",
+        "memory": "Diplôme en poche, tu signes ton premier vrai contrat."
+      }
+    ]
+  },
+  {
+    "id": "first-job",
+    "name": "Premier CDI",
+    "age": 23,
+    "description": "Un contrat stable et un salaire qui tombe chaque mois. Pas de quoi rêver tout de suite, mais de quoi construire.",
+    "workStatus": "employee",
+    "cash": 1500,
+    "monthlyIncome": 1800,
+    "monthlyExpenses": 1220,
+    "morale": 60,
+    "bonus": "Revenus réguliers, que la banque compte en entier pour un crédit",
+    "malus": "Un prêt étudiant à finir : 80 € par mois pendant 3 ans",
+    "effects": [{ "durationMonths": 36, "monthlyExpenses": 80 }]
+  },
+  {
+    "id": "freelance",
+    "name": "Reconversion en freelance",
+    "age": 34,
+    "description": "Tu as quitté ton ancien métier avec des économies et une idée claire de ce que tu veux faire. À toi de trouver les clients.",
+    "workStatus": "freelance",
+    "cash": 12000,
+    "monthlyIncome": 2300,
+    "monthlyExpenses": 1550,
+    "morale": 60,
+    "bonus": "12 000 € d’économies pour démarrer",
+    "malus": "Revenus en dents de scie, dont la banque ne compte que 70 %",
+    "effects": []
+  }
+]

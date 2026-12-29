@@ -25,6 +25,8 @@ src/
 ├── data/                  # Données du jeu séparées du code (JSON)
 │   ├── assets.json        # Définition des investissements (Livret, ETF, Immo, Crypto...)
 │   ├── events.json        # Événements de vie et choix aléatoires ou scénarisés
+│   ├── profiles.json      # Situations de départ du personnage
+│   ├── goals.json         # Objectifs de vie et leurs conditions
 │   └── careers.json       # Métiers, salaires, évolutions
 ├── store/                 # État global du jeu et sauvegarde (LocalStorage / Fichier)
 │   ├── gameStore.ts       # Partie en cours, sauvegarde versionnée et migrations
@@ -32,9 +34,14 @@ src/
 ├── types/                 # Interfaces TypeScript partagées
 │   └── index.ts
 └── ui/                    # Composants visuels uniquement (affichent l'état, envoient des actions)
+    ├── App.tsx            # Choisit entre la création du personnage et la partie en cours
+    ├── Onboarding.tsx     # Création du personnage (nouvelle partie seulement)
+    ├── Game.tsx           # Partie en cours : en-tête, onglets, fenêtres
     ├── Dashboard.tsx
     ├── EventModal.tsx
+    ├── LifeLog.tsx        # Tiroir « Journal de vie »
     ├── Portfolio.tsx
+    ├── journalText.ts     # Récit en français des entrées du journal (testé)
     ├── chart.ts           # Géométrie des courbes (fonctions pures, testées)
     ├── sound.ts           # Choix et synthèse des sons (Web Audio API)
     └── components/        # Briques réutilisables (Button, Chart, AnimatedNumber, Dialog...)
@@ -58,10 +65,24 @@ src/
    - **Niveau 3 :** Immobilier locatif (avec effet de levier / crédit bancaire), SCPI.
    - **Niveau 4 :** Création d'entreprise, Actifs alternatifs / Crypto, Optimisation fiscale.
 
+7. **Situation de départ :** le profil choisi (`profiles.json`) fixe le capital, les revenus, les dépenses, le moral et l'âge. Ses bonus et malus sont des effets, comme ceux des événements (immédiats, différés ou temporaires).
+
+   | Profil | Capital | Revenus / mois | Dépenses / mois | Bonus | Malus |
+   |---|---|---|---|---|---|
+   | Études avec bourse (20 ans) | 900 € | 1 050 € | 850 € | Diplôme au mois 24 : revenus × 2,05 | Ensuite +520 € de dépenses par mois ; aucun crédit avant le diplôme |
+   | Premier CDI (23 ans) | 1 500 € | 1 800 € | 1 220 € | Revenus fixes, comptés à 100 % par la banque | Prêt étudiant de 80 € par mois pendant 36 mois |
+   | Reconversion en freelance (34 ans) | 12 000 € | 2 300 € en moyenne | 1 550 € | Capital de départ | Revenus tirés au sort chaque mois, comptés à 70 % par la banque |
+
+   - La régularité des revenus et la part comptée par la banque dépendent de `workStatus` (`WORK_RULES` dans `engine.ts`). Le tirage des revenus variables garde la moyenne annoncée.
+   - Les profils doivent rester équilibrés : à jeu prudent égal, des patrimoines médians proches à 20 ans et moins de 2 % de faillites. Refaire une simulation avant de changer leurs chiffres.
+   - L'objectif de vie (`goals.json`) ne change aucun calcul : il donne un cap, mesuré avec les mêmes `PlayerMetrics` que les niveaux.
+
 ## 5. Conventions de code et flux de travail pour Claude
 - **Data-Driven :** Ne jamais coder en dur un événement de vie ou un actif financier dans un fichier `.ts` ou `.tsx`. Toujours les ajouter dans `src/data/*.json`.
 - **Fonctions pures :** Toute fonction dans `src/core/` doit être déterministe (ou accepter un générateur/seed contrôlé) et testable unitairement.
 - **Avant d'ajouter une nouvelle mécanique financière :** écrire d'abord ou en même temps le test unitaire dans `tests/` vérifiant les cas limites (solde à 0, plafond dépassé, découvert, krach).
+- **Sauvegardes :** quand `GameState` change de forme, augmenter `SAVE_VERSION` et ajouter une étape à `UPGRADES` dans `gameStore.ts`, avec un test sur une ancienne sauvegarde figée. Une ancienne partie se reprend toujours là où elle en était ; `player` vaut `null` si elle date d'avant la création de personnage.
+- **Journal de vie :** le moteur ajoute des entrées typées à `GameState.journal` (jamais de texte d'interface). Pour qu'un événement de vie y laisse une trace, donner un champ `memory` à l'un de ses effets dans `events.json`. N'y mettre que des moments marquants.
 - **Simplicité d'abord :** Ne pas ajouter de librairies externes lourdes sans justification. Privilégier des interfaces claires et réactives (mobile-first).
 - **Langue :** Le code (noms de variables, fonctions, types) est en **anglais**. L'interface visible par le joueur, les textes de `data/*.json` et les commentaires métier complexes sont en **français**.
 

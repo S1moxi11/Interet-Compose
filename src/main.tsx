@@ -6,7 +6,7 @@ import { App } from './ui/App';
 import { getSounds, playSounds } from './ui/sound';
 
 useGameStore.subscribe((current, previous) => {
-  if (current.game !== previous.game) {
+  if (current.game && previous.game && current.game !== previous.game) {
     playSounds(getSounds(previous.game, current.game));
   }
 });

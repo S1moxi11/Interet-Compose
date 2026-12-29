@@ -1,5 +1,12 @@
-import { GAME_DATA, getMonthlyExpenses, getMonthlySalary } from '../core/engine';
+import {
+  GAME_DATA,
+  getLifeGoal,
+  getMonthlyExpenses,
+  getMonthlySalary,
+  getPlayerMetrics,
+} from '../core/engine';
 import { calculateMonthlyTax } from '../core/finance';
+import { getProgress, getUnlockProgress } from '../core/unlocks';
 import type {
   CheckingAsset,
   GameState,
@@ -12,8 +19,9 @@ import { AnimatedNumber } from './components/AnimatedNumber';
 import { HistoryChart } from './components/Chart';
 import { Meter } from './components/Meter';
 import { Notice } from './components/Notice';
-import { UnlockConditions } from './components/UnlockConditions';
+import { Requirements } from './components/Requirements';
 import { formatEuros, formatGameDate, formatPercent, formatSignedEuros } from './format';
+import { describeEntry } from './journalText';
 
 const CARD = 'rounded-3xl border border-line bg-card p-5 sm:p-6';
 
@@ -42,33 +50,56 @@ export function Dashboard({ game, history }: DashboardProps) {
 
       {game.cash < 0 && <OverdraftNotice cash={game.cash} />}
       {game.market.phase === 'crash' && (
-        <Notice title="Krach en bourse">
+        <Notice title="Krach en bourse" tone="bad">
           Les marchés chutent brutalement. Tant que tu ne vends pas, la perte n’est pas définitive&nbsp;:
           un placement diversifié finit en général par remonter, parfois après plusieurs années.
         </Notice>
       )}
       {game.lastReport?.failedBusinesses.map((business) => (
-        <Notice key={business.id} title="Ton entreprise a fermé">
+        <Notice key={business.id} title="Ton entreprise a fermé" tone="bad">
           Les clients n’ont pas suivi. Tu perds les {formatEuros(business.costBasis)} investis au
           départ, et ton moral en prend un coup. Rien ne t’empêche de retenter ta chance.
         </Notice>
       ))}
+      <MonthHighlights game={game} />
       {game.lastReport ? (
         <MonthSummary month={game.month} report={game.lastReport} />
       ) : (
         <StartingBudget game={game} />
       )}
       <Situation game={game} />
-      {game.unlockedLevel < 4 && <NextGoal game={game} />}
+      {game.unlockedLevel < 4 && <NextLevel game={game} />}
+      <LifeGoalCard game={game} />
     </div>
   );
+}
+
+/** Moments du journal arrivés ce mois-ci sans que le joueur les ait lus ailleurs. */
+function MonthHighlights({ game }: { game: GameState }) {
+  return game.journal
+    .filter(
+      ({ month, kind }) =>
+        month === game.month &&
+        (kind === 'consequence' || kind === 'level-up' || kind === 'goal-reached'),
+    )
+    .map((entry, index) => {
+      const { title, detail, tone } = describeEntry(entry, game.player);
+      return (
+        <Notice key={`${entry.month}-${index}`} title={title} tone={tone}>
+          {detail}
+        </Notice>
+      );
+    });
 }
 
 function OverdraftNotice({ cash }: { cash: number }) {
   const { overdraftLimit, overdraftAnnualRate } = checkingAccount;
   const isBeyondLimit = cash < -overdraftLimit;
   return (
-    <Notice title={isBeyondLimit ? 'Découvert autorisé dépassé' : 'Ton compte est à découvert'}>
+    <Notice
+      title={isBeyondLimit ? 'Découvert autorisé dépassé' : 'Ton compte est à découvert'}
+      tone="bad"
+    >
       La banque te facture {formatPercent(overdraftAnnualRate)} d’intérêts par an et ton moral
       baisse chaque mois. Au-delà de {formatEuros(overdraftLimit)} de découvert, tu fais faillite si
       tu n’as plus rien à vendre.
@@ -86,7 +117,7 @@ const nonZero = (lines: Line[]): Line[] => lines.filter(({ amount }) => amount !
 
 function MonthSummary({ month, report }: { month: number; report: MonthlyReport }) {
   const income = nonZero([
-    { label: 'Salaire', amount: report.salary },
+    { label: 'Revenus du travail', amount: report.salary },
     { label: 'Loyers perçus', amount: report.rent },
     { label: 'Bénéfice de l’entreprise', amount: Math.max(0, report.businessProfit) },
     { label: 'Événements', amount: Math.max(0, report.eventCash) },
@@ -129,8 +160,10 @@ function StartingBudget({ game }: { game: GameState }) {
     <BudgetCard
       title="Ton budget de départ"
       net={salary - expenses - tax}
-      netLabel="à placer chaque mois"
-      income={[{ label: 'Salaire', amount: salary }]}
+      netLabel={
+        game.workStatus === 'freelance' ? 'à placer par mois, en moyenne' : 'à placer chaque mois'
+      }
+      income={[{ label: 'Revenus du travail', amount: salary }]}
       spending={[
         { label: 'Dépenses de vie', amount: expenses },
         { label: 'Impôt', amount: tax },
@@ -212,7 +245,10 @@ function Situation({ game }: { game: GameState }) {
         <p className="mt-2 text-sm text-loss">Ton moral est bas : l’épuisement te guette.</p>
       )}
       <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-5">
-        <Fact label="Salaire" value={formatEuros(getMonthlySalary(game))} />
+        <Fact
+          label={game.workStatus === 'freelance' ? 'Revenu moyen' : 'Revenu mensuel'}
+          value={formatEuros(getMonthlySalary(game))}
+        />
         <Fact label="Coût de la vie" value={formatEuros(getMonthlyExpenses(game))} />
         <Fact label="Inflation" value={`${formatPercent(game.market.annualInflation)}/an`} />
       </dl>
@@ -229,12 +265,32 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function NextGoal({ game }: { game: GameState }) {
+function NextLevel({ game }: { game: GameState }) {
   const nextLevel = (game.unlockedLevel + 1) as UnlockLevel;
   return (
     <section className={CARD}>
       <h2 className="mb-4 font-medium">Pour passer au niveau {nextLevel}</h2>
-      <UnlockConditions game={game} level={nextLevel} />
+      <Requirements items={getUnlockProgress(nextLevel, getPlayerMetrics(game))} />
+    </section>
+  );
+}
+
+/** Objectif de vie choisi à la création du personnage. */
+function LifeGoalCard({ game }: { game: GameState }) {
+  const goal = getLifeGoal(game.player);
+  if (!goal) {
+    return null;
+  }
+  const reached = game.journal.find(({ kind }) => kind === 'goal-reached');
+  return (
+    <section className={CARD}>
+      <h2 className="text-sm text-ink-soft">Ton objectif de vie</h2>
+      <p className="mt-1 mb-4 font-medium">{goal.name}</p>
+      {reached ? (
+        <p className="text-sm text-gain">Atteint en {formatGameDate(reached.month)}</p>
+      ) : (
+        <Requirements items={getProgress(goal.requirements, getPlayerMetrics(game))} />
+      )}
     </section>
   );
 }

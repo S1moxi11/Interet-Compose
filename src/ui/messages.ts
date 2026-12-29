@@ -1,4 +1,4 @@
-import type { UnlockProgress } from '../core/unlocks';
+import type { RequirementProgress } from '../core/unlocks';
 import type { ActionError } from '../types';
 import { formatEuros } from './format';
 
@@ -20,8 +20,12 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'business-limit-reached': 'Tu diriges déjà une entreprise. Vends-la avant d’en créer une autre.',
 };
 
-/** Texte d'une condition de déblocage, avec l'avancement du joueur. */
-export function describeRequirement({ metric, required, current }: UnlockProgress): {
+/** Arrondi vers le bas : « 3 sur 3 » n'apparaît que si la condition est remplie. */
+const formatProgress = (value: number): string =>
+  (Math.floor(value * 10) / 10).toLocaleString('fr-FR');
+
+/** Texte d'une condition de niveau ou d'objectif, avec l'avancement du joueur. */
+export function describeRequirement({ metric, required, current }: RequirementProgress): {
   label: string;
   progress: string;
 } {
@@ -39,7 +43,17 @@ export function describeRequirement({ metric, required, current }: UnlockProgres
     case 'emergencyFundMonths':
       return {
         label: `Épargner ${required} mois de dépenses sur ton livret`,
-        progress: `${(Math.floor(current * 10) / 10).toLocaleString('fr-FR')} sur ${required}`,
+        progress: `${formatProgress(current)} sur ${required}`,
+      };
+    case 'yearsOfExpenses':
+      return {
+        label: `Posséder ${required} ans de dépenses`,
+        progress: `${formatProgress(Math.max(0, current))} sur ${required}`,
+      };
+    case 'propertyCount':
+      return {
+        label: `Posséder ${required} logements`,
+        progress: `${current} sur ${required}`,
       };
   }
 }

@@ -160,6 +160,10 @@ export interface EventEffect {
   monthlyExpenses?: number;
   /** Variation du moral, en points (moral de 0 à 100). */
   morale?: number;
+  /** Nouvelle situation professionnelle. */
+  workStatus?: WorkStatus;
+  /** Phrase à écrire dans le journal de vie quand l'effet se produit. */
+  memory?: string;
 }
 
 /** Issue possible d'un choix. Les probabilités d'un même choix totalisent 1. */
@@ -176,6 +180,8 @@ export interface EventChoice {
 }
 
 export interface EventConditions {
+  /** Réserve l'événement à une situation professionnelle. */
+  workStatus?: WorkStatus;
   minMonth?: number;
   minLevel?: UnlockLevel;
   minMorale?: number;
@@ -194,10 +200,71 @@ export interface LifeEvent {
   choices: EventChoice[];
 }
 
+// ---------------------------------------------------------------------------
+// Personnage (src/data/profiles.json et src/data/goals.json)
+// ---------------------------------------------------------------------------
+
+/** Détermine la régularité des revenus, le regard de la banque et certains événements. */
+export type WorkStatus = 'student' | 'employee' | 'freelance';
+
+/** Situation de départ au choix du joueur. */
+export interface StartingProfile {
+  id: string;
+  name: string;
+  age: number;
+  description: string;
+  workStatus: WorkStatus;
+  cash: number;
+  /** Revenus du travail nets avant impôt ; une moyenne pour un indépendant. */
+  monthlyIncome: number;
+  monthlyExpenses: number;
+  morale: number;
+  /** Résumé pour le joueur de ce qui l'aide et de ce qui le freine. */
+  bonus: string;
+  malus: string;
+  /** Effets de départ, immédiats ou différés, comme ceux d'un événement. */
+  effects: EventEffect[];
+}
+
+/** Chiffres clés du joueur, utilisés par les niveaux et les objectifs de vie. */
+export interface PlayerMetrics {
+  month: number;
+  netWorth: number;
+  /** Nombre de mois de dépenses couverts par les livrets. */
+  emergencyFundMonths: number;
+  /** Nombre d'années de dépenses couvertes par tout le patrimoine net. */
+  yearsOfExpenses: number;
+  propertyCount: number;
+}
+
+export interface Requirement {
+  metric: keyof PlayerMetrics;
+  required: number;
+}
+
+export interface LifeGoal {
+  id: string;
+  name: string;
+  description: string;
+  /** À remplir toutes en même temps. */
+  requirements: Requirement[];
+}
+
+/** Personnage créé par le joueur au début de la partie. */
+export interface Player {
+  firstName: string;
+  /** Dessin choisi dans l'interface ; le moteur ne s'en sert pas. */
+  avatarId: string;
+  profileId: string;
+  goalId: string;
+}
+
 /** Contenu du jeu, chargé depuis src/data/. */
 export interface GameData {
   assets: AssetDefinition[];
   events: LifeEvent[];
+  profiles: StartingProfile[];
+  goals: LifeGoal[];
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +332,7 @@ export interface TemporaryModifier {
  * netCashFlow = salary + rent + businessProfit + eventCash − toutes les dépenses.
  */
 export interface MonthlyReport {
+  /** Revenus du travail réellement reçus : ils varient chaque mois pour un indépendant. */
   salary: number;
   rent: number;
   /** Bénéfice versé par l'entreprise, ou perte à combler. */
@@ -283,6 +351,23 @@ export interface MonthlyReport {
   failedBusinesses: Business[];
 }
 
+/** Moment marquant du parcours. L'interface le raconte en français. */
+export type JournalEvent =
+  | { kind: 'start'; cash: number }
+  /** Issue marquante d'un choix que le joueur vient de faire. */
+  | { kind: 'choice'; text: string }
+  /** Conséquence qui arrive plus tard, sans action du joueur. */
+  | { kind: 'consequence'; text: string }
+  | { kind: 'level-up'; level: UnlockLevel }
+  | { kind: 'crash' }
+  | { kind: 'purchase'; assetId: string; amount: number; borrowed: number }
+  | { kind: 'sale'; assetId: string; gain: number }
+  | { kind: 'business-failed'; assetId: string; loss: number }
+  | { kind: 'goal-reached'; goalId: string }
+  | { kind: 'bankruptcy' };
+
+export type JournalEntry = JournalEvent & { month: number };
+
 /** Situation à la fin d'un mois, pour tracer les courbes. */
 export interface MonthlySnapshot {
   month: number;
@@ -292,6 +377,11 @@ export interface MonthlySnapshot {
 }
 
 export interface GameState {
+  /** Absent des parties commencées avant la création de personnage. */
+  player: Player | null;
+  /** Âge du joueur au début de la partie. */
+  startAge: number;
+  workStatus: WorkStatus;
   /** Nombre de mois écoulés depuis le début de la partie. */
   month: number;
   status: 'playing' | 'bankrupt';
@@ -307,7 +397,7 @@ export interface GameState {
   nextPropertyNumber: number;
   businesses: Business[];
   nextBusinessNumber: number;
-  /** Salaire mensuel net avant impôt, hors variations temporaires. */
+  /** Revenus du travail mensuels nets avant impôt, hors variations temporaires. */
   baseSalary: number;
   /** Dépenses de vie mensuelles, hors variations temporaires. */
   baseExpenses: number;
@@ -323,6 +413,8 @@ export interface GameState {
   lastReport: MonthlyReport | null;
   /** Mois terminés, du plus ancien au plus récent. Le mois en cours n'y figure pas encore. */
   history: MonthlySnapshot[];
+  /** Moments marquants, du plus ancien au plus récent. */
+  journal: JournalEntry[];
 }
 
 /** Raison pour laquelle une action est refusée ; l'interface la traduit pour le joueur. */

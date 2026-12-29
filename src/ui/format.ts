@@ -1,6 +1,5 @@
-/** La partie commence en janvier 2027, à 22 ans. */
+/** La partie commence en janvier 2027. */
 const START_YEAR = 2027;
-const START_AGE = 22;
 
 // signDisplay « negative » et « exceptZero » évitent d'afficher « -0 € » pour -0,30 €.
 const euros = new Intl.NumberFormat('fr-FR', {
@@ -33,6 +32,7 @@ const signedCents = new Intl.NumberFormat('fr-FR', {
 });
 const units = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const shortMonthName = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' });
+const monthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
 const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 
 /**
@@ -60,7 +60,14 @@ export const formatGameDate = (month: number): string =>
 export const formatShortDate = (month: number): string =>
   shortMonthName.format(new Date(START_YEAR, month, 1));
 
-export const getAge = (month: number): number => START_AGE + Math.floor(month / 12);
+/** « janvier » pour le mois 0. */
+export const formatMonthName = (month: number): string =>
+  monthOnly.format(new Date(START_YEAR, month, 1));
+
+export const getYear = (month: number): number => START_YEAR + Math.floor(month / 12);
+
+export const getAge = (month: number, startAge: number): number =>
+  startAge + Math.floor(month / 12);
 
 /** Lit un montant saisi à la française (« 1 250,50 »). Renvoie NaN si ce n'est pas un nombre. */
 export function parseAmount(input: string): number {

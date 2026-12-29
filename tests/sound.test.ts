@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../src/core/engine';
 import type { GameState, MonthlyReport } from '../src/types';
+import { PLAYER, quietData } from './fixtures';
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const { getSounds, playSounds } = await import('../src/ui/sound');
@@ -22,7 +23,7 @@ const quietReport: MonthlyReport = {
 };
 
 const game = (overrides: Partial<GameState> = {}): GameState => ({
-  ...createInitialState(1),
+  ...createInitialState(1, PLAYER, quietData),
   month: 10,
   cash: 10_000,
   ...overrides,
@@ -82,9 +83,9 @@ describe('getSounds : actions du joueur', () => {
     expect(getSounds(game(), game({ cash: 9_000, savings: { 'regulated-savings': 1_000 } }))).toEqual(
       [],
     );
-    expect(getSounds(investor(1, 500), createInitialState(2))).toEqual([]);
+    expect(getSounds(investor(1, 500), createInitialState(2, PLAYER, quietData))).toEqual([]);
     const justStarted = game({ month: 0, holdings: { crypto: { units: 1, costBasis: 500 } } });
-    expect(getSounds(justStarted, createInitialState(2))).toEqual([]);
+    expect(getSounds(justStarted, createInitialState(2, PLAYER, quietData))).toEqual([]);
   });
 
   it('suit l’issue d’un événement', () => {

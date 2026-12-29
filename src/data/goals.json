@@ -1,0 +1,23 @@
+[
+  {
+    "id": "security",
+    "name": "Sécurité",
+    "description": "Ne plus craindre les imprévus : une vraie épargne de précaution et un patrimoine solide.",
+    "requirements": [
+      { "metric": "emergencyFundMonths", "required": 6 },
+      { "metric": "netWorth", "required": 100000 }
+    ]
+  },
+  {
+    "id": "freedom",
+    "name": "Indépendance financière",
+    "description": "Travailler par envie. Avec 25 ans de dépenses de côté, en retirer 4 % par an suffit à vivre : c’est la « règle des 4 % ».",
+    "requirements": [{ "metric": "yearsOfExpenses", "required": 25 }]
+  },
+  {
+    "id": "real-estate",
+    "name": "Empire immobilier",
+    "description": "Bâtir un parc de logements à louer, un crédit après l’autre, et laisser les loyers travailler pour toi.",
+    "requirements": [{ "metric": "propertyCount", "required": 5 }]
+  }
+]

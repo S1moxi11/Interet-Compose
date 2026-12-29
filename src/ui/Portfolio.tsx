@@ -1,5 +1,5 @@
-import { GAME_DATA, sellSecurity } from '../core/engine';
-import { isAssetUnlocked } from '../core/unlocks';
+import { GAME_DATA, getPlayerMetrics, sellSecurity } from '../core/engine';
+import { getUnlockProgress, isAssetUnlocked } from '../core/unlocks';
 import { useGameStore } from '../store/gameStore';
 import type {
   AssetDefinition,
@@ -16,7 +16,7 @@ import { HistoryChart } from './components/Chart';
 import { RealEstateCard } from './components/RealEstateCard';
 import { SignedValue } from './components/SignedValue';
 import { TradePanel } from './components/TradePanel';
-import { UnlockConditions } from './components/UnlockConditions';
+import { Requirements } from './components/Requirements';
 import {
   floorToCents,
   formatCents,
@@ -94,7 +94,7 @@ function LockedAsset({ asset, game }: { asset: AssetDefinition; game: GameState 
           Atteins d’abord le niveau {asset.unlockLevel - 1}, puis :
         </p>
       )}
-      <UnlockConditions game={game} level={asset.unlockLevel} />
+      <Requirements items={getUnlockProgress(asset.unlockLevel, getPlayerMetrics(game))} />
     </ExpandableRow>
   );
 }

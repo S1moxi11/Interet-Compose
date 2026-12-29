@@ -3,6 +3,7 @@ import { getNetWorth } from '../core/engine';
 import { useSettingsStore } from '../store/settingsStore';
 import type { GameState, UnlockLevel } from '../types';
 import { AnimatedNumber } from './components/AnimatedNumber';
+import { Avatar } from './components/Avatar';
 import { formatEuros, formatGameDate, getAge } from './format';
 import { playSounds } from './sound';
 
@@ -10,23 +11,34 @@ const LEVELS: UnlockLevel[] = [1, 2, 3, 4];
 
 interface HeaderProps {
   game: GameState;
+  onOpenJournal: () => void;
   onRestart: () => void;
   /** Bouton principal, affiché ici sur ordinateur seulement. */
   action: ReactNode;
 }
 
-export function Header({ game, onRestart, action }: HeaderProps) {
+export function Header({ game, onOpenJournal, onRestart, action }: HeaderProps) {
+  const { player } = game;
   return (
     <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="mx-auto max-w-6xl px-5 pt-1 pb-3 lg:px-8 lg:pt-3 lg:pb-5">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm">
-            <span className="inline-block font-medium first-letter:uppercase">
-              {formatGameDate(game.month)}
-            </span>
-            <span className="text-ink-soft"> · {getAge(game.month)} ans</span>
-          </p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            {player && <Avatar avatarId={player.avatarId} firstName={player.firstName} />}
+            <div className="min-w-0">
+              {player && <p className="truncate text-sm font-medium">{player.firstName}</p>}
+              <p className={player ? 'text-xs text-ink-soft' : 'text-sm font-medium'}>
+                <span className="inline-block first-letter:uppercase">
+                  {formatGameDate(game.month)}
+                </span>
+                <span className="text-ink-soft"> · {getAge(game.month, game.startAge)} ans</span>
+              </p>
+            </div>
+          </div>
           <div className="-mr-3 flex">
+            <IconButton label="Ouvrir le journal de vie" onClick={onOpenJournal}>
+              <path d="M10 5.5C8.5 4.3 6.3 4 3.5 4v11c2.8 0 5 .3 6.5 1.5 1.5-1.2 3.7-1.5 6.5-1.5V4c-2.8 0-5 .3-6.5 1.5v11" />
+            </IconButton>
             <SoundButton />
             <IconButton label="Recommencer une partie" onClick={onRestart}>
               <path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1M4.2 3.5v3h3" />
@@ -34,7 +46,7 @@ export function Header({ game, onRestart, action }: HeaderProps) {
           </div>
         </div>
 
-        <div className="lg:flex lg:items-end lg:justify-between lg:gap-8">
+        <div className="mt-2 lg:flex lg:items-end lg:justify-between lg:gap-8">
           <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1.5 text-sm lg:grid-cols-[auto_auto] lg:justify-start lg:gap-x-10">
             <div className="col-span-2">
               <dt className="text-ink-soft">Patrimoine net</dt>

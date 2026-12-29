@@ -1,14 +1,12 @@
-import { getUnlockMetrics } from '../../core/engine';
-import { getUnlockProgress } from '../../core/unlocks';
-import type { GameState, UnlockLevel } from '../../types';
+import type { RequirementProgress } from '../../core/unlocks';
 import { describeRequirement } from '../messages';
 import { Meter } from './Meter';
 
-/** Conditions à remplir pour atteindre un niveau, avec l'avancement du joueur. */
-export function UnlockConditions({ game, level }: { game: GameState; level: UnlockLevel }) {
+/** Conditions d'un niveau ou d'un objectif, avec l'avancement du joueur. */
+export function Requirements({ items }: { items: RequirementProgress[] }) {
   return (
     <ul className="space-y-4">
-      {getUnlockProgress(level, getUnlockMetrics(game)).map((requirement) => {
+      {items.map((requirement) => {
         const { label, progress } = describeRequirement(requirement);
         return (
           <li key={requirement.metric}>

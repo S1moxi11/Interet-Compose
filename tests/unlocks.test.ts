@@ -3,13 +3,15 @@ import {
   getUnlockProgress,
   isAssetUnlocked,
   updateUnlockedLevel,
-  type UnlockMetrics,
 } from '../src/core/unlocks';
+import type { PlayerMetrics } from '../src/types';
 
-const metrics = (overrides: Partial<UnlockMetrics> = {}): UnlockMetrics => ({
+const metrics = (overrides: Partial<PlayerMetrics> = {}): PlayerMetrics => ({
   month: 0,
   netWorth: 0,
   emergencyFundMonths: 0,
+  yearsOfExpenses: 0,
+  propertyCount: 0,
   ...overrides,
 });
 

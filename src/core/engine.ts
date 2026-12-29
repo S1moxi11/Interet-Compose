@@ -1,5 +1,7 @@
 import assetsJson from '../data/assets.json';
 import eventsJson from '../data/events.json';
+import goalsJson from '../data/goals.json';
+import profilesJson from '../data/profiles.json';
 import type {
   ActionError,
   ActionFailure,
@@ -13,12 +15,18 @@ import type {
   GameData,
   GameState,
   Holding,
+  JournalEvent,
   LifeEvent,
+  LifeGoal,
   MarketAsset,
   MonthlyReport,
   MonthlySnapshot,
+  Player,
+  PlayerMetrics,
   Property,
   SecurityAsset,
+  StartingProfile,
+  WorkStatus,
 } from '../types';
 import { advanceBusiness, getBusinessValue } from './business';
 import {
@@ -30,21 +38,34 @@ import {
   compoundFutureValue,
   inflateCost,
 } from './finance';
-import { advanceMarket, createMarket, createRandom, type RandomGenerator } from './market';
-import { isAssetUnlocked, updateUnlockedLevel, type UnlockMetrics } from './unlocks';
+import {
+  advanceMarket,
+  createMarket,
+  createRandom,
+  nextGaussian,
+  type RandomGenerator,
+} from './market';
+import { getProgress, isAssetUnlocked, updateUnlockedLevel } from './unlocks';
 
 /** Contenu officiel du jeu. Les tests peuvent passer leurs propres données aux fonctions. */
 export const GAME_DATA: GameData = {
   assets: assetsJson as AssetDefinition[],
   events: eventsJson as LifeEvent[],
+  profiles: profilesJson as StartingProfile[],
+  goals: goalsJson as LifeGoal[],
 };
 
-const STARTING_SITUATION = {
-  cash: 1_500,
-  baseSalary: 1_800,
-  baseExpenses: 1_300,
-  morale: 60,
+/**
+ * Régularité des revenus du travail et part que la banque accepte de compter pour un crédit.
+ * Avec une volatilité de 0,35, huit mois sur dix se situent entre 60 % et 147 % de la moyenne.
+ */
+const WORK_RULES: Record<WorkStatus, { incomeVolatility: number; bankableShare: number }> = {
+  student: { incomeVolatility: 0, bankableShare: 0 },
+  employee: { incomeVolatility: 0, bankableShare: 1 },
+  freelance: { incomeVolatility: 0.35, bankableShare: 0.7 },
 };
+
+export const MAX_FIRST_NAME_LENGTH = 20;
 
 const MONTHLY_EVENT_PROBABILITY = 0.2;
 
@@ -55,6 +76,11 @@ const OVERDRAFT_MORALE_PENALTY = 4;
 
 /** Les banques ne comptent que 70 % des loyers dans les revenus d'un emprunteur. */
 const RENT_SHARE_IN_DEBT_RATIO = 0.7;
+
+/** Un achat de titres entre au journal s'il pèse lourd dans le patrimoine (ou si c'est le premier). */
+const MAJOR_PURCHASE = { shareOfNetWorth: 0.25, minAmount: 5_000 };
+/** Une vente de titres, si elle fait gagner ou perdre beaucoup. */
+const MAJOR_SALE = { shareOfNetWorth: 0.1, minAmount: 1_000 };
 
 // ---------------------------------------------------------------------------
 // Outils
@@ -100,6 +126,21 @@ function requireCheckingAccount(data: GameData): AssetOfKind<'checking'> {
   return account;
 }
 
+const findProfile = (data: GameData, player: Player | null) =>
+  data.profiles.find(({ id }) => id === player?.profileId);
+
+/** Objectif de vie du joueur ; undefined pour une partie sans personnage. */
+export const getLifeGoal = (
+  player: Player | null,
+  data: GameData = GAME_DATA,
+): LifeGoal | undefined => data.goals.find(({ id }) => id === player?.goalId);
+
+/** Ajoute un moment marquant au journal, daté du mois en cours. */
+const remember = (state: GameState, event: JournalEvent): GameState => ({
+  ...state,
+  journal: [...state.journal, { month: state.month, ...event }],
+});
+
 const getMarketAssets = (data: GameData): MarketAsset[] =>
   data.assets.filter((asset) => asset.kind === 'security' || asset.kind === 'realEstate');
 
@@ -107,7 +148,10 @@ const getMarketAssets = (data: GameData): MarketAsset[] =>
 // Lecture de l'état
 // ---------------------------------------------------------------------------
 
-/** Salaire net avant impôt du mois à venir, variations temporaires comprises. */
+/**
+ * Revenus du travail attendus le mois prochain, avant impôt et variations temporaires comprises.
+ * Pour un indépendant, c'est une moyenne : le montant réel est tiré au sort chaque mois.
+ */
 export function getMonthlySalary(state: GameState): number {
   return state.modifiers.reduce(
     (salary, modifier) => salary * (1 + modifier.salaryRate),
@@ -186,13 +230,16 @@ export function getSaleResult(
   return { cost, gain: received - cost };
 }
 
-export function getUnlockMetrics(state: GameState, data: GameData = GAME_DATA): UnlockMetrics {
+export function getPlayerMetrics(state: GameState, data: GameData = GAME_DATA): PlayerMetrics {
+  const netWorth = getNetWorth(state, data);
+  // Au moins 1 € de dépenses, pour ne jamais diviser par zéro.
+  const expenses = Math.max(1, getMonthlyExpenses(state));
   return {
     month: state.month,
-    netWorth: getNetWorth(state, data),
-    // Au moins 1 € de dépenses, pour ne jamais diviser par zéro.
-    emergencyFundMonths:
-      sum(Object.values(state.savings)) / Math.max(1, getMonthlyExpenses(state)),
+    netWorth,
+    emergencyFundMonths: sum(Object.values(state.savings)) / expenses,
+    yearsOfExpenses: netWorth / (12 * expenses),
+    propertyCount: state.properties.length,
   };
 }
 
@@ -243,15 +290,40 @@ function getLiquidationValue(state: GameState, data: GameData): number {
 // Début de partie
 // ---------------------------------------------------------------------------
 
-/** Nouvelle partie. La même graine redonne exactement le même marché. */
-export function createInitialState(seed: number, data: GameData = GAME_DATA): GameState {
+/** Prénom propre : une majuscule, sans espaces superflus ni excès de longueur ; vide si inutilisable. */
+export function normalizeFirstName(input: string): string {
+  const name = input.replace(/\s+/g, ' ').trim().slice(0, MAX_FIRST_NAME_LENGTH).trim();
+  return name.charAt(0).toLocaleUpperCase('fr-FR') + name.slice(1);
+}
+
+/**
+ * Nouvelle partie pour le personnage choisi. La même graine redonne exactement le même marché,
+ * quel que soit le personnage.
+ */
+export function createInitialState(
+  seed: number,
+  player: Player,
+  data: GameData = GAME_DATA,
+): GameState {
+  const firstName = normalizeFirstName(player.firstName);
+  const profile = findProfile(data, player);
+  if (!firstName || !profile || !getLifeGoal(player, data)) {
+    throw new RangeError(`Invalid player: ${JSON.stringify(player)}`);
+  }
   // Le premier tirage de la graine sert à initialiser la suite des événements de vie.
   const lifeSeed = Math.floor(createRandom(seed).next() * 2 ** 32);
-  return {
+  const state: GameState = {
+    player: { ...player, firstName },
+    startAge: profile.age,
+    workStatus: profile.workStatus,
     month: 0,
     status: 'playing',
     randomStates: { market: seed >>> 0, life: lifeSeed },
     market: createMarket(getMarketAssets(data)),
+    cash: profile.cash,
+    baseSalary: profile.monthlyIncome,
+    baseExpenses: profile.monthlyExpenses,
+    morale: profile.morale,
     savings: {},
     holdings: {},
     properties: [],
@@ -265,8 +337,9 @@ export function createInitialState(seed: number, data: GameData = GAME_DATA): Ga
     eventHistory: {},
     lastReport: null,
     history: [],
-    ...STARTING_SITUATION,
+    journal: [{ month: 0, kind: 'start', cash: profile.cash }],
   };
+  return triggerEffects(state, profile.effects);
 }
 
 // ---------------------------------------------------------------------------
@@ -274,10 +347,15 @@ export function createInitialState(seed: number, data: GameData = GAME_DATA): Ga
 // ---------------------------------------------------------------------------
 
 /** Applique un effet dont les montants sont déjà ajustés à l'inflation. */
-function applyEffect(state: GameState, effect: EventEffect): GameState {
+function applyEffect(
+  state: GameState,
+  effect: EventEffect,
+  memoryKind: 'choice' | 'consequence',
+): GameState {
   const { cash = 0, morale = 0, salaryRate = 0, monthlyExpenses = 0, durationMonths } = effect;
   const next = {
-    ...state,
+    ...(effect.memory ? remember(state, { kind: memoryKind, text: effect.memory }) : state),
+    workStatus: effect.workStatus ?? state.workStatus,
     cash: state.cash + cash,
     morale: clampMorale(state.morale + morale),
   };
@@ -292,8 +370,32 @@ function applyEffect(state: GameState, effect: EventEffect): GameState {
   return next;
 }
 
+/** Applique les effets immédiats et programme les autres, aux prix du jour. */
+function triggerEffects(state: GameState, effects: EventEffect[]): GameState {
+  const { priceLevel } = state.market;
+  return effects.reduce((current, { delayMonths = 0, ...rawEffect }) => {
+    // Montants figés aux prix du jour : un prêt rendu dans un an l'est au même montant.
+    const effect: EventEffect = {
+      ...rawEffect,
+      cash: (rawEffect.cash ?? 0) * priceLevel,
+      monthlyExpenses: (rawEffect.monthlyExpenses ?? 0) * priceLevel,
+    };
+    if (delayMonths === 0) {
+      return applyEffect(current, effect, 'choice');
+    }
+    const scheduled = { dueMonth: state.month + delayMonths, effect };
+    return { ...current, scheduledEffects: [...current.scheduledEffects, scheduled] };
+  }, state);
+}
+
 function isEventEligible(event: LifeEvent, state: GameState): boolean {
-  const { minMonth = 0, minLevel = 1, minMorale = 0, maxMorale = 100 } = event.conditions ?? {};
+  const {
+    workStatus = state.workStatus,
+    minMonth = 0,
+    minLevel = 1,
+    minMorale = 0,
+    maxMorale = 100,
+  } = event.conditions ?? {};
   const lastSeen = state.eventHistory[event.id];
   const isCoolingDown =
     lastSeen !== undefined &&
@@ -301,6 +403,7 @@ function isEventEligible(event: LifeEvent, state: GameState): boolean {
 
   return (
     !isCoolingDown &&
+    state.workStatus === workStatus &&
     state.month >= minMonth &&
     state.unlockedLevel >= minLevel &&
     state.morale >= minMorale &&
@@ -378,36 +481,18 @@ export function chooseEventOption(
 
   const random = createRandom(state.randomStates.life);
   const outcome = pickWeighted(choice.outcomes, ({ probability }) => probability, random);
-  const { priceLevel } = state.market;
 
-  let next: GameState = {
-    ...state,
-    pendingEventId: null,
-    randomStates: { ...state.randomStates, life: random.getState() },
-  };
-  for (const { delayMonths = 0, ...rawEffect } of outcome.effects) {
-    // Montants figés aux prix du jour : un prêt rendu dans un an l'est au même montant.
-    const effect: EventEffect = {
-      ...rawEffect,
-      cash: (rawEffect.cash ?? 0) * priceLevel,
-      monthlyExpenses: (rawEffect.monthlyExpenses ?? 0) * priceLevel,
-    };
-    next =
-      delayMonths > 0
-        ? {
-            ...next,
-            scheduledEffects: [
-              ...next.scheduledEffects,
-              { dueMonth: state.month + delayMonths, effect },
-            ],
-          }
-        : applyEffect(next, effect);
-  }
+  let next = triggerEffects(
+    {
+      ...state,
+      pendingEventId: null,
+      randomStates: { ...state.randomStates, life: random.getState() },
+    },
+    outcome.effects,
+  );
 
   // Le choix a lieu à la fin du mois : son coût immédiat s'ajoute au bilan de ce mois.
-  const immediateCash =
-    sum(outcome.effects.filter(({ delayMonths }) => !delayMonths).map(({ cash = 0 }) => cash)) *
-    priceLevel;
+  const immediateCash = next.cash - state.cash;
   if (next.lastReport) {
     next = {
       ...next,
@@ -472,6 +557,45 @@ function settleBusinesses(state: GameState, data: GameData, random: RandomGenera
   return { businesses, failedBusinesses, businessProfit, failureMorale };
 }
 
+/** Revenus du travail du mois. Seuls les revenus variables consomment du hasard. */
+function drawSalary(state: GameState, random: RandomGenerator): number {
+  const { incomeVolatility } = WORK_RULES[state.workStatus];
+  const expected = getMonthlySalary(state);
+  if (incomeVolatility === 0) {
+    return expected;
+  }
+  // Tirage log-normal, recentré pour que la moyenne reste le revenu attendu.
+  const luck = incomeVolatility * nextGaussian(random) - incomeVolatility ** 2 / 2;
+  return expected * Math.exp(luck);
+}
+
+/** Écrit au journal ce que la fin du mois a changé pour le joueur. */
+function rememberMonth(before: GameState, after: GameState, data: GameData): GameState {
+  let next = after;
+  if (after.market.phase === 'crash' && before.market.phase !== 'crash') {
+    next = remember(next, { kind: 'crash' });
+  }
+  for (const { assetId, costBasis } of after.lastReport?.failedBusinesses ?? []) {
+    next = remember(next, { kind: 'business-failed', assetId, loss: costBasis });
+  }
+  if (after.status === 'bankrupt') {
+    return remember(next, { kind: 'bankruptcy' });
+  }
+  if (after.unlockedLevel > before.unlockedLevel) {
+    next = remember(next, { kind: 'level-up', level: after.unlockedLevel });
+  }
+  const goal = getLifeGoal(after.player, data);
+  const isAlreadyReached = after.journal.some(({ kind }) => kind === 'goal-reached');
+  if (
+    goal &&
+    !isAlreadyReached &&
+    getProgress(goal.requirements, getPlayerMetrics(after, data)).every(({ met }) => met)
+  ) {
+    next = remember(next, { kind: 'goal-reached', goalId: goal.id });
+  }
+  return next;
+}
+
 /** Joue un mois : revenus, impôt, dépenses, marché, puis tirage d'un éventuel événement. */
 export function advanceMonth(state: GameState, data: GameData = GAME_DATA): ActionResult {
   if (state.status === 'bankrupt') {
@@ -497,7 +621,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     data,
     lifeRandom,
   );
-  const salary = getMonthlySalary(state);
+  const salary = drawSalary(state, lifeRandom);
   const livingExpenses = getMonthlyExpenses(state);
   const tax =
     calculateMonthlyTax(salary, rent, state.market.priceLevel) +
@@ -561,7 +685,10 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   };
 
   // 4. Conséquences différées des anciens choix, puis moral.
-  next = dueEffects.reduce((current, { effect }) => applyEffect(current, effect), next);
+  next = dueEffects.reduce(
+    (current, { effect }) => applyEffect(current, effect, 'consequence'),
+    next,
+  );
   const moraleGap = MORALE_BASELINE - next.morale;
   const moraleDrift = Math.sign(moraleGap) * Math.min(Math.abs(moraleGap), MORALE_DRIFT);
   const overdraftPenalty = next.cash < 0 ? OVERDRAFT_MORALE_PENALTY : 0;
@@ -575,7 +702,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
 
   // 6. Déblocages et événement du mois.
   if (!isBankrupt) {
-    next.unlockedLevel = updateUnlockedLevel(next.unlockedLevel, getUnlockMetrics(next, data));
+    next.unlockedLevel = updateUnlockedLevel(next.unlockedLevel, getPlayerMetrics(next, data));
     const event = drawEvent(next, data, lifeRandom);
     if (event) {
       next.pendingEventId = event.id;
@@ -584,7 +711,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   }
 
   next.randomStates = { market: marketRandom.getState(), life: lifeRandom.getState() };
-  return succeed(next);
+  return succeed(rememberMonth(state, next, data));
 }
 
 // ---------------------------------------------------------------------------
@@ -649,6 +776,16 @@ export function withdrawFromSavings(
   });
 }
 
+/** Vrai si un montant compte vraiment pour le joueur. */
+function isMajor(
+  amount: number,
+  state: GameState,
+  data: GameData,
+  { shareOfNetWorth, minAmount }: { shareOfNetWorth: number; minAmount: number },
+): boolean {
+  return Math.abs(amount) >= Math.max(minAmount, shareOfNetWorth * getNetWorth(state, data));
+}
+
 /** Achète pour `amount` euros de titres, frais de courtage compris. */
 export function buySecurity(
   state: GameState,
@@ -663,14 +800,22 @@ export function buySecurity(
   }
   const { units, costBasis } = state.holdings[assetId] ?? { units: 0, costBasis: 0 };
   const boughtUnits = (amount * (1 - asset.transactionFeeRate)) / state.market.prices[assetId];
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash - amount,
     holdings: {
       ...state.holdings,
       [assetId]: { units: units + boughtUnits, costBasis: costBasis + amount },
     },
-  });
+  };
+  const isFirst =
+    units === 0 &&
+    !state.journal.some((entry) => entry.kind === 'purchase' && entry.assetId === assetId);
+  return succeed(
+    isFirst || isMajor(amount, state, data, MAJOR_PURCHASE)
+      ? remember(next, { kind: 'purchase', assetId, amount, borrowed: 0 })
+      : next,
+  );
 }
 
 /** Vend `units` parts ; l'impôt sur la plus-value est prélevé à ce moment-là. */
@@ -701,12 +846,16 @@ export function sellSecurity(
     units: holding.units - units,
     costBasis: holding.costBasis - soldCostBasis,
   };
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash + net,
     holdings:
       remaining.units > 0 ? { ...otherHoldings, [assetId]: remaining } : otherHoldings,
-  });
+  };
+  const gain = net - soldCostBasis;
+  return succeed(
+    isMajor(gain, state, data, MAJOR_SALE) ? remember(next, { kind: 'sale', assetId, gain }) : next,
+  );
 }
 
 /**
@@ -758,7 +907,9 @@ export function buyProperty(
         (id) => requireAsset(data, id, 'realEstate').monthlyRent * state.market.priceLevel,
       ),
     );
-    const bankableIncome = getMonthlySalary(state) + rents * RENT_SHARE_IN_DEBT_RATIO;
+    const bankableIncome =
+      getMonthlySalary(state) * WORK_RULES[state.workStatus].bankableShare +
+      rents * RENT_SHARE_IN_DEBT_RATIO;
     if (payments > bankableIncome * maxDebtRatio) {
       return fail('debt-ratio-exceeded');
     }
@@ -770,12 +921,15 @@ export function buyProperty(
     costBasis: price + notaryFees,
     loan,
   };
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash - downPayment - notaryFees,
     properties: [...state.properties, property],
     nextPropertyNumber: state.nextPropertyNumber + 1,
-  });
+  };
+  return succeed(
+    remember(next, { kind: 'purchase', assetId, amount: price, borrowed: principal }),
+  );
 }
 
 /** Vend un bien et rembourse son crédit. Refusé si le joueur ne peut pas combler la différence. */
@@ -795,11 +949,13 @@ export function sellProperty(
   if (proceeds < 0 && state.cash + proceeds < 0) {
     return fail('insufficient-funds');
   }
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash + proceeds,
     properties: state.properties.filter(({ id }) => id !== propertyId),
-  });
+  };
+  const gain = getSaleResult(state, next)?.gain ?? 0;
+  return succeed(remember(next, { kind: 'sale', assetId: property.assetId, gain }));
 }
 
 /** Crée une entreprise. Le joueur n'en dirige qu'une à la fois. */
@@ -827,12 +983,13 @@ export function startBusiness(
     monthsActive: 0,
     normalMonthlyProfit: asset.targetMonthlyProfit * state.market.priceLevel,
   };
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash - cost,
     businesses: [...state.businesses, business],
     nextBusinessNumber: state.nextBusinessNumber + 1,
-  });
+  };
+  return succeed(remember(next, { kind: 'purchase', assetId, amount: cost, borrowed: 0 }));
 }
 
 /** Vend l'entreprise à sa valeur du moment ; l'impôt sur la plus-value est prélevé à la vente. */
@@ -848,9 +1005,11 @@ export function sellBusiness(
   if (!business) {
     return fail('insufficient-holdings');
   }
-  return succeed({
+  const next: GameState = {
     ...state,
     cash: state.cash + getBusinessProceeds(business, data),
     businesses: state.businesses.filter(({ id }) => id !== businessId),
-  });
+  };
+  const gain = getSaleResult(state, next)?.gain ?? 0;
+  return succeed(remember(next, { kind: 'sale', assetId: business.assetId, gain }));
 }

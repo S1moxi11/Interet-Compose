@@ -40,7 +40,7 @@ describe('format', () => {
   it('fait avancer la date et l’âge', () => {
     expect(formatGameDate(0)).toBe('janvier 2027');
     expect(formatGameDate(13)).toBe('février 2028');
-    expect([getAge(0), getAge(11), getAge(12)]).toEqual([22, 22, 23]);
+    expect([getAge(0, 22), getAge(11, 22), getAge(12, 34)]).toEqual([22, 22, 35]);
   });
 });
 

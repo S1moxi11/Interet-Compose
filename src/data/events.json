@@ -43,7 +43,12 @@
             "text": "La voiture roule pour l’instant, mais le bruit empire. Le moteur finira par lâcher.",
             "effects": [
               { "cash": -80, "morale": -3 },
-              { "delayMonths": 4, "cash": -2200, "morale": -6 }
+              {
+                "delayMonths": 4,
+                "cash": -2200,
+                "morale": -6,
+                "memory": "Le moteur de ta voiture a lâché. La réparation repoussée coûte bien plus cher."
+              }
             ]
           }
         ]
@@ -56,7 +61,7 @@
     "description": "Ton responsable t’attend pour faire le bilan de l’année et parler de ton salaire.",
     "weight": 6,
     "cooldownMonths": 12,
-    "conditions": { "minMonth": 6 },
+    "conditions": { "workStatus": "employee", "minMonth": 6 },
     "choices": [
       {
         "id": "negotiate",
@@ -101,18 +106,27 @@
         "outcomes": [
           {
             "probability": 0.85,
-            "text": "Six mois intenses, puis un diplôme qui se voit sur ta fiche de paie.",
+            "text": "Six mois intenses t’attendent, mais ce diplôme est très demandé.",
             "effects": [
               { "cash": -2800, "morale": -4 },
-              { "delayMonths": 6, "salaryRate": 0.1, "morale": 8 }
+              {
+                "delayMonths": 6,
+                "salaryRate": 0.1,
+                "morale": 8,
+                "memory": "Ta formation est validée et tes revenus grimpent nettement."
+              }
             ]
           },
           {
             "probability": 0.15,
-            "text": "Le diplôme est là, mais ton employeur ne le reconnaît qu’à moitié.",
+            "text": "Le programme est moins bon que promis. Tu tiendras jusqu’au bout quand même.",
             "effects": [
               { "cash": -2800, "morale": -4 },
-              { "delayMonths": 6, "salaryRate": 0.03 }
+              {
+                "delayMonths": 6,
+                "salaryRate": 0.03,
+                "memory": "Ta formation est validée, mais elle pèse peu sur tes revenus."
+              }
             ]
           }
         ]
@@ -126,7 +140,12 @@
             "text": "Les soirées sont longues, mais tu vas au bout.",
             "effects": [
               { "cash": -150, "morale": -8 },
-              { "delayMonths": 10, "salaryRate": 0.05, "morale": 6 }
+              {
+                "delayMonths": 10,
+                "salaryRate": 0.05,
+                "morale": 6,
+                "memory": "Tu as tenu jusqu’au bout des cours du soir, et tes revenus suivent."
+              }
             ]
           },
           {
@@ -155,7 +174,7 @@
     "description": "Ton entreprise ferme le site où tu travailles. Tu pars avec une indemnité et des droits au chômage.",
     "weight": 1,
     "cooldownMonths": 120,
-    "conditions": { "minMonth": 12 },
+    "conditions": { "workStatus": "employee", "minMonth": 12 },
     "choices": [
       {
         "id": "search",
@@ -164,12 +183,28 @@
           {
             "probability": 0.7,
             "text": "Quatre mois de recherche au chômage, puis un poste au même salaire.",
-            "effects": [{ "cash": 1500, "salaryRate": -0.3, "durationMonths": 4, "morale": -8 }]
+            "effects": [
+              {
+                "cash": 1500,
+                "salaryRate": -0.3,
+                "durationMonths": 4,
+                "morale": -8,
+                "memory": "Licenciement économique. Il te faut quatre mois pour retrouver un poste."
+              }
+            ]
           },
           {
             "probability": 0.3,
             "text": "Le marché est bouché : il te faut neuf mois pour retrouver un poste.",
-            "effects": [{ "cash": 1500, "salaryRate": -0.3, "durationMonths": 9, "morale": -15 }]
+            "effects": [
+              {
+                "cash": 1500,
+                "salaryRate": -0.3,
+                "durationMonths": 9,
+                "morale": -15,
+                "memory": "Licenciement économique. La recherche d’un poste dure neuf mois."
+              }
+            ]
           }
         ]
       },
@@ -180,7 +215,14 @@
           {
             "probability": 1,
             "text": "Tu reprends le travail aussitôt, avec un salaire plus bas.",
-            "effects": [{ "cash": 1500, "salaryRate": -0.08, "morale": -5 }]
+            "effects": [
+              {
+                "cash": 1500,
+                "salaryRate": -0.08,
+                "morale": -5,
+                "memory": "Licenciement économique. Tu reprends vite le travail, avec un salaire plus bas."
+              }
+            ]
           }
         ]
       },
@@ -192,8 +234,19 @@
             "probability": 1,
             "text": "Dix mois de reconversion au chômage, puis un métier qui paie mieux.",
             "effects": [
-              { "cash": -500, "salaryRate": -0.3, "durationMonths": 10, "morale": -4 },
-              { "delayMonths": 10, "salaryRate": 0.12, "morale": 10 }
+              {
+                "cash": -500,
+                "salaryRate": -0.3,
+                "durationMonths": 10,
+                "morale": -4,
+                "memory": "Licenciement économique. Tu en profites pour changer de métier."
+              },
+              {
+                "delayMonths": 10,
+                "salaryRate": 0.12,
+                "morale": 10,
+                "memory": "Reconversion réussie : tu commences ton nouveau métier."
+              }
             ]
           }
         ]
@@ -215,7 +268,7 @@
           {
             "probability": 1,
             "text": "La somme arrive sur ton compte courant. À toi de la faire travailler.",
-            "effects": [{ "cash": 6000 }]
+            "effects": [{ "cash": 6000, "memory": "Ta grand-tante t’a laissé un petit héritage." }]
           }
         ]
       },
@@ -226,7 +279,13 @@
           {
             "probability": 1,
             "text": "Ta famille n’oubliera pas ce geste.",
-            "effects": [{ "cash": 3000, "morale": 12 }]
+            "effects": [
+              {
+                "cash": 3000,
+                "morale": 12,
+                "memory": "Tu as partagé l’héritage de ta grand-tante avec ta famille."
+              }
+            ]
           }
         ]
       },
@@ -237,7 +296,13 @@
           {
             "probability": 1,
             "text": "Trois semaines inoubliables, et un petit reste sur le compte.",
-            "effects": [{ "cash": 1000, "morale": 22 }]
+            "effects": [
+              {
+                "cash": 1000,
+                "morale": 22,
+                "memory": "L’héritage de ta grand-tante t’a offert le voyage de tes rêves."
+              }
+            ]
           }
         ]
       }
@@ -257,8 +322,15 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "Trois mois de repos avec un salaire réduit. Tu respires enfin.",
-            "effects": [{ "salaryRate": -0.2, "durationMonths": 3, "morale": 25 }]
+            "text": "Trois mois de repos avec des revenus réduits. Tu respires enfin.",
+            "effects": [
+              {
+                "salaryRate": -0.2,
+                "durationMonths": 3,
+                "morale": 25,
+                "memory": "Au bord de l’épuisement, tu as pris trois mois pour souffler."
+              }
+            ]
           }
         ]
       },
@@ -276,19 +348,31 @@
             "text": "Ton corps finit par dire stop, et l’arrêt sera bien plus long.",
             "effects": [
               { "morale": -8 },
-              { "delayMonths": 2, "salaryRate": -0.4, "durationMonths": 6, "morale": 15 }
+              {
+                "delayMonths": 2,
+                "salaryRate": -0.4,
+                "durationMonths": 6,
+                "morale": 15,
+                "memory": "Ton corps a dit stop. Six mois d’arrêt, avec des revenus réduits."
+              }
             ]
           }
         ]
       },
       {
         "id": "change-job",
-        "label": "Prendre un poste plus calme",
+        "label": "Choisir un rythme plus calme",
         "outcomes": [
           {
             "probability": 1,
             "text": "Tu gagnes moins, mais tu retrouves tes soirées et ton sommeil.",
-            "effects": [{ "salaryRate": -0.08, "morale": 30 }]
+            "effects": [
+              {
+                "salaryRate": -0.08,
+                "morale": 30,
+                "memory": "Tu as choisi un rythme plus calme, quitte à gagner moins."
+              }
+            ]
           }
         ]
       }
@@ -401,7 +485,12 @@
             "text": "Il te remercie et promet de tout te rendre dans un an.",
             "effects": [
               { "cash": -1000, "morale": 4 },
-              { "delayMonths": 12, "cash": 1000, "morale": 4 }
+              {
+                "delayMonths": 12,
+                "cash": 1000,
+                "morale": 4,
+                "memory": "Ton ami t’a rendu tout ce qu’il te devait."
+              }
             ]
           },
           {
@@ -409,7 +498,11 @@
             "text": "Il te remercie et promet de tout te rendre dans un an.",
             "effects": [
               { "cash": -1000, "morale": 4 },
-              { "delayMonths": 12, "morale": -10 }
+              {
+                "delayMonths": 12,
+                "morale": -10,
+                "memory": "Un an a passé, et ton ami ne t’a jamais remboursé."
+              }
             ]
           }
         ]
@@ -455,7 +548,11 @@
             "text": "Le site affiche de jolis gains, mais les retraits sont « momentanément suspendus »…",
             "effects": [
               { "cash": -1500, "morale": 5 },
-              { "delayMonths": 3, "morale": -18 }
+              {
+                "delayMonths": 3,
+                "morale": -18,
+                "memory": "Le site du placement miracle a disparu, avec ton argent."
+              }
             ]
           },
           {
@@ -463,7 +560,12 @@
             "text": "Pris d’un doute, tu demandes à récupérer ta mise juste avant que le site disparaisse.",
             "effects": [
               { "cash": -1500 },
-              { "delayMonths": 2, "cash": 1500, "morale": -3 }
+              {
+                "delayMonths": 2,
+                "cash": 1500,
+                "morale": -3,
+                "memory": "Tu récupères de justesse ta mise du placement miracle."
+              }
             ]
           }
         ]
@@ -476,6 +578,94 @@
             "probability": 1,
             "text": "Le site y figure. Un rendement élevé garanti sans risque, ça n’existe pas.",
             "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "client-rates",
+    "title": "Revoir tes tarifs",
+    "description": "L’année se termine. C’est le moment d’annoncer à tes clients tes prix pour la suivante.",
+    "weight": 6,
+    "cooldownMonths": 12,
+    "conditions": { "workStatus": "freelance", "minMonth": 6 },
+    "choices": [
+      {
+        "id": "raise",
+        "label": "Augmenter franchement",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Personne ne bronche. Tu aurais presque pu demander plus.",
+            "effects": [{ "salaryRate": 0.08, "morale": 6 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Un client fidèle préfère aller voir ailleurs.",
+            "effects": [{ "salaryRate": -0.03, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "follow-prices",
+        "label": "Suivre la hausse des prix",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tes clients comprennent, et tu gardes ton pouvoir d’achat.",
+            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lost-client",
+    "title": "Un gros client s’en va",
+    "description": "Ton plus gros client met fin à votre collaboration. Il représentait près d’un tiers de tes revenus.",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "conditions": { "workStatus": "freelance", "minMonth": 9 },
+    "choices": [
+      {
+        "id": "prospect",
+        "label": "Chercher de nouveaux clients",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Trois mois difficiles, puis le carnet de commandes se remplit à nouveau.",
+            "effects": [
+              {
+                "salaryRate": -0.3,
+                "durationMonths": 3,
+                "morale": -6,
+                "memory": "Ton plus gros client est parti. Trois mois pour remonter la pente."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Les réponses tardent. Il te faudra sept mois pour compenser.",
+            "effects": [
+              {
+                "salaryRate": -0.3,
+                "durationMonths": 7,
+                "morale": -12,
+                "memory": "Ton plus gros client est parti. Sept mois de vaches maigres."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "discount",
+        "label": "Lui proposer un rabais pour qu’il reste",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il reste, mais il sait maintenant que tes prix se discutent.",
+            "effects": [{ "salaryRate": -0.07, "morale": -3 }]
           }
         ]
       }

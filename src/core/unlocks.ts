@@ -1,19 +1,6 @@
-import type { AssetDefinition, UnlockLevel } from '../types';
+import type { AssetDefinition, PlayerMetrics, Requirement, UnlockLevel } from '../types';
 
-/** Situation du joueur utile aux déblocages. */
-export interface UnlockMetrics {
-  month: number;
-  netWorth: number;
-  /** Nombre de mois de dépenses couverts par les livrets. */
-  emergencyFundMonths: number;
-}
-
-export interface UnlockRequirement {
-  metric: keyof UnlockMetrics;
-  required: number;
-}
-
-export interface UnlockProgress extends UnlockRequirement {
+export interface RequirementProgress extends Requirement {
   current: number;
   met: boolean;
 }
@@ -23,7 +10,7 @@ export interface UnlockProgress extends UnlockRequirement {
  * Elles suivent l'ordre d'une gestion prudente : épargne de précaution d'abord,
  * puis investissement, puis crédit, puis actifs risqués.
  */
-const LEVEL_REQUIREMENTS: Record<UnlockLevel, UnlockRequirement[]> = {
+const LEVEL_REQUIREMENTS: Record<UnlockLevel, Requirement[]> = {
   1: [],
   2: [{ metric: 'emergencyFundMonths', required: 3 }],
   3: [
@@ -38,9 +25,12 @@ const LEVEL_REQUIREMENTS: Record<UnlockLevel, UnlockRequirement[]> = {
 
 const MAX_LEVEL: UnlockLevel = 4;
 
-/** Avancement de chaque condition d'un niveau, pour l'afficher au joueur. */
-export function getUnlockProgress(level: UnlockLevel, metrics: UnlockMetrics): UnlockProgress[] {
-  return LEVEL_REQUIREMENTS[level].map(({ metric, required }) => ({
+/** Avancement de chaque condition d'un niveau ou d'un objectif de vie. */
+export function getProgress(
+  requirements: Requirement[],
+  metrics: PlayerMetrics,
+): RequirementProgress[] {
+  return requirements.map(({ metric, required }) => ({
     metric,
     required,
     current: metrics[metric],
@@ -48,13 +38,18 @@ export function getUnlockProgress(level: UnlockLevel, metrics: UnlockMetrics): U
   }));
 }
 
+export const getUnlockProgress = (
+  level: UnlockLevel,
+  metrics: PlayerMetrics,
+): RequirementProgress[] => getProgress(LEVEL_REQUIREMENTS[level], metrics);
+
 /**
  * Niveau atteint par le joueur. Les niveaux se débloquent dans l'ordre
  * et restent acquis, même si le patrimoine baisse ensuite.
  */
 export function updateUnlockedLevel(
   currentLevel: UnlockLevel,
-  metrics: UnlockMetrics,
+  metrics: PlayerMetrics,
 ): UnlockLevel {
   let level = currentLevel;
   while (level < MAX_LEVEL) {

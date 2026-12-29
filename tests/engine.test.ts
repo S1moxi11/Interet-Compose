@@ -36,6 +36,7 @@ import type {
   LifeEvent,
   RealEstateAsset,
 } from '../src/types';
+import { PLAYER, quietData } from './fixtures';
 
 const SAVINGS = 'regulated-savings';
 const ETF = 'world-etf';
@@ -43,11 +44,8 @@ const FLAT = 'rental-apartment';
 const CRYPTO = 'crypto';
 const COMPANY = 'own-company';
 
-/** Mêmes actifs que le jeu, sans événement aléatoire. */
-const quietData: GameData = { ...GAME_DATA, events: [] };
-
 const start = (overrides: Partial<GameState> = {}): GameState => ({
-  ...createInitialState(123, quietData),
+  ...createInitialState(123, PLAYER, quietData),
   ...overrides,
 });
 
@@ -100,7 +98,7 @@ const applyChoice = (state: GameState, effects: EventEffect[]): GameState =>
 
 describe('createInitialState', () => {
   it('démarre au niveau 1 avec un capital modeste et aucune dette', () => {
-    const state = createInitialState(1);
+    const state = start();
     expect(state.month).toBe(0);
     expect(state.unlockedLevel).toBe(1);
     expect(state.cash).toBeGreaterThan(0);
@@ -109,7 +107,7 @@ describe('createInitialState', () => {
   });
 
   it('peut être sauvegardé en JSON et repris à l’identique', () => {
-    const state = play(createInitialState(9), 1);
+    const state = play(start(), 1);
     const restored: GameState = JSON.parse(JSON.stringify(state));
     expect(restored).toEqual(state);
     expect(advanceMonth({ ...restored, pendingEventId: null })).toEqual(
@@ -415,7 +413,7 @@ describe('création d’entreprise', () => {
       matureStage: stage,
     };
     return {
-      events: [],
+      ...quietData,
       assets: GAME_DATA.assets.map((current) => (current.id === COMPANY ? asset : current)),
     };
   };
@@ -527,11 +525,11 @@ describe('création d’entreprise', () => {
 
 describe('historique mensuel', () => {
   it('commence vide et ajoute un point par mois terminé', () => {
-    expect(createInitialState(1).history).toEqual([]);
+    expect(start().history).toEqual([]);
     const { history } = play(start(), 24);
     expect(history.map(({ month }) => month)).toEqual(Array.from({ length: 24 }, (_, i) => i));
     expect(history[0].netWorth).toBe(1_500);
-    expect(history[0].prices).toEqual(createInitialState(1).market.prices);
+    expect(history[0].prices).toEqual(start().market.prices);
   });
 
   it('enregistre la fin du mois, achats et ventes du joueur compris', () => {
@@ -754,6 +752,12 @@ describe('événements de vie', () => {
     expect(occurrences({ conditions: { minLevel: 4 } }, 120)).toEqual([]);
     expect(occurrences({ conditions: { maxMorale: 35 } }, 24, start({ morale: 0 }))).toHaveLength(1);
   });
+
+  it('réserve un événement à la situation professionnelle prévue', () => {
+    const forFreelance = { conditions: { workStatus: 'freelance' as const } };
+    expect(occurrences(forFreelance, 120)).toEqual([]);
+    expect(occurrences(forFreelance, 120, start({ workStatus: 'freelance' }))).toHaveLength(1);
+  });
 });
 
 describe('déblocages en cours de partie', () => {
@@ -769,7 +773,13 @@ describe('déblocages en cours de partie', () => {
 /** Joue une partie en prenant des décisions au hasard, avec les vraies données du jeu. */
 function playRandomly(seed: number, months: number, onMonth: (before: GameState, after: GameState) => void) {
   const random = createRandom(seed + 999);
-  let state = createInitialState(seed);
+  // Les trois profils et les trois objectifs du jeu, à tour de rôle.
+  const { profiles, goals } = GAME_DATA;
+  let state = createInitialState(seed, {
+    ...PLAYER,
+    profileId: profiles[seed % profiles.length].id,
+    goalId: goals[Math.floor(seed / 3) % goals.length].id,
+  });
   if (seed % 2 === 1) {
     // Une partie sur deux démarre riche, pour jouer aussi avec les actifs du niveau 4.
     state = { ...state, cash: 150_000, unlockedLevel: 4 };

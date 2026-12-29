@@ -21,7 +21,7 @@ export function describeEffect(effect: EventEffect, priceLevel: number): EffectL
   add(cash, (v) => `${formatSignedEuros(v * priceLevel)}${delay}`, (cash ?? 0) > 0);
   add(
     salaryRate,
-    (v) => `Salaire ${formatSignedPercent(v)}${duration}${delay}`,
+    (v) => `Revenus ${formatSignedPercent(v)}${duration}${delay}`,
     (salaryRate ?? 0) > 0,
   );
   add(
