@@ -2,7 +2,7 @@
   {
     "id": "car-breakdown",
     "title": "Panne de voiture",
-    "description": "Ta voiture refuse de démarrer un lundi matin. Le garagiste parle de l'embrayage.",
+    "description": "Ta voiture refuse de démarrer un lundi matin. Le garagiste parle de l’embrayage.",
     "weight": 3,
     "cooldownMonths": 48,
     "conditions": { "minMonth": 3 },
@@ -35,12 +35,12 @@
         "outcomes": [
           {
             "probability": 0.35,
-            "text": "Ton bricolage tient bon. Cette fois, tu t'en sors bien.",
+            "text": "Ton bricolage tient bon. Cette fois, tu t’en sors bien.",
             "effects": [{ "cash": -80, "morale": 2 }]
           },
           {
             "probability": 0.65,
-            "text": "La voiture roule pour l'instant, mais le bruit empire. Le moteur finira par lâcher.",
+            "text": "La voiture roule pour l’instant, mais le bruit empire. Le moteur finira par lâcher.",
             "effects": [
               { "cash": -80, "morale": -3 },
               { "delayMonths": 4, "cash": -2200, "morale": -6 }
@@ -53,7 +53,7 @@
   {
     "id": "salary-review",
     "title": "Entretien annuel",
-    "description": "Ton responsable t'attend pour faire le bilan de l'année et parler de ton salaire.",
+    "description": "Ton responsable t’attend pour faire le bilan de l’année et parler de ton salaire.",
     "weight": 6,
     "cooldownMonths": 12,
     "conditions": { "minMonth": 6 },
@@ -64,7 +64,7 @@
         "outcomes": [
           {
             "probability": 0.55,
-            "text": "Tes arguments ont porté : l'augmentation est accordée.",
+            "text": "Tes arguments ont porté : l’augmentation est accordée.",
             "effects": [{ "salaryRate": 0.07, "morale": 6 }]
           },
           {
@@ -76,7 +76,7 @@
       },
       {
         "id": "accept-standard",
-        "label": "Accepter l'augmentation proposée",
+        "label": "Accepter l’augmentation proposée",
         "outcomes": [
           {
             "probability": 1,
@@ -90,7 +90,7 @@
   {
     "id": "training",
     "title": "Une formation qui tombe à pic",
-    "description": "Une formation reconnue dans ton métier ouvre ses inscriptions. Elle demande du temps et de l'argent avant de rapporter.",
+    "description": "Une formation reconnue dans ton métier ouvre ses inscriptions. Elle demande du temps et de l’argent avant de rapporter.",
     "weight": 3,
     "cooldownMonths": 60,
     "conditions": { "minLevel": 2 },
@@ -109,7 +109,7 @@
           },
           {
             "probability": 0.15,
-            "text": "Le diplôme est là, mais ton employeur ne le reconnaît qu'à moitié.",
+            "text": "Le diplôme est là, mais ton employeur ne le reconnaît qu’à moitié.",
             "effects": [
               { "cash": -2800, "morale": -4 },
               { "delayMonths": 6, "salaryRate": 0.03 }
@@ -203,7 +203,7 @@
   {
     "id": "inheritance",
     "title": "Un petit héritage",
-    "description": "Ta grand-tante t'a laissé une somme d'argent, avec un mot : « Fais-en bon usage. »",
+    "description": "Ta grand-tante t’a laissé une somme d’argent, avec un mot : « Fais-en bon usage. »",
     "weight": 1,
     "cooldownMonths": null,
     "conditions": { "minMonth": 18 },
@@ -225,14 +225,14 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "Ta famille n'oubliera pas ce geste.",
+            "text": "Ta famille n’oubliera pas ce geste.",
             "effects": [{ "cash": 3000, "morale": 12 }]
           }
         ]
       },
       {
         "id": "travel",
-        "label": "T'offrir le voyage de tes rêves",
+        "label": "T’offrir le voyage de tes rêves",
         "outcomes": [
           {
             "probability": 1,
@@ -245,15 +245,15 @@
   },
   {
     "id": "burnout",
-    "title": "Au bord de l'épuisement",
-    "description": "Tu dors mal, tout t'agace et le dimanche soir t'angoisse. Ton médecin te conseille de lever le pied.",
+    "title": "Au bord de l’épuisement",
+    "description": "Tu dors mal, tout t’agace et le dimanche soir t’angoisse. Ton médecin te conseille de lever le pied.",
     "weight": 10,
     "cooldownMonths": 12,
     "conditions": { "maxMorale": 35 },
     "choices": [
       {
         "id": "sick-leave",
-        "label": "Accepter l'arrêt de travail",
+        "label": "Accepter l’arrêt de travail",
         "outcomes": [
           {
             "probability": 1,
@@ -273,7 +273,7 @@
           },
           {
             "probability": 0.6,
-            "text": "Ton corps finit par dire stop, et l'arrêt sera bien plus long.",
+            "text": "Ton corps finit par dire stop, et l’arrêt sera bien plus long.",
             "effects": [
               { "morale": -8 },
               { "delayMonths": 2, "salaryRate": -0.4, "durationMonths": 6, "morale": 15 }
@@ -297,7 +297,7 @@
   {
     "id": "housing-notice",
     "title": "Ton propriétaire vend",
-    "description": "L'appartement que tu loues est mis en vente. Il faut trouver un autre logement.",
+    "description": "L’appartement que tu loues est mis en vente. Il faut trouver un autre logement.",
     "weight": 2,
     "cooldownMonths": 120,
     "conditions": { "minMonth": 9 },
@@ -319,7 +319,7 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "Le trajet s'allonge, le loyer s'allège.",
+            "text": "Le trajet s’allonge, le loyer s’allège.",
             "effects": [{ "cash": -900, "monthlyExpenses": -90, "morale": -8 }]
           }
         ]
@@ -335,7 +335,7 @@
           },
           {
             "probability": 0.45,
-            "text": "Vaisselle, bruit, retards de loyer : l'ambiance est lourde.",
+            "text": "Vaisselle, bruit, retards de loyer : l’ambiance est lourde.",
             "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": -14 }]
           }
         ]
@@ -344,8 +344,8 @@
   },
   {
     "id": "energy-bills",
-    "title": "Facture d'énergie salée",
-    "description": "Ton fournisseur annonce une forte hausse pour l'année qui vient.",
+    "title": "Facture d’énergie salée",
+    "description": "Ton fournisseur annonce une forte hausse pour l’année qui vient.",
     "weight": 3,
     "cooldownMonths": 60,
     "choices": [
@@ -366,7 +366,7 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "Gros pulls et plaids tout l'hiver.",
+            "text": "Gros pulls et plaids tout l’hiver.",
             "effects": [{ "monthlyExpenses": 15, "durationMonths": 12, "morale": -6 }]
           }
         ]
@@ -377,7 +377,7 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "La dépense est immédiate, l'économie revient chaque mois.",
+            "text": "La dépense est immédiate, l’économie revient chaque mois.",
             "effects": [{ "cash": -900, "monthlyExpenses": -20, "morale": 1 }]
           }
         ]
@@ -387,7 +387,7 @@
   {
     "id": "friend-loan",
     "title": "Un ami dans le besoin",
-    "description": "Un ami proche traverse une mauvaise passe. Il te demande de lui prêter de l'argent pendant un an.",
+    "description": "Un ami proche traverse une mauvaise passe. Il te demande de lui prêter de l’argent pendant un an.",
     "weight": 2,
     "cooldownMonths": 60,
     "conditions": { "minMonth": 4 },
@@ -460,7 +460,7 @@
           },
           {
             "probability": 0.1,
-            "text": "Pris d'un doute, tu demandes à récupérer ta mise juste avant que le site disparaisse.",
+            "text": "Pris d’un doute, tu demandes à récupérer ta mise juste avant que le site disparaisse.",
             "effects": [
               { "cash": -1500 },
               { "delayMonths": 2, "cash": 1500, "morale": -3 }
@@ -470,11 +470,11 @@
       },
       {
         "id": "check",
-        "label": "Vérifier sur la liste noire de l'AMF",
+        "label": "Vérifier sur la liste noire de l’AMF",
         "outcomes": [
           {
             "probability": 1,
-            "text": "Le site y figure. Un rendement élevé garanti sans risque, ça n'existe pas.",
+            "text": "Le site y figure. Un rendement élevé garanti sans risque, ça n’existe pas.",
             "effects": [{ "morale": 5 }]
           }
         ]

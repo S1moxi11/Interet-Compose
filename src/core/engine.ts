@@ -343,6 +343,21 @@ export function chooseEventOption(
           }
         : applyEffect(next, effect);
   }
+
+  // Le choix a lieu à la fin du mois : son coût immédiat s'ajoute au bilan de ce mois.
+  const immediateCash =
+    sum(outcome.effects.filter(({ delayMonths }) => !delayMonths).map(({ cash = 0 }) => cash)) *
+    priceLevel;
+  if (next.lastReport) {
+    next = {
+      ...next,
+      lastReport: {
+        ...next.lastReport,
+        eventCash: next.lastReport.eventCash + immediateCash,
+        netCashFlow: next.lastReport.netCashFlow + immediateCash,
+      },
+    };
+  }
   return { ok: true, state: next, outcome };
 }
 

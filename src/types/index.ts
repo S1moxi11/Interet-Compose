@@ -222,7 +222,7 @@ export interface TemporaryModifier {
 export interface MonthlyReport {
   salary: number;
   rent: number;
-  /** Gains ou coûts d'événements arrivés à échéance ce mois-ci. */
+  /** Gains ou coûts d'événements du mois : choix immédiats et effets différés arrivés à échéance. */
   eventCash: number;
   livingExpenses: number;
   propertyCharges: number;

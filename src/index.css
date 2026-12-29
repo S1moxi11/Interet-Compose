@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+
+  --color-ink: #17203a;
+  --color-ink-soft: #55607a;
+  --color-canvas: #f1f4f9;
+  --color-line: #dbe1ec;
+  --color-sun: #ffc53d;
+  --color-sun-deep: #f5ae0b;
+  --color-gain: #0b7a4b;
+  --color-gain-soft: #e2f5ec;
+  --color-loss: #c0322b;
+  --color-loss-soft: #fdeceb;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-sun-deep);
+    outline-offset: 2px;
+  }
+}

@@ -393,6 +393,15 @@ describe('événements de vie', () => {
     expect(after.morale).toBe(45);
   });
 
+  it('ajoute le coût immédiat d’un choix au bilan du mois, pas le coût différé', () => {
+    const state = play(start(), 1);
+    const after = applyChoice(state, [{ cash: -300 }, { delayMonths: 2, cash: 1_000 }]);
+    const cost = -300 * state.market.priceLevel;
+    expect(after.lastReport!.eventCash).toBeCloseTo(cost, 8);
+    expect(after.lastReport!.netCashFlow).toBeCloseTo(state.lastReport!.netCashFlow + cost, 8);
+    expect(state.lastReport!.eventCash).toBe(0);
+  });
+
   it('garde le moral entre 0 et 100 et les dépenses au-dessus de 0', () => {
     const state = start();
     expect(applyChoice(state, [{ morale: -500 }]).morale).toBe(0);

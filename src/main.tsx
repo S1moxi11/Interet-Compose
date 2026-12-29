@@ -1,9 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './index.css';
+import { App } from './ui/App';
 
-// Point d'entrée minimal requis par Vite : l'interface viendra dans src/ui/.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <h1>Intérêt Composé</h1>
+    <App />
   </StrictMode>,
 );
