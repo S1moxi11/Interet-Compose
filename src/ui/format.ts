@@ -19,10 +19,23 @@ const cents = new Intl.NumberFormat('fr-FR', {
   currency: 'EUR',
   signDisplay: 'negative',
 });
+const compactEuros = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+  signDisplay: 'negative',
+});
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 });
+const wholePercent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
 const signedPercent = new Intl.NumberFormat('fr-FR', {
   style: 'percent',
   maximumFractionDigits: 1,
+  signDisplay: 'exceptZero',
+});
+const signedWholePercent = new Intl.NumberFormat('fr-FR', {
+  style: 'percent',
+  maximumFractionDigits: 0,
   signDisplay: 'exceptZero',
 });
 const signedCents = new Intl.NumberFormat('fr-FR', {
@@ -31,8 +44,13 @@ const signedCents = new Intl.NumberFormat('fr-FR', {
   signDisplay: 'exceptZero',
 });
 const units = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
+const rating = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 const shortMonthName = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' });
 const monthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
+const shortMonthOnly = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
 const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 
 /**
@@ -44,13 +62,39 @@ const polish = (text: string): string => text.replace('-', '−').replaceAll('\u
 export const formatEuros = (amount: number): string => polish(euros.format(amount));
 export const formatSignedEuros = (amount: number): string =>
   polish(signedEuros.format(amount));
+
+/** À partir d'un million, « 1,24 M€ » : les très grands montants restent lisibles d'un coup d'œil. */
+export const formatShortEuros = (amount: number): string =>
+  Math.abs(amount) < 1e6
+    ? formatEuros(amount)
+    : polish(compactEuros.format(amount)).replace(/\s€/, '€');
+export const formatSignedShortEuros = (amount: number): string =>
+  Math.abs(amount) < 1e6
+    ? formatSignedEuros(amount)
+    : `${amount > 0 ? '+' : ''}${formatShortEuros(amount)}`;
+
 export const formatCents = (amount: number): string => polish(cents.format(amount));
 export const formatSignedCents = (amount: number): string =>
   polish(signedCents.format(amount));
 export const formatPercent = (rate: number): string => polish(percent.format(rate));
+export const formatWholePercent = (rate: number): string => polish(wholePercent.format(rate));
+/** Au-delà de 1 000 %, les décimales n'apportent plus rien. */
 export const formatSignedPercent = (rate: number): string =>
-  polish(signedPercent.format(rate));
+  polish((Math.abs(rate) < 10 ? signedPercent : signedWholePercent).format(rate));
+
+/** Note sur 10, arrondie vers le bas : 8,49 ne s'affiche pas « 8,5 » avant de les valoir. */
+export const formatRating = (value: number): string =>
+  rating.format(Math.floor(value * 10 + 1e-9) / 10);
+export const formatSignedRating = (change: number): string => {
+  const rounded = Math.round(change * 100) / 100;
+  const text = Math.abs(rounded).toLocaleString('fr-FR');
+  return rounded === 0 ? '0' : `${rounded > 0 ? '+' : '−'}${text}`;
+};
 export const formatUnits = (count: number): string => polish(units.format(count));
+
+/** « 7 chambres », sans coupure possible entre le nombre et le mot. */
+export const formatRooms = (count: number): string =>
+  `${count}\u00a0chambre${count > 1 ? 's' : ''}`;
 
 /** « janvier 2027 » pour le mois 0. */
 export const formatGameDate = (month: number): string =>
@@ -63,6 +107,10 @@ export const formatShortDate = (month: number): string =>
 /** « janvier » pour le mois 0. */
 export const formatMonthName = (month: number): string =>
   monthOnly.format(new Date(START_YEAR, month, 1));
+
+/** « janv. » pour le mois 0. */
+export const formatShortMonthName = (month: number): string =>
+  shortMonthOnly.format(new Date(START_YEAR, month, 1));
 
 export const getYear = (month: number): number => START_YEAR + Math.floor(month / 12);
 

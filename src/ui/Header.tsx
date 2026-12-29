@@ -1,23 +1,30 @@
 import type { ReactNode } from 'react';
 import { getNetWorth } from '../core/engine';
+import { MAX_LEVEL } from '../core/unlocks';
 import { useSettingsStore } from '../store/settingsStore';
-import type { GameState, UnlockLevel } from '../types';
+import type { GameState } from '../types';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { Avatar } from './components/Avatar';
-import { formatEuros, formatGameDate, getAge } from './format';
+import { formatEuros, formatGameDate, formatShortEuros, getAge } from './format';
 import { playSounds } from './sound';
 
-const LEVELS: UnlockLevel[] = [1, 2, 3, 4];
+const LEVELS = Array.from({ length: MAX_LEVEL }, (_, index) => index + 1);
+
+/** Au-delà, le montant exact ne tient plus sur un téléphone. */
+const EXACT_BELOW = 1e7;
+const formatHeadline = (amount: number): string =>
+  Math.abs(amount) < EXACT_BELOW ? formatEuros(amount) : formatShortEuros(amount);
 
 interface HeaderProps {
   game: GameState;
   onOpenJournal: () => void;
   onRestart: () => void;
-  /** Bouton principal, affiché ici sur ordinateur seulement. */
+  /** Choix de la vue et boutons du temps, affichés ici sur ordinateur seulement. */
+  navigation: ReactNode;
   action: ReactNode;
 }
 
-export function Header({ game, onOpenJournal, onRestart, action }: HeaderProps) {
+export function Header({ game, onOpenJournal, onRestart, navigation, action }: HeaderProps) {
   const { player } = game;
   return (
     <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -35,6 +42,7 @@ export function Header({ game, onOpenJournal, onRestart, action }: HeaderProps) 
               </p>
             </div>
           </div>
+          <div className="hidden lg:block">{navigation}</div>
           <div className="-mr-3 flex">
             <IconButton label="Ouvrir le journal de vie" onClick={onOpenJournal}>
               <path d="M10 5.5C8.5 4.3 6.3 4 3.5 4v11c2.8 0 5 .3 6.5 1.5 1.5-1.2 3.7-1.5 6.5-1.5V4c-2.8 0-5 .3-6.5 1.5v11" />
@@ -53,19 +61,19 @@ export function Header({ game, onOpenJournal, onRestart, action }: HeaderProps) 
               <dd
                 className={`text-[2.75rem] leading-none font-semibold tracking-[-0.04em] whitespace-nowrap lg:text-6xl ${getNetWorth(game) < 0 ? 'text-loss' : ''}`}
               >
-                <AnimatedNumber value={getNetWorth(game)} format={formatEuros} hasTint />
+                <AnimatedNumber value={getNetWorth(game)} format={formatHeadline} hasTint />
               </dd>
             </div>
             <div className="flex gap-2 whitespace-nowrap">
               <dt className="text-ink-soft">Compte courant</dt>
               <dd className={`font-medium ${game.cash < 0 ? 'text-loss' : ''}`}>
-                <AnimatedNumber value={game.cash} format={formatEuros} hasTint />
+                <AnimatedNumber value={game.cash} format={formatShortEuros} hasTint />
               </dd>
             </div>
             <div className="flex items-baseline gap-2 whitespace-nowrap">
               <dt className="text-ink-soft">Niveau</dt>
               <dd className="flex items-center gap-2 font-medium tabular-nums">
-                {game.unlockedLevel} / 4
+                {game.unlockedLevel} / {MAX_LEVEL}
                 <span className="flex gap-0.5" aria-hidden="true">
                   {LEVELS.map((level) => (
                     <span

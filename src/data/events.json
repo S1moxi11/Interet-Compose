@@ -69,12 +69,12 @@
         "outcomes": [
           {
             "probability": 0.55,
-            "text": "Tes arguments ont porté : l’augmentation est accordée.",
+            "text": "Tes arguments ont porté : l’augmentation est accordée.",
             "effects": [{ "salaryRate": 0.07, "morale": 6 }]
           },
           {
             "probability": 0.45,
-            "text": "« Pas de budget cette année. » Tu repars les mains vides.",
+            "text": "« Pas de budget cette année. » Tu repars les mains vides.",
             "effects": [{ "morale": -6 }]
           }
         ]
@@ -150,7 +150,7 @@
           },
           {
             "probability": 0.3,
-            "text": "La fatigue a gagné : tu abandonnes au bout de trois mois.",
+            "text": "La fatigue a gagné : tu abandonnes au bout de trois mois.",
             "effects": [{ "cash": -150, "morale": -10 }]
           }
         ]
@@ -195,7 +195,7 @@
           },
           {
             "probability": 0.3,
-            "text": "Le marché est bouché : il te faut neuf mois pour retrouver un poste.",
+            "text": "Le marché est bouché : il te faut neuf mois pour retrouver un poste.",
             "effects": [
               {
                 "cash": 1500,
@@ -245,7 +245,7 @@
                 "delayMonths": 10,
                 "salaryRate": 0.12,
                 "morale": 10,
-                "memory": "Reconversion réussie : tu commences ton nouveau métier."
+                "memory": "Reconversion réussie : tu commences ton nouveau métier."
               }
             ]
           }
@@ -256,7 +256,7 @@
   {
     "id": "inheritance",
     "title": "Un petit héritage",
-    "description": "Ta grand-tante t’a laissé une somme d’argent, avec un mot : « Fais-en bon usage. »",
+    "description": "Ta grand-tante t’a laissé une somme d’argent, avec un mot : « Fais-en bon usage. »",
     "weight": 1,
     "cooldownMonths": null,
     "conditions": { "minMonth": 18 },
@@ -419,7 +419,7 @@
           },
           {
             "probability": 0.45,
-            "text": "Vaisselle, bruit, retards de loyer : l’ambiance est lourde.",
+            "text": "Vaisselle, bruit, retards de loyer : l’ambiance est lourde.",
             "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": -14 }]
           }
         ]
@@ -534,7 +534,7 @@
   {
     "id": "miracle-investment",
     "title": "Le placement miracle",
-    "description": "Sur les réseaux sociaux, un « expert » te promet 15 % par mois, garantis et sans risque.",
+    "description": "Sur les réseaux sociaux, un « expert » te promet 15 % par mois, garantis et sans risque.",
     "weight": 2,
     "cooldownMonths": 120,
     "conditions": { "minMonth": 6 },
@@ -545,7 +545,7 @@
         "outcomes": [
           {
             "probability": 0.9,
-            "text": "Le site affiche de jolis gains, mais les retraits sont « momentanément suspendus »…",
+            "text": "Le site affiche de jolis gains, mais les retraits sont « momentanément suspendus »…",
             "effects": [
               { "cash": -1500, "morale": 5 },
               {
@@ -666,6 +666,695 @@
             "probability": 1,
             "text": "Il reste, mais il sait maintenant que tes prix se discutent.",
             "effects": [{ "salaryRate": -0.07, "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-influencer",
+    "title": "Trois nuits contre une vidéo",
+    "description": "Une influenceuse aux 800 000 abonnés te propose un échange : trois nuits gratuites à {hotel} contre une vidéo.",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "accept",
+        "label": "Lui offrir le séjour",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Sa vidéo tourne partout. Le téléphone de la réception n’arrête plus de sonner.",
+            "effects": [
+              {
+                "hotel": { "demandRate": 0.15, "demandMonths": 5 },
+                "memory": "Une vidéo tournée à {hotel} a fait le tour des réseaux."
+              }
+            ]
+          },
+          {
+            "probability": 0.4,
+            "text": "Elle a surtout filmé la seule ampoule grillée du couloir. Les commentaires sont cruels.",
+            "effects": [{ "hotel": { "rating": -0.15, "demandRate": -0.05, "demandMonths": 2 } }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Refuser poliment",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle publie ton message de refus. Tes habitués le trouvent très bien écrit.",
+            "effects": [{ "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-heatwave",
+    "title": "38 °C dans les chambres",
+    "description": "La canicule s’installe. À {hotel}, les clients dorment mal et le font savoir à la réception.",
+    "weight": 2,
+    "cooldownMonths": 72,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "install",
+        "label": "Installer la climatisation",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les travaux sont bouclés en dix jours. L’été prochain, tu seras l’un des seuls du quartier à pouvoir l’annoncer.",
+            "effects": [
+              { "hotel": { "nights": -9, "rating": 0.2, "demandRate": 0.06, "demandMonths": 24 } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "fans",
+        "label": "Acheter des ventilateurs",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ils brassent de l’air chaud, mais le geste est apprécié.",
+            "effects": [{ "hotel": { "nights": -0.8, "rating": -0.1 } }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre que ça passe",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "« Un four avec vue. » L’avis est devenu le plus lu de l’hôtel.",
+            "effects": [{ "hotel": { "rating": -0.35 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-strike",
+    "title": "Grève à la réception",
+    "description": "L’équipe de {hotel} réclame une prime. Dans le hall, les valises s’entassent.",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "pay",
+        "label": "Accorder la prime",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le travail reprend le soir même, avec le sourire.",
+            "effects": [{ "hotel": { "nights": -5, "rating": 0.1 } }]
+          }
+        ]
+      },
+      {
+        "id": "negotiate",
+        "label": "Négocier autour d’un café",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Vous trouvez un accord à mi-chemin. Tout le monde sauve la face.",
+            "effects": [{ "hotel": { "nights": -2 } }]
+          },
+          {
+            "probability": 0.45,
+            "text": "La discussion tourne court et la grève dure trois semaines.",
+            "effects": [{ "hotel": { "rating": -0.25, "demandRate": -0.4, "demandMonths": 1 } }]
+          }
+        ]
+      },
+      {
+        "id": "hold",
+        "label": "Tenir bon",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Le mouvement s’essouffle au bout de deux jours. L’ambiance, elle, reste froide.",
+            "effects": [{ "hotel": { "rating": -0.1 } }]
+          },
+          {
+            "probability": 0.65,
+            "text": "La presse locale s’en mêle. Les clients annulent les uns après les autres.",
+            "effects": [{ "hotel": { "rating": -0.35, "demandRate": -0.45, "demandMonths": 2 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-film",
+    "title": "Moteur, action !",
+    "description": "Une équipe de cinéma veut tourner un mois à {hotel}. Elle paie bien, mais elle prend toute la place.",
+    "weight": 1.5,
+    "cooldownMonths": 120,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "accept",
+        "label": "Ouvrir les portes au tournage",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Un mois de câbles et de projecteurs, bien payé. Reste à attendre la sortie du film.",
+            "effects": [
+              { "hotel": { "nights": 12, "demandRate": -0.35, "demandMonths": 1 } },
+              {
+                "delayMonths": 10,
+                "hotel": { "demandRate": 0.12, "demandMonths": 9 },
+                "memory": "Le film tourné à {hotel} a rempli les salles, et l’hôtel avec."
+              }
+            ]
+          },
+          {
+            "probability": 0.5,
+            "text": "Un mois de câbles et de projecteurs, bien payé. Le film, lui, ne sortira jamais.",
+            "effects": [{ "hotel": { "nights": 12, "demandRate": -0.35, "demandMonths": 1 } }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Protéger la tranquillité des clients",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tes habitués te remercient. Ils ne sauront jamais à quoi ils ont échappé.",
+            "effects": [{ "hotel": { "rating": 0.08 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-overbooking",
+    "title": "Complet, et même plus",
+    "description": "Un bug a vendu deux fois les mêmes chambres. Ce soir, à {hotel}, il manque des lits.",
+    "weight": 2.5,
+    "cooldownMonths": 48,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "neighbour",
+        "label": "Reloger les clients chez un voisin",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le taxi est pour toi, l’hôtel aussi. L’incident est vite oublié.",
+            "effects": [{ "hotel": { "nights": -1.2, "rating": -0.05 } }]
+          }
+        ]
+      },
+      {
+        "id": "upgrade",
+        "label": "Leur offrir mieux ailleurs, avec un mot d’excuse",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ils racontent partout la meilleure mésaventure de leurs vacances.",
+            "effects": [{ "hotel": { "nights": -2.5, "rating": 0.12 } }]
+          }
+        ]
+      },
+      {
+        "id": "refund",
+        "label": "Les rembourser et s’excuser",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "À 23 heures, un remboursement ne remplace pas un lit.",
+            "effects": [{ "hotel": { "nights": -0.3, "rating": -0.3 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-leak",
+    "title": "Une canalisation cède",
+    "description": "L’eau coule du plafond au deuxième étage de {hotel}.",
+    "weight": 2.5,
+    "cooldownMonths": 48,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "repair",
+        "label": "Tout refaire proprement",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les murs sont secs, les tuyaux sont neufs. Tu dors mieux.",
+            "effects": [{ "hotel": { "nights": -6, "condition": 0.02 } }]
+          }
+        ]
+      },
+      {
+        "id": "patch",
+        "label": "Colmater et repeindre",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "On n’y voit que du feu.",
+            "effects": [{ "hotel": { "nights": -1.2, "condition": -0.06 } }]
+          },
+          {
+            "probability": 0.45,
+            "text": "On n’y voit que du feu. Pour l’instant.",
+            "effects": [
+              { "hotel": { "nights": -1.2, "condition": -0.06 } },
+              {
+                "delayMonths": 7,
+                "hotel": { "nights": -8, "condition": -0.06 },
+                "memory": "À {hotel}, la fuite rebouchée à la va-vite est revenue en plein week-end."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "insurance",
+        "label": "Se battre avec l’assurance",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Trois mois de courriers plus tard, elle rembourse tout.",
+            "effects": [{ "hotel": { "condition": -0.02 } }]
+          },
+          {
+            "probability": 0.5,
+            "text": "« Défaut d’entretien », répond l’expert. Tout est à ta charge.",
+            "effects": [{ "hotel": { "nights": -7, "condition": -0.04 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-inspector",
+    "title": "L’homme au carnet",
+    "description": "Un client dîne seul à {hotel}. Il goûte à tout et prend des notes. Et si c’était un inspecteur du guide ?",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "pamper",
+        "label": "Le traiter comme un roi",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "C’était bien lui. Son article parle d’un accueil « presque trop parfait ».",
+            "effects": [
+              {
+                "hotel": { "nights": -0.4, "rating": 0.25 },
+                "memory": "Un inspecteur du guide a dormi à {hotel}, et il a aimé."
+              }
+            ]
+          },
+          {
+            "probability": 0.5,
+            "text": "C’était un comptable en déplacement. Il reviendra avec sa famille.",
+            "effects": [{ "morale": 2, "hotel": { "nights": -0.4, "rating": 0.05 } }]
+          }
+        ]
+      },
+      {
+        "id": "ignore",
+        "label": "Ne rien changer",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "C’était bien lui. Il écrit qu’ici, chaque client est reçu de la même façon.",
+            "effects": [{ "hotel": { "rating": 0.15 } }]
+          },
+          {
+            "probability": 0.5,
+            "text": "C’était bien lui, et il a attendu son café vingt minutes.",
+            "effects": [{ "hotel": { "rating": -0.12 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-festival",
+    "title": "Un festival au coin de la rue",
+    "description": "Un grand festival s’installe à deux pas de {hotel}. Les chambres vont s’arracher.",
+    "weight": 2,
+    "cooldownMonths": 60,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "double",
+        "label": "Doubler les prix",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tout est vendu en une heure. Les avis parlent davantage de la facture que de la chambre.",
+            "effects": [{ "hotel": { "nights": 6, "rating": -0.25 } }]
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "Garder tes prix habituels",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Complet tous les soirs, et des clients ravis de leur bonne affaire.",
+            "effects": [{ "hotel": { "nights": 2, "rating": 0.12 } }]
+          }
+        ]
+      },
+      {
+        "id": "partner",
+        "label": "Devenir l’hôtel officiel du festival",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les artistes dorment chez toi. Leurs fans voudront la même chambre.",
+            "effects": [{ "hotel": { "nights": -2, "demandRate": 0.1, "demandMonths": 12 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-bedbugs",
+    "title": "Une photo très nette",
+    "description": "Une cliente de {hotel} a trouvé une punaise de lit. Elle a surtout pris le temps de la photographier.",
+    "weight": 1.5,
+    "cooldownMonths": 84,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "treat",
+        "label": "Fermer l’étage et tout traiter",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux semaines de travaux, une réponse honnête en ligne : l’affaire est close.",
+            "effects": [{ "hotel": { "nights": -5, "rating": -0.05 } }]
+          }
+        ]
+      },
+      {
+        "id": "quiet",
+        "label": "Traiter la chambre en silence",
+        "outcomes": [
+          {
+            "probability": 0.45,
+            "text": "Personne n’en parle plus.",
+            "effects": [{ "hotel": { "nights": -0.6 } }]
+          },
+          {
+            "probability": 0.55,
+            "text": "Trois autres clients publient leurs photos. Cette fois, tout l’étage y passe.",
+            "effects": [
+              { "hotel": { "nights": -5, "rating": -0.45, "demandRate": -0.2, "demandMonths": 4 } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-idea",
+    "title": "L’idée du veilleur de nuit",
+    "description": "Malik, veilleur de nuit à {hotel}, connaît chaque ruelle. Il propose de faire visiter le quartier aux clients.",
+    "weight": 2,
+    "cooldownMonths": 96,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "fund",
+        "label": "Lui donner un budget",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Ses balades affichent complet. Certains réservent la chambre pour avoir la visite.",
+            "effects": [
+              {
+                "hotel": { "nights": -1.5, "rating": 0.1, "demandRate": 0.07, "demandMonths": 24 },
+                "memory": "Les balades nocturnes de Malik sont devenues la signature de {hotel}."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Trois inscrits en deux mois. Malik est déçu, mais il a d’autres idées.",
+            "effects": [{ "hotel": { "nights": -1.5 } }]
+          }
+        ]
+      },
+      {
+        "id": "later",
+        "label": "Remettre à plus tard",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il hausse les épaules. Il n’en reparlera pas.",
+            "effects": [{ "morale": -1, "hotel": { "rating": -0.05 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-review",
+    "title": "« La pire nuit de ma vie »",
+    "description": "Un avis assassin est arrivé en tête des résultats de {hotel}. Tout y est faux, jusqu’à la couleur des rideaux.",
+    "weight": 2.5,
+    "cooldownMonths": 36,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "humour",
+        "label": "Répondre avec humour",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Ta réponse est partagée dix mille fois. L’avis est devenu ta meilleure publicité.",
+            "effects": [{ "hotel": { "rating": 0.1, "demandRate": 0.06, "demandMonths": 3 } }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Ton ironie est mal passée. Trois autres avis suivent.",
+            "effects": [{ "hotel": { "rating": -0.15 } }]
+          }
+        ]
+      },
+      {
+        "id": "report",
+        "label": "Demander sa suppression",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "La plateforme le retire au bout d’une semaine.",
+            "effects": [{ "morale": 1 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "« Cet avis respecte nos règles. » Il restera en ligne.",
+            "effects": [{ "hotel": { "rating": -0.1 } }]
+          }
+        ]
+      },
+      {
+        "id": "invite",
+        "label": "Inviter l’auteur à revenir",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il revient, il s’excuse, il corrige sa note.",
+            "effects": [{ "hotel": { "nights": -0.4, "rating": 0.05 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-boiler",
+    "title": "Une chaudière de trente ans",
+    "description": "La chaudière de {hotel} consomme comme un paquebot. Le chauffagiste te tend deux devis.",
+    "weight": 2,
+    "cooldownMonths": 96,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "replace",
+        "label": "Poser une pompe à chaleur",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "C’est cher aujourd’hui. La facture d’énergie, elle, va fondre pendant des années.",
+            "effects": [
+              { "hotel": { "nights": -7 } },
+              { "delayMonths": 12, "hotel": { "nights": 3.5 } },
+              { "delayMonths": 24, "hotel": { "nights": 3.5 } },
+              { "delayMonths": 36, "hotel": { "nights": 3.5 } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "fix",
+        "label": "Réparer l’ancienne",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Elle repart en toussant.",
+            "effects": [{ "hotel": { "nights": -1.5 } }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Elle repart en toussant, puis s’arrête en plein mois de janvier.",
+            "effects": [
+              { "hotel": { "nights": -1.5 } },
+              { "delayMonths": 8, "hotel": { "nights": -4, "rating": -0.2 } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-apprentices",
+    "title": "Six apprentis",
+    "description": "Une école hôtelière cherche des stages. À {hotel}, il faudrait quelqu’un pour les former.",
+    "weight": 2,
+    "cooldownMonths": 72,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "welcome",
+        "label": "Les accueillir et prendre le temps",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Au début, tout va moins vite. Deux d’entre eux ont déjà l’œil des grands.",
+            "effects": [
+              { "hotel": { "rating": -0.08 } },
+              { "delayMonths": 6, "hotel": { "nights": 1.5, "rating": 0.2 } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Refuser pour cette année",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’école trouvera ailleurs. Tes concurrents aussi cherchent du monde.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-regular",
+    "title": "Quarante étés",
+    "description": "Monsieur Albert passe tous ses étés à {hotel} depuis quarante ans. Ce soir, il en a quatre-vingt-dix.",
+    "weight": 1.5,
+    "cooldownMonths": null,
+    "scope": "hotel",
+    "choices": [
+      {
+        "id": "party",
+        "label": "Organiser une fête avec toute l’équipe",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il raconte l’hôtel d’avant, celui de ses trente ans. Personne ne regarde l’heure.",
+            "effects": [
+              {
+                "morale": 8,
+                "hotel": { "nights": -0.4, "rating": 0.1 },
+                "memory": "Toute l’équipe de {hotel} a fêté les 90 ans de Monsieur Albert, client depuis quarante étés."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bottle",
+        "label": "Lui faire porter une bonne bouteille",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il l’ouvre au bar et en offre un verre à chaque client.",
+            "effects": [{ "morale": 4, "hotel": { "rating": 0.03 } }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hotel-shutdown",
+    "title": "Les avions restent au sol",
+    "description": "Une crise sanitaire ferme les frontières. En une semaine, les trois quarts des réservations de ton groupe sont annulées.",
+    "weight": 1,
+    "cooldownMonths": 240,
+    "scope": "group",
+    "conditions": { "minLevel": 6 },
+    "choices": [
+      {
+        "id": "open",
+        "label": "Rester ouvert pour les clients d’ici",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les couloirs sonnent creux, mais la lumière reste allumée.",
+            "effects": [
+              {
+                "hotel": { "demandRate": -0.55, "demandMonths": 7 },
+                "memory": "Les frontières ont fermé. Tu as laissé tes hôtels ouverts, coûte que coûte."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "aid",
+        "label": "Réduire l’activité et demander les aides",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’État couvre une partie des salaires. Il n’y a plus qu’à attendre.",
+            "effects": [
+              {
+                "hotel": { "nights": 8, "demandRate": -0.8, "demandMonths": 7 },
+                "memory": "Les frontières ont fermé. Tes hôtels ont tourné au ralenti pendant des mois."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "carers",
+        "label": "Loger les soignants à prix coûtant",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Chaque soir à vingt heures, la rue applaudit tes clients.",
+            "effects": [
+              {
+                "morale": 6,
+                "hotel": { "nights": -2, "rating": 0.25, "demandRate": -0.5, "demandMonths": 7 },
+                "memory": "Quand les frontières ont fermé, tu as ouvert tes chambres aux soignants."
+              }
+            ]
           }
         ]
       }

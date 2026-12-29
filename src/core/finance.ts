@@ -144,6 +144,36 @@ export function buildAmortizationSchedule(terms: LoanTerms): LoanInstallment[] {
   return schedule;
 }
 
+/**
+ * Capital restant dû après `monthsPaid` mensualités, sans construire tout le tableau :
+ * C × ((1 + t)^n − (1 + t)^k) / ((1 + t)^n − 1).
+ */
+export function getRemainingBalance(terms: LoanTerms, monthsPaid: number): number {
+  assertLoanTerms(terms);
+  assertMonthCount(monthsPaid, 'monthsPaid', 0);
+  const { principal, annualRate, durationMonths } = terms;
+  const monthsLeft = Math.max(0, durationMonths - monthsPaid);
+
+  const monthlyRate = loanMonthlyRate(annualRate);
+  if (monthlyRate === 0) {
+    return withoutNegativeZero((principal * monthsLeft) / durationMonths);
+  }
+  // Même calcul divisé par (1 + t)^n, écrit avec expm1/log1p pour les taux infimes.
+  const getDiscount = (months: number) => -Math.expm1(-months * Math.log1p(monthlyRate));
+  return withoutNegativeZero((principal * getDiscount(monthsLeft)) / getDiscount(durationMonths));
+}
+
+/** Prochaine mensualité d'un crédit en cours, avec sa part d'intérêts. */
+export function getNextInstallment(
+  terms: LoanTerms,
+  monthsPaid: number,
+): { payment: number; interestPart: number } {
+  const balance = getRemainingBalance(terms, monthsPaid);
+  const interestPart = balance * loanMonthlyRate(terms.annualRate);
+  const isLast = monthsPaid + 1 >= terms.durationMonths;
+  return { payment: isLast ? balance + interestPart : calculateMonthlyPayment(terms), interestPart };
+}
+
 // ---------------------------------------------------------------------------
 // Fiscalité (France, barème 2026 pour une part, simplifiée)
 // ---------------------------------------------------------------------------
@@ -172,19 +202,36 @@ const CAPITAL_GAINS_TAX_RATES = {
   realEstate: 0.362,
 };
 
-/** Impôt annuel sur le revenu, après abattements, selon le barème progressif. */
-export function calculateIncomeTax(annualTaxableIncome: number): number {
-  assertFinite(annualTaxableIncome, 'annualTaxableIncome');
+/** Impôt sur les sociétés : taux réduit des PME, puis taux normal. */
+const CORPORATE_TAX_BRACKETS = [
+  { upTo: 42_500, rate: 0.15 },
+  { upTo: Infinity, rate: 0.25 },
+];
+
+/** Applique un barème progressif. Un revenu nul ou négatif n'est pas imposé. */
+function applyBrackets(amount: number, brackets: { upTo: number; rate: number }[]): number {
   let tax = 0;
   let lowerBound = 0;
-  for (const { upTo, rate } of INCOME_TAX_BRACKETS) {
-    if (annualTaxableIncome <= lowerBound) {
+  for (const { upTo, rate } of brackets) {
+    if (amount <= lowerBound) {
       break;
     }
-    tax += (Math.min(annualTaxableIncome, upTo) - lowerBound) * rate;
+    tax += (Math.min(amount, upTo) - lowerBound) * rate;
     lowerBound = upTo;
   }
   return tax;
+}
+
+/** Impôt annuel sur le revenu, après abattements, selon le barème progressif. */
+export function calculateIncomeTax(annualTaxableIncome: number): number {
+  assertFinite(annualTaxableIncome, 'annualTaxableIncome');
+  return applyBrackets(annualTaxableIncome, INCOME_TAX_BRACKETS);
+}
+
+/** Impôt annuel d'une société. Les tranches suivent l'inflation grâce à `priceLevel`. */
+export function calculateCorporateTax(annualProfit: number, priceLevel = 1): number {
+  assertFinite(annualProfit, 'annualProfit');
+  return applyBrackets(annualProfit / priceLevel, CORPORATE_TAX_BRACKETS) * priceLevel;
 }
 
 /**

@@ -3,11 +3,14 @@ import {
   annualToMonthlyRate,
   buildAmortizationSchedule,
   calculateCapitalGainsTax,
+  calculateCorporateTax,
   calculateDividendTax,
   calculateIncomeTax,
   calculateMonthlyPayment,
   calculateMonthlyTax,
   compoundFutureValue,
+  getNextInstallment,
+  getRemainingBalance,
   inflateCost,
   purchasingPower,
 } from '../src/core/finance';
@@ -241,6 +244,45 @@ describe('crédit immobilier', () => {
   });
 });
 
+describe('crédit en cours', () => {
+  const terms: LoanTerms = { principal: 200_000, annualRate: 0.035, durationMonths: 240 };
+
+  it('retrouve le capital restant dû sans construire le tableau', () => {
+    expect(getRemainingBalance(terms, 0)).toBeCloseTo(200_000, 8);
+    expect(getRemainingBalance(terms, 120)).toBeCloseTo(117_298.80778, 4);
+    expect(getRemainingBalance(terms, 240)).toBe(0);
+    expect(getRemainingBalance(terms, 999)).toBe(0);
+  });
+
+  it.each([
+    ['ordinaire', terms],
+    ['à taux zéro', { ...terms, annualRate: 0 }],
+    ['à taux infime', { ...terms, annualRate: 1e-9 }],
+    ['d’un seul mois', { ...terms, durationMonths: 1 }],
+  ])('suit exactement le tableau d’amortissement d’un crédit %s', (_label, loan) => {
+    buildAmortizationSchedule(loan).forEach((row, monthsPaid) => {
+      const { payment, interestPart } = getNextInstallment(loan, monthsPaid);
+      expect(payment).toBeCloseTo(row.payment, 5);
+      expect(interestPart).toBeCloseTo(row.interestPart, 5);
+      expect(getRemainingBalance(loan, monthsPaid + 1)).toBeCloseTo(row.remainingBalance, 5);
+    });
+  });
+
+  it('gère un capital nul sans NaN ni -0', () => {
+    expect(getRemainingBalance({ ...terms, principal: 0 }, 12)).toBe(0);
+    expect(getNextInstallment({ ...terms, principal: 0 }, 12)).toEqual({
+      payment: 0,
+      interestPart: 0,
+    });
+  });
+
+  it('refuse les conditions invalides', () => {
+    expect(() => getRemainingBalance(terms, -1)).toThrow(RangeError);
+    expect(() => getRemainingBalance(terms, 1.5)).toThrow(RangeError);
+    expect(() => getRemainingBalance({ ...terms, durationMonths: 0 }, 0)).toThrow(RangeError);
+  });
+});
+
 describe('fiscalité', () => {
   it('n’impose pas les revenus sous la première tranche', () => {
     expect(calculateIncomeTax(0)).toBe(0);
@@ -295,9 +337,22 @@ describe('fiscalité', () => {
     expect(() => calculateDividendTax(NaN)).toThrow(RangeError);
   });
 
+  it('impose une société à 15 % jusqu’à 42 500 €, puis à 25 %', () => {
+    expect(calculateCorporateTax(42_500)).toBeCloseTo(6_375, 8);
+    expect(calculateCorporateTax(100_000)).toBeCloseTo(20_750, 8);
+    // La tranche suit l'inflation.
+    expect(calculateCorporateTax(150_000, 1.5)).toBeCloseTo(20_750 * 1.5, 8);
+  });
+
+  it('n’impose jamais les pertes d’une société', () => {
+    expect(calculateCorporateTax(0)).toBe(0);
+    expect(calculateCorporateTax(-50_000, 2)).toBe(0);
+  });
+
   it('refuse les montants invalides', () => {
     expect(() => calculateIncomeTax(NaN)).toThrow(RangeError);
     expect(() => calculateMonthlyTax(NaN, 0)).toThrow(RangeError);
+    expect(() => calculateCorporateTax(NaN)).toThrow(RangeError);
     expect(() => calculateCapitalGainsTax(Infinity, 'security')).toThrow(RangeError);
   });
 });

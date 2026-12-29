@@ -82,7 +82,7 @@ export function AmountForm({
           {SHORTCUTS.map((shortcut) => (
             <Button
               key={shortcut.label}
-              className="px-4 text-sm"
+              isCompact
               disabled={max < 0.01}
               onClick={() => fill(shortcut.share)}
             >

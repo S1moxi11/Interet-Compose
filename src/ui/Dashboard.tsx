@@ -1,12 +1,17 @@
+import { useState } from 'react';
 import {
+  chooseLifeGoal,
   GAME_DATA,
   getLifeGoal,
   getMonthlyExpenses,
   getMonthlySalary,
   getPlayerMetrics,
+  hasReachedGoal,
 } from '../core/engine';
 import { calculateMonthlyTax } from '../core/finance';
-import { getProgress, getUnlockProgress } from '../core/unlocks';
+import { getHotelContext } from '../core/hotelGroup';
+import { getProgress, getUnlockProgress, MAX_LEVEL } from '../core/unlocks';
+import { useGameStore } from '../store/gameStore';
 import type {
   CheckingAsset,
   GameState,
@@ -15,15 +20,23 @@ import type {
   UnlockLevel,
 } from '../types';
 import { getNetWorthPoints } from './chart';
-import { AnimatedNumber } from './components/AnimatedNumber';
+import { BudgetCard, CARD, nonZero } from './components/BudgetCard';
+import { Button } from './components/Button';
 import { HistoryChart } from './components/Chart';
 import { Meter } from './components/Meter';
+import { MonthNews } from './components/MonthNews';
 import { Notice } from './components/Notice';
+import { OptionList } from './components/OptionList';
 import { Requirements } from './components/Requirements';
-import { formatEuros, formatGameDate, formatPercent, formatSignedEuros } from './format';
-import { describeEntry } from './journalText';
-
-const CARD = 'rounded-3xl border border-line bg-card p-5 sm:p-6';
+import {
+  formatEuros,
+  formatGameDate,
+  formatPercent,
+  formatShortEuros,
+  formatSignedShortEuros,
+} from './format';
+import { BankNotice } from './hotels/BankNotice';
+import { listUnlockedNames } from './journalText';
 
 const checkingAccount = GAME_DATA.assets.find(
   (asset): asset is CheckingAsset => asset.kind === 'checking',
@@ -32,9 +45,11 @@ const checkingAccount = GAME_DATA.assets.find(
 interface DashboardProps {
   game: GameState;
   history: MonthlySnapshot[];
+  onOpenHotels: () => void;
 }
 
-export function Dashboard({ game, history }: DashboardProps) {
+export function Dashboard({ game, history, onOpenHotels }: DashboardProps) {
+  const { hotelGroup, market } = game;
   return (
     <div className="flex flex-col gap-4">
       <section className="mb-2">
@@ -42,14 +57,21 @@ export function Dashboard({ game, history }: DashboardProps) {
         <HistoryChart
           label="Courbe du patrimoine net"
           points={getNetWorthPoints(history)}
-          formatValue={formatEuros}
-          formatChange={formatSignedEuros}
+          formatValue={formatShortEuros}
+          formatChange={formatSignedShortEuros}
           heightClass="h-44 lg:h-56"
         />
       </section>
 
       {game.cash < 0 && <OverdraftNotice cash={game.cash} />}
-      {game.market.phase === 'crash' && (
+      {hotelGroup && (
+        <BankNotice
+          group={hotelGroup}
+          context={getHotelContext(hotelGroup, market.priceLevel, GAME_DATA.hotels)}
+          onOpenHotels={onOpenHotels}
+        />
+      )}
+      {market.phase === 'crash' && (
         <Notice title="Krach en bourse" tone="bad">
           Les marchés chutent brutalement. Tant que tu ne vends pas, la perte n’est pas définitive&nbsp;:
           un placement diversifié finit en général par remonter, parfois après plusieurs années.
@@ -61,35 +83,17 @@ export function Dashboard({ game, history }: DashboardProps) {
           départ, et ton moral en prend un coup. Rien ne t’empêche de retenter ta chance.
         </Notice>
       ))}
-      <MonthHighlights game={game} />
+      <MonthNews game={game} />
       {game.lastReport ? (
-        <MonthSummary month={game.month} report={game.lastReport} />
+        <MonthSummary game={game} report={game.lastReport} />
       ) : (
         <StartingBudget game={game} />
       )}
       <Situation game={game} />
-      {game.unlockedLevel < 4 && <NextLevel game={game} />}
+      {game.unlockedLevel < MAX_LEVEL && <NextLevel game={game} />}
       <LifeGoalCard game={game} />
     </div>
   );
-}
-
-/** Moments du journal arrivés ce mois-ci sans que le joueur les ait lus ailleurs. */
-function MonthHighlights({ game }: { game: GameState }) {
-  return game.journal
-    .filter(
-      ({ month, kind }) =>
-        month === game.month &&
-        (kind === 'consequence' || kind === 'level-up' || kind === 'goal-reached'),
-    )
-    .map((entry, index) => {
-      const { title, detail, tone } = describeEntry(entry, game.player);
-      return (
-        <Notice key={`${entry.month}-${index}`} title={title} tone={tone}>
-          {detail}
-        </Notice>
-      );
-    });
 }
 
 function OverdraftNotice({ cash }: { cash: number }) {
@@ -107,15 +111,8 @@ function OverdraftNotice({ cash }: { cash: number }) {
   );
 }
 
-interface Line {
-  label: string;
-  amount: number;
-}
-
-/** Garde les lignes utiles : une ligne à 0 n'apprend rien au joueur. */
-const nonZero = (lines: Line[]): Line[] => lines.filter(({ amount }) => amount !== 0);
-
-function MonthSummary({ month, report }: { month: number; report: MonthlyReport }) {
+function MonthSummary({ game, report }: { game: GameState; report: MonthlyReport }) {
+  const groupReport = game.hotelGroup?.lastReport;
   const income = nonZero([
     { label: 'Revenus du travail', amount: report.salary },
     { label: 'Loyers perçus', amount: report.rent },
@@ -134,16 +131,19 @@ function MonthSummary({ month, report }: { month: number; report: MonthlyReport 
 
   return (
     <BudgetCard
-      title={`Bilan de ${formatGameDate(month)}`}
+      title={`Bilan de ${formatGameDate(game.month)}`}
       net={report.netCashFlow}
       netLabel="sur ton compte courant"
       income={income}
       spending={spending}
-      footnote={
-        report.savingsInterest > 0
-          ? `Ton livret a aussi rapporté ${formatEurosOrLess(report.savingsInterest)} d’intérêts.`
-          : undefined
-      }
+      footnote={[
+        report.savingsInterest > 0 &&
+          `Ton livret a aussi rapporté ${formatEurosOrLess(report.savingsInterest)} d’intérêts.`,
+        groupReport &&
+          `Ton groupe hôtelier tient ses propres comptes\u00a0: ${formatSignedShortEuros(groupReport.netCashFlow)} ce mois-ci.`,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     />
   );
 }
@@ -173,58 +173,6 @@ function StartingBudget({ game }: { game: GameState }) {
   );
 }
 
-interface BudgetCardProps {
-  title: string;
-  net: number;
-  netLabel: string;
-  income: Line[];
-  spending: Line[];
-  footnote?: string;
-}
-
-function BudgetCard({ title, net, netLabel, income, spending, footnote }: BudgetCardProps) {
-  return (
-    <section className={CARD} aria-live="polite">
-      <h2 className="text-sm text-ink-soft">{title}</h2>
-      <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-        <span
-          className={`text-3xl font-semibold tracking-tight ${net < 0 ? 'text-loss' : 'text-gain'}`}
-        >
-          <AnimatedNumber value={net} format={formatSignedEuros} />
-        </span>
-        <span className="text-sm text-ink-soft">{netLabel}</span>
-      </p>
-      <div className="mt-6 grid gap-6 sm:grid-cols-2 sm:gap-8">
-        <LineList title="Revenus" lines={income} />
-        <LineList title="Dépenses" lines={spending} />
-      </div>
-      {footnote && (
-        <p className="mt-5 border-t border-line pt-4 text-sm text-pretty text-ink-soft">{footnote}</p>
-      )}
-    </section>
-  );
-}
-
-function LineList({ title, lines }: { title: string; lines: Line[] }) {
-  const total = lines.reduce((sum, { amount }) => sum + amount, 0);
-  return (
-    <div>
-      <h3 className="flex justify-between border-b border-line pb-2 font-medium">
-        <span>{title}</span>
-        <span className="tabular-nums">{formatEuros(total)}</span>
-      </h3>
-      <dl className="mt-2.5 space-y-1.5 text-sm">
-        {lines.map(({ label, amount }) => (
-          <div key={label} className="flex justify-between gap-3">
-            <dt className="text-ink-soft">{label}</dt>
-            <dd className="tabular-nums">{formatEuros(amount)}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
 function Situation({ game }: { game: GameState }) {
   const morale = Math.round(game.morale);
   const isLow = morale <= 35;
@@ -242,11 +190,11 @@ function Situation({ game }: { game: GameState }) {
         tone={isLow ? 'bad' : 'default'}
       />
       {isLow && (
-        <p className="mt-2 text-sm text-loss">Ton moral est bas : l’épuisement te guette.</p>
+        <p className="mt-2 text-sm text-loss">Ton moral est bas&nbsp;: l’épuisement te guette.</p>
       )}
       <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-5">
         <Fact
-          label={game.workStatus === 'freelance' ? 'Revenu moyen' : 'Revenu mensuel'}
+          label={game.workStatus === 'freelance' ? 'Revenu moyen' : 'Revenu'}
           value={formatEuros(getMonthlySalary(game))}
         />
         <Fact label="Coût de la vie" value={formatEuros(getMonthlyExpenses(game))} />
@@ -269,28 +217,71 @@ function NextLevel({ game }: { game: GameState }) {
   const nextLevel = (game.unlockedLevel + 1) as UnlockLevel;
   return (
     <section className={CARD}>
-      <h2 className="mb-4 font-medium">Pour passer au niveau {nextLevel}</h2>
+      <h2 className="font-medium">Pour passer au niveau {nextLevel}</h2>
+      <p className="mt-1 mb-5 text-sm text-pretty text-ink-soft">
+        À la clé&nbsp;: {listUnlockedNames(nextLevel)}.
+      </p>
       <Requirements items={getUnlockProgress(nextLevel, getPlayerMetrics(game))} />
     </section>
   );
 }
 
-/** Objectif de vie choisi à la création du personnage. */
+/** Objectif de vie du personnage ; une fois atteint, il laisse la place à un autre. */
 function LifeGoalCard({ game }: { game: GameState }) {
   const goal = getLifeGoal(game.player);
   if (!goal) {
     return null;
   }
-  const reached = game.journal.find(({ kind }) => kind === 'goal-reached');
+  const reached = game.journal.find(
+    (entry) => entry.kind === 'goal-reached' && entry.goalId === goal.id,
+  );
   return (
     <section className={CARD}>
       <h2 className="text-sm text-ink-soft">Ton objectif de vie</h2>
       <p className="mt-1 mb-4 font-medium">{goal.name}</p>
       {reached ? (
-        <p className="text-sm text-gain">Atteint en {formatGameDate(reached.month)}</p>
+        <>
+          <p className="text-sm text-gain">Atteint en {formatGameDate(reached.month)}</p>
+          <NextGoal key={goal.id} game={game} />
+        </>
       ) : (
         <Requirements items={getProgress(goal.requirements, getPlayerMetrics(game))} />
       )}
     </section>
+  );
+}
+
+/** Objectifs qui restent à atteindre. Le choix est ferme : il se confirme. */
+function NextGoal({ game }: { game: GameState }) {
+  const act = useGameStore((store) => store.act);
+  const [isOpen, setIsOpen] = useState(false);
+  const [goalId, setGoalId] = useState('');
+  const goals = GAME_DATA.goals.filter(({ id }) => !hasReachedGoal(game, id));
+  if (goals.length === 0) {
+    return <p className="mt-2 text-sm text-ink-soft">Tu as atteint tous les objectifs du jeu.</p>;
+  }
+  if (!isOpen) {
+    return (
+      <Button className="mt-5 w-full" onClick={() => setIsOpen(true)}>
+        Choisir un nouvel objectif
+      </Button>
+    );
+  }
+  return (
+    <div className="mt-6 animate-rise space-y-4">
+      <OptionList
+        legend={'Et maintenant\u00a0?'}
+        options={goals.map(({ id, name, description }) => ({ value: id, name, description }))}
+        selected={goalId}
+        onSelect={setGoalId}
+      />
+      <Button
+        className="w-full"
+        disabled={!goalId}
+        onClick={() => act((state) => chooseLifeGoal(state, goalId))}
+      >
+        Viser cet objectif
+      </Button>
+    </div>
   );
 }

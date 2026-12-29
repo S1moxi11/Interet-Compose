@@ -10,6 +10,8 @@ interface DialogProps {
   onClose: () => void;
   /** Panneau à lire plutôt qu'à répondre : collé à droite sur ordinateur, avec un bouton Fermer. */
   isDrawer?: boolean;
+  /** Tiroir plus large, pour régler et pas seulement lire. */
+  isWide?: boolean;
   children: ReactNode;
 }
 
@@ -17,11 +19,18 @@ const LAYOUTS = {
   modal:
     'max-h-[90dvh] sm:m-auto sm:max-w-lg sm:animate-pop sm:rounded-3xl sm:border sm:p-8',
   drawer:
-    'h-[90dvh] max-h-none sm:my-0 sm:mr-0 sm:ml-auto sm:h-dvh sm:max-w-md sm:animate-drawer sm:rounded-none sm:border-t-0 sm:border-l sm:p-8',
+    'h-[90dvh] max-h-none sm:my-0 sm:mr-0 sm:ml-auto sm:h-dvh sm:animate-drawer sm:rounded-none sm:border-t-0 sm:border-l sm:p-8',
 };
 
 /** Fenêtre modale native : panneau en bas de l'écran sur mobile, centrée sur ordinateur. */
-export function Dialog({ title, eyebrow, onClose, isDrawer = false, children }: DialogProps) {
+export function Dialog({
+  title,
+  eyebrow,
+  onClose,
+  isDrawer = false,
+  isWide = false,
+  children,
+}: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -53,13 +62,13 @@ export function Dialog({ title, eyebrow, onClose, isDrawer = false, children }: 
           onClose();
         }
       }}
-      className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${LAYOUTS[isDrawer ? 'drawer' : 'modal']}`}
+      className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${LAYOUTS[isDrawer ? 'drawer' : 'modal']} ${isDrawer ? (isWide ? 'sm:max-w-xl' : 'sm:max-w-md') : ''}`}
     >
       {/* L'en-tête d'un tiroir reste visible : son bouton Fermer sert à tout moment. */}
       <header
         className={
           isDrawer
-            ? 'sticky -top-6 z-10 -mx-6 -mt-6 bg-card px-6 pt-6 pb-3 sm:-top-8 sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8'
+            ? 'sticky -top-6 z-10 -mx-6 -mt-6 bg-card px-6 pt-6 pb-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:from-card sm:-top-8 sm:-mx-8 sm:-mt-8 sm:px-8 sm:pt-8'
             : undefined
         }
       >

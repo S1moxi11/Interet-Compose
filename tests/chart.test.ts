@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { easeTo } from '../src/ui/animation';
-import { buildChart, getChange, getChartRanges, keepLastMonths } from '../src/ui/chart';
+import {
+  buildChart,
+  getChange,
+  getChartRanges,
+  getVerticalPosition,
+  keepLastMonths,
+} from '../src/ui/chart';
 
 describe('buildChart', () => {
   it('va de gauche à droite, et plus haut quand la valeur monte', () => {
@@ -25,6 +31,22 @@ describe('buildChart', () => {
       expect(y).toBeGreaterThanOrEqual(0);
       expect(y).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe('getVerticalPosition', () => {
+  it('situe une valeur sur la même échelle que la courbe', () => {
+    const values = [-50, 0, 150];
+    const { points } = { points: values.map((value) => getVerticalPosition(value, values)) };
+    expect(points[0]).toBeGreaterThan(points[1]);
+    expect(points[1]).toBeGreaterThan(points[2]);
+    // Zéro est au quart de la hauteur utile, en partant du bas.
+    expect((points[0] - points[1]) / (points[0] - points[2])).toBeCloseTo(0.25, 12);
+    expect(buildChart(values).linePath).toContain(points[1].toFixed(2));
+  });
+
+  it('place une série constante au milieu', () => {
+    expect(getVerticalPosition(7, [7, 7])).toBe(50);
   });
 });
 

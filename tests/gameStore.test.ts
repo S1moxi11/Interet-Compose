@@ -104,6 +104,90 @@ const storeSave = (game: unknown, version: number) =>
 /** Ce que la version 4 ajoute à une partie commencée sans personnage. */
 const WITHOUT_CHARACTER = { player: null, startAge: 22, workStatus: 'employee', journal: [] };
 
+/** Une partie de la version 4, avec un personnage : figée elle aussi. */
+const VERSION_4_GAME = {
+  ...VERSION_3_GAME,
+  player: { firstName: 'Camille', avatarId: 'leaf', profileId: 'freelance', goalId: 'real-estate' },
+  startAge: 34,
+  workStatus: 'freelance',
+  journal: [
+    { month: 0, kind: 'start', cash: 12_000 },
+    { month: 4, kind: 'level-up', level: 2 },
+    { month: 9, kind: 'purchase', assetId: 'world-etf', amount: 5_000, borrowed: 0 },
+  ],
+};
+
+/** Hôtel de la version 5 : son crédit, à taux fixe, était décrit par ses conditions de départ. */
+const VERSION_5_HOTEL = {
+  id: 'hotel-4',
+  name: 'Le Quai Rambert',
+  destinationId: 'lyon',
+  stars: 3,
+  rooms: 18,
+  maxRooms: 24,
+  styleId: 'design',
+  amenityIds: ['bar'],
+  condition: 0.72,
+  rating: 8.1,
+  laurels: 1,
+  policies: {
+    prices: { low: 0.9, mid: 1, high: 1.15 },
+    isClosedOffSeason: false,
+    serviceId: 'standard',
+    upkeepId: 'standard',
+    channelId: 'mixed',
+  },
+  project: null,
+  demandBoosts: [],
+  openingMonth: 118,
+  costBasis: 720_000,
+  bookValue: 690_000,
+  loan: {
+    terms: { principal: 420_000, annualRate: 0.045, durationMonths: 240 },
+    monthsPaid: 30,
+  },
+  recentMonths: [],
+};
+
+/** Une partie de la version 5 avec un groupe de deux hôtels, dont un seul à crédit. Figée. */
+const VERSION_5_GAME = {
+  ...VERSION_4_GAME,
+  month: 148,
+  unlockedLevel: 5,
+  pendingEventHotelIds: [],
+  randomStates: { market: 111, life: 222, hotels: 333 },
+  scheduledEffects: [],
+  hotelGroup: {
+    name: 'Maison Camille',
+    foundedMonth: 112,
+    cash: 64_000,
+    shareholderLoan: 90_000,
+    hotels: [
+      VERSION_5_HOTEL,
+      { ...VERSION_5_HOTEL, id: 'hotel-6', name: 'La Treille', destinationId: 'annecy', loan: null },
+    ],
+    listings: [],
+    nextHotelNumber: 9,
+    talentIds: [],
+    tourismIndex: 1.01,
+    trends: { lyon: 0.04 },
+    bestRank: 11,
+    currentYear: { revenue: 210_000, operatingProfit: 48_000, taxableProfit: 21_000 },
+    carriedLoss: 0,
+    monthsOverLimit: 0,
+    lastReport: null,
+    history: [{ month: 147, value: 910_000 }],
+    years: [],
+  },
+};
+
+/** Ce que la version 5 ajoute : aucun hôtel, et une suite de hasard qui leur est réservée. */
+const WITHOUT_HOTELS = {
+  randomStates: { ...VERSION_3_GAME.randomStates, hotels: expect.any(Number) },
+  hotelGroup: null,
+  pendingEventHotelIds: [],
+};
+
 beforeEach(() => {
   vi.stubGlobal('localStorage', createMemoryStorage());
 });
@@ -174,17 +258,165 @@ describe('gameStore', () => {
   });
 });
 
+describe('hôtels dans la sauvegarde', () => {
+  /** Partie riche, au niveau des hôtels, avec un groupe déjà fondé. */
+  async function openHotelGame() {
+    const opened = await openNewGame();
+    const { store, getGame } = opened;
+    store.setState({ game: { ...getGame(), cash: 900_000, unlockedLevel: 5 } });
+    const { buyHotel, foundHotelGroup } = await import('../src/core/hotelActions');
+    expect(
+      store.getState().act((game) => foundHotelGroup(game, 'Maison Camille', 800_000)),
+    ).toBeNull();
+    const buyCheapest = () => {
+      const [inn] = getGame().hotelGroup!.listings;
+      const financing = { borrowed: 0, durationMonths: 240 };
+      return store.getState().act((game) => buyHotel(game, inn.id, financing));
+    };
+    return { ...opened, buyCheapest };
+  }
+
+  it('garde le groupe et ses hôtels au rechargement', async () => {
+    const { store, getGame, readSave, buyCheapest } = await openHotelGame();
+    expect(buyCheapest()).toBeNull();
+    store.getState().nextMonth();
+    expect(getGame().hotelGroup?.hotels).toHaveLength(1);
+    expect(readSave()).toEqual(getGame());
+    expect((await openGame()).getGame()).toEqual(getGame());
+  });
+
+  it('renvoie la raison d’un refus sans toucher à la partie', async () => {
+    const { store, getGame, buyCheapest } = await openHotelGame();
+    const { withdrawFromGroup } = await import('../src/core/hotelActions');
+    const game = getGame();
+    expect(store.getState().act((state) => withdrawFromGroup(state, 1e9))).toBe(
+      'insufficient-group-funds',
+    );
+    expect(getGame()).toBe(game);
+    expect(buyCheapest()).toBeNull();
+    expect(getGame()).not.toBe(game);
+  });
+
+  it('avance jusqu’à la prochaine nouvelle, un an au plus', async () => {
+    const { store, getGame } = await openNewGame();
+    expect(store.getState().skipMonths()).toBeNull();
+    const { month } = getGame();
+    expect(month).toBeGreaterThan(0);
+    expect(month).toBeLessThanOrEqual(12);
+    store.setState({ game: { ...getGame(), pendingEventId: 'miracle-investment' } });
+    expect(store.getState().skipMonths()).toBe('event-pending');
+  });
+
+  it('raconte l’issue d’un événement d’hôtel avec son nom et ses montants', async () => {
+    const { store, getGame, buyCheapest } = await openHotelGame();
+    buyCheapest();
+    const [hotel] = getGame().hotelGroup!.hotels;
+    store.setState({
+      game: { ...getGame(), pendingEventId: 'hotel-boiler', pendingEventHotelIds: [hotel.id] },
+    });
+    expect(store.getState().chooseOption('replace')).toBeNull();
+    const { resolvedEvent } = store.getState();
+    expect(resolvedEvent?.nightValue).toBeGreaterThan(0);
+    expect(JSON.stringify(resolvedEvent)).not.toContain('{hotel}');
+    expect(getGame().pendingEventHotelIds).toEqual([]);
+  });
+
+  it('écarte une sauvegarde dont un hôtel n’existe plus dans le jeu', async () => {
+    const { getGame, SAVE_KEY, buyCheapest } = await openHotelGame();
+    buyCheapest();
+    const game = getGame();
+    const withHotel = (change: object) => ({
+      ...game,
+      hotelGroup: {
+        ...game.hotelGroup,
+        hotels: game.hotelGroup!.hotels.map((hotel) => ({ ...hotel, ...change })),
+      },
+    });
+    for (const [change, isUsable] of [
+      [{}, true],
+      [{ destinationId: 'atlantis' }, false],
+      [{ styleId: 'baroque' }, false],
+      [{ stars: 1 }, false],
+      [{ amenityIds: ['casino'] }, false],
+    ] as const) {
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({ state: { game: withHotel(change) }, version: 6 }),
+      );
+      expect((await openGame()).store.getState().game !== null, JSON.stringify(change)).toBe(
+        isUsable,
+      );
+    }
+  });
+});
+
 describe('anciennes sauvegardes', () => {
+  it('reprend une partie de la version 5 : ses crédits deviennent variables, sans surcoût', async () => {
+    storeSave(VERSION_5_GAME, 5);
+    const { getGame } = await openGame();
+    const { hotelGroup } = VERSION_5_GAME;
+    const [hotel, unencumbered] = hotelGroup.hotels;
+    expect(getGame()).toEqual({
+      ...VERSION_5_GAME,
+      hotelGroup: {
+        ...hotelGroup,
+        marketRate: 0.03,
+        hotels: [{ ...hotel, loan: expect.any(Object) }, unencumbered],
+      },
+    });
+    const { loan } = getGame().hotelGroup!.hotels[0];
+    expect(loan?.monthsLeft).toBe(210);
+    expect(loan?.margin).toBeCloseTo(0.015, 12);
+
+    const { calculateMonthlyPayment, getRemainingBalance } = await import('../src/core/finance');
+    const { createNeutralContext, getLoanPayment } = await import('../src/core/hotelGroup');
+    const { GAME_DATA } = await import('../src/core/engine');
+    const { terms, monthsPaid } = VERSION_5_HOTEL.loan;
+    expect(loan?.balance).toBeCloseTo(getRemainingBalance(terms, monthsPaid), 6);
+    expect(getLoanPayment(loan!, createNeutralContext(1, GAME_DATA.hotels))).toBeCloseTo(
+      calculateMonthlyPayment(terms),
+      6,
+    );
+  });
+
+  it('continue une partie de la version 5 avec ses hôtels', async () => {
+    storeSave(VERSION_5_GAME, 5);
+    const { store, getGame, readSave } = await openGame();
+    expect(store.getState().nextMonth()).toBeNull();
+    const { hotelGroup, month } = getGame();
+    expect(month).toBe(149);
+    expect(hotelGroup?.hotels[0].loan?.monthsLeft).toBe(209);
+    expect(hotelGroup?.lastReport?.loanPayments).toBeCloseTo(2_657.13, 1);
+    expect(readSave()).toEqual(getGame());
+    expect((await openGame()).getGame()).toEqual(getGame());
+  });
+
+  it('reprend une partie de la version 4 telle quelle, sans hôtel', async () => {
+    storeSave(VERSION_4_GAME, 4);
+    const { getGame } = await openGame();
+    expect(getGame()).toEqual({ ...VERSION_4_GAME, ...WITHOUT_HOTELS });
+    // La même conversion donne toujours le même hasard : recharger la page n'y change rien.
+    const { hotels } = getGame().randomStates;
+    storeSave(VERSION_4_GAME, 4);
+    expect((await openGame()).getGame().randomStates.hotels).toBe(hotels);
+    expect(Number.isInteger(hotels) && hotels >= 0 && hotels < 2 ** 32).toBe(true);
+  });
+
   it('reprend une partie de la version 3 telle quelle, sans imposer de personnage', async () => {
     storeSave(VERSION_3_GAME, 3);
     const { getGame } = await openGame();
-    expect(getGame()).toEqual({ ...VERSION_3_GAME, ...WITHOUT_CHARACTER });
+    expect(getGame()).toEqual({ ...VERSION_3_GAME, ...WITHOUT_CHARACTER, ...WITHOUT_HOTELS });
   });
 
   it('reprend une partie de la version 2, dont les courbes partent d’aujourd’hui', async () => {
     storeSave(VERSION_2_GAME, 2);
     const { getGame } = await openGame();
-    expect(getGame()).toEqual({ ...VERSION_2_GAME, history: [], ...WITHOUT_CHARACTER });
+    expect(getGame()).toEqual({
+      ...VERSION_2_GAME,
+      history: [],
+      ...WITHOUT_CHARACTER,
+      ...WITHOUT_HOTELS,
+    });
   });
 
   it('reprend une partie de la version 1, avec la crypto à son prix de départ', async () => {
@@ -200,6 +432,7 @@ describe('anciennes sauvegardes', () => {
       lastReport: { ...oldGame.lastReport, businessProfit: 0, failedBusinesses: [] },
       history: [],
       ...WITHOUT_CHARACTER,
+      ...WITHOUT_HOTELS,
     });
   });
 
@@ -222,11 +455,13 @@ describe('anciennes sauvegardes', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 4 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 4 })],
+    ['vide', JSON.stringify({ state: {}, version: 6 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 6 })],
     ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une version future', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 99 })],
     ['de version 4 sans journal', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 4 })],
+    ['de version 5 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 5 })],
+    ['de version 6 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 6 })],
     [
       'au profil disparu',
       JSON.stringify({

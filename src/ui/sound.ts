@@ -1,8 +1,8 @@
 import { getNetWorth, getSaleResult } from '../core/engine';
 import { useSettingsStore } from '../store/settingsStore';
-import type { GameState } from '../types';
+import type { GameState, JournalEntry } from '../types';
 
-export type SoundName = 'month' | 'salary' | 'gain' | 'loss';
+export type SoundName = 'month' | 'salary' | 'gain' | 'loss' | 'desk';
 
 // ---------------------------------------------------------------------------
 // Quel son pour quel moment ?
@@ -14,17 +14,57 @@ const BIG_LOSS_SHARE = 0.1;
 const isBigLoss = (change: number, reference: number): boolean =>
   change < 0 && -change >= BIG_LOSS_SHARE * Math.abs(reference);
 
+const isDisaster = (entry: JournalEntry): boolean =>
+  entry.kind === 'group-failed' || (entry.kind === 'hotel-sold' && entry.isForced);
+
+const isHotelSuccess = (entry: JournalEntry): boolean =>
+  entry.kind === 'hotel-opened' ||
+  entry.kind === 'hotel-upgraded' ||
+  entry.kind === 'group-rank' ||
+  (entry.kind === 'laurels' && entry.isGain);
+
+/** Sons d'une décision pour le groupe hôtelier ; null si aucune n'a eu lieu. */
+function getGroupSounds(before: GameState, after: GameState): SoundName[] | null {
+  const hotelsBefore = before.hotelGroup?.hotels ?? [];
+  const { hotels, listings } = after.hotelGroup ?? { hotels: [], listings: [] };
+  if (hotels.length > hotelsBefore.length || (after.hotelGroup && !before.hotelGroup)) {
+    return ['desk'];
+  }
+  const sale = after.journal.slice(before.journal.length).find(({ kind }) => kind === 'hotel-sold');
+  if (sale?.kind === 'hotel-sold') {
+    const sold = hotelsBefore.find(({ id }) => !hotels.some((hotel) => hotel.id === id));
+    if (sale.gain > 0) return ['gain'];
+    return isBigLoss(sale.gain, sold?.costBasis ?? 0) ? ['loss'] : [];
+  }
+  const hasDiscount = listings.some(
+    ({ id, negotiation }) =>
+      negotiation?.isAccepted &&
+      before.hotelGroup?.listings.some((old) => old.id === id && !old.negotiation),
+  );
+  return hasDiscount ? ['gain'] : null;
+}
+
+const getAvailableCash = ({ cash, hotelGroup }: GameState): number =>
+  cash + (hotelGroup?.cash ?? 0);
+
 /** Sons à jouer quand la partie passe de `before` à `after`. */
 export function getSounds(before: GameState, after: GameState): SoundName[] {
   const worthBefore = getNetWorth(before);
   const hasLostBig = isBigLoss(getNetWorth(after) - worthBefore, worthBefore);
 
-  if (after.month === before.month + 1) {
+  // Un ou plusieurs mois : une nouvelle partie, elle, repart toujours du mois 0.
+  if (after.month > before.month) {
+    const news = after.journal.slice(before.journal.length);
     const isCrashStarting = after.market.phase === 'crash' && before.market.phase !== 'crash';
     const hasFailed =
-      after.status === 'bankrupt' || (after.lastReport?.failedBusinesses.length ?? 0) > 0;
+      after.status === 'bankrupt' ||
+      (after.lastReport?.failedBusinesses.length ?? 0) > 0 ||
+      news.some(isDisaster);
     if (isCrashStarting || hasFailed || hasLostBig) {
       return ['month', 'loss'];
+    }
+    if (news.some(isHotelSuccess)) {
+      return ['month', 'desk'];
     }
     return (after.lastReport?.netCashFlow ?? 0) > 0 ? ['month', 'salary'] : ['month'];
   }
@@ -38,7 +78,12 @@ export function getSounds(before: GameState, after: GameState): SoundName[] {
 
   if (before.pendingEventId !== null && after.pendingEventId === null) {
     if (hasLostBig) return ['loss'];
-    return after.cash > before.cash ? ['gain'] : [];
+    return getAvailableCash(after) > getAvailableCash(before) ? ['gain'] : [];
+  }
+
+  const groupSounds = getGroupSounds(before, after);
+  if (groupSounds) {
+    return groupSounds;
   }
 
   const sale = getSaleResult(before, after);
@@ -85,6 +130,8 @@ const SOUNDS: Record<SoundName, Note[]> = {
   salary: bell(1_318.5, 0.09, 0.07),
   // Deux cloches montantes.
   gain: [...bell(1_318.5, 0, 0.14), ...bell(1_975.5, 0.09, 0.18)],
+  // La sonnette d'une réception, deux coups brefs.
+  desk: [...bell(2_349, 0.02, 0.1), ...bell(2_349, 0.17, 0.07)],
   // Une chute grave, avec une note médiane pour rester audible sur un téléphone.
   loss: [
     { frequency: 130, endFrequency: 50, type: 'sine', delay: 0.04, duration: 0.6, volume: 0.45 },

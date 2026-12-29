@@ -1,29 +1,48 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { nameHotel } from '../core/common';
+import { getRemainingBalance } from '../core/finance';
 import {
   advanceMonth,
+  advanceToNextNews,
   buyProperty,
   buySecurity,
   chooseEventOption,
   createInitialState,
   depositToSavings,
   GAME_DATA,
+  getEventHotels,
+  getEventNightValue,
   sellBusiness,
   sellProperty,
   sellSecurity,
   startBusiness,
   withdrawFromSavings,
 } from '../core/engine';
-import type { ActionError, ActionResult, EventOutcome, GameState, Player } from '../types';
+import { createRandom } from '../core/market';
+import type {
+  ActionError,
+  ActionResult,
+  ActiveLoan,
+  EventOutcome,
+  GameState,
+  HotelBuilding,
+  HotelLoan,
+  Player,
+} from '../types';
 
 export const SAVE_KEY = 'interet-compose-save';
+
+/** Une avance rapide ne dépasse jamais un an. */
+const FAST_FORWARD_MONTHS = 12;
 
 /** Résultat du dernier choix, à raconter au joueur. */
 export interface ResolvedEvent {
   title: string;
   outcome: EventOutcome;
-  /** Niveau des prix au moment du choix, pour afficher les montants réellement appliqués. */
+  /** Prix au moment du choix, pour afficher les montants réellement appliqués. */
   priceLevel: number;
+  nightValue: number;
 }
 
 /** Chaque action renvoie null si elle a réussi, sinon la raison du refus. */
@@ -36,7 +55,11 @@ interface GameStore {
   /** Commence une partie, qui remplace celle en cours. */
   startGame: (player: Player) => void;
   dismissResolvedEvent: () => void;
+  /** Joue n'importe quelle décision du moteur, par exemple celles du groupe hôtelier. */
+  act: Command<[action: (game: GameState) => ActionResult]>;
   nextMonth: Command;
+  /** Avance jusqu'à la prochaine nouvelle. */
+  skipMonths: Command;
   chooseOption: Command<[choiceId: string]>;
   deposit: Command<[assetId: string, amount: number]>;
   withdraw: Command<[assetId: string, amount: number]>;
@@ -82,11 +105,47 @@ const addCharacter = (game: GameState): GameState => ({
   journal: [],
 });
 
+/** Version 4 → 5 : ajoute les hôtels et leur propre suite de hasard, sans toucher aux autres. */
+const addHotels = (game: GameState): GameState => ({
+  ...game,
+  randomStates: {
+    ...game.randomStates,
+    hotels: Math.floor(createRandom(game.randomStates.life).next() * 2 ** 32),
+  },
+  hotelGroup: null,
+  pendingEventHotelIds: [],
+});
+
+/** Version 5 → 6 : les crédits des hôtels suivent le taux du marché. La mensualité, elle, ne change pas. */
+const addVariableRates = (game: GameState): GameState => {
+  const { hotelGroup } = game;
+  const { marketRate } = GAME_DATA.hotels.rules.loan;
+  const convert = (loan: unknown): HotelLoan | null => {
+    if (!loan) {
+      return null;
+    }
+    const { terms, monthsPaid } = loan as ActiveLoan;
+    return {
+      balance: getRemainingBalance(terms, monthsPaid),
+      monthsLeft: terms.durationMonths - monthsPaid,
+      margin: terms.annualRate - marketRate,
+    };
+  };
+  return {
+    ...game,
+    hotelGroup: hotelGroup && {
+      ...hotelGroup,
+      marketRate,
+      hotels: hotelGroup.hotels.map((hotel) => ({ ...hotel, loan: convert(hotel.loan) })),
+    },
+  };
+};
+
 /** Conversions à enchaîner : la première s'applique aux sauvegardes de version 1. */
-const UPGRADES = [addLevelFour, addHistory, addCharacter];
+const UPGRADES = [addLevelFour, addHistory, addCharacter, addHotels, addVariableRates];
 
 /** À augmenter quand GameState change de forme, en ajoutant une étape à UPGRADES. */
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 6;
 
 /** Convertit une ancienne sauvegarde ; renvoie undefined si sa version est inconnue. */
 function upgradeSave(game: GameState, version: number): GameState | undefined {
@@ -103,6 +162,23 @@ const isUsablePlayer = (player: Player | null | undefined): boolean =>
     GAME_DATA.profiles.some(({ id }) => id === player.profileId) &&
     GAME_DATA.goals.some(({ id }) => id === player.goalId));
 
+/** Un hôtel dont la ville, le style ou un équipement a disparu du jeu serait injouable. */
+const isUsableHotel = ({ destinationId, stars, styleId, amenityIds }: HotelBuilding): boolean => {
+  const { destinations, categories, styles, amenities } = GAME_DATA.hotels;
+  return (
+    destinations.some(({ id }) => id === destinationId) &&
+    categories.some((category) => category.stars === stars) &&
+    styles.some(({ id }) => id === styleId) &&
+    amenityIds.every((amenityId) => amenities.some(({ id }) => id === amenityId))
+  );
+};
+
+const isUsableGroup = (group: GameState['hotelGroup'] | undefined): boolean =>
+  group === null ||
+  (Array.isArray(group?.hotels) &&
+    Array.isArray(group.listings) &&
+    [...group.hotels, ...group.listings].every(isUsableHotel));
+
 /** Une sauvegarde abîmée, ou faite avec d'autres actifs, bloquerait le moteur. */
 function isUsableSave(game: Partial<GameState> | null | undefined): game is GameState {
   return (
@@ -111,7 +187,9 @@ function isUsableSave(game: Partial<GameState> | null | undefined): game is Game
     Array.isArray(game?.businesses) &&
     Array.isArray(game?.history) &&
     Array.isArray(game?.journal) &&
+    Array.isArray(game?.pendingEventHotelIds) &&
     isUsablePlayer(game?.player) &&
+    isUsableGroup(game?.hotelGroup) &&
     GAME_DATA.assets.every(
       (asset) =>
         !('initialPrice' in asset) || Number.isFinite(game?.market?.prices?.[asset.id]),
@@ -146,7 +224,9 @@ export const useGameStore = create<GameStore>()(
         },
         dismissResolvedEvent: () => set({ resolvedEvent: null }),
 
+        act: run,
         nextMonth: () => run(advanceMonth),
+        skipMonths: () => run((game) => advanceToNextNews(game, FAST_FORWARD_MONTHS)),
         chooseOption: (choiceId) => {
           const { game } = get();
           if (!game) {
@@ -157,12 +237,15 @@ export const useGameStore = create<GameStore>()(
             return result.error;
           }
           const event = GAME_DATA.events.find(({ id }) => id === game.pendingEventId);
+          const hotels = getEventHotels(game, game.pendingEventHotelIds);
+          const { outcome } = result;
           set({
             game: result.state,
             resolvedEvent: {
               title: event?.title ?? '',
-              outcome: result.outcome,
+              outcome: { ...outcome, text: nameHotel(outcome.text, hotels) },
               priceLevel: game.market.priceLevel,
+              nightValue: getEventNightValue(game),
             },
           });
           return null;

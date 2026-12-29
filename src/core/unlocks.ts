@@ -8,7 +8,8 @@ export interface RequirementProgress extends Requirement {
 /**
  * Conditions d'accès à chaque niveau, à remplir toutes en même temps.
  * Elles suivent l'ordre d'une gestion prudente : épargne de précaution d'abord,
- * puis investissement, puis crédit, puis actifs risqués.
+ * puis investissement, puis crédit, puis actifs risqués. À partir du niveau 5,
+ * c'est la réussite du groupe hôtelier qui compte.
  */
 const LEVEL_REQUIREMENTS: Record<UnlockLevel, Requirement[]> = {
   1: [],
@@ -21,9 +22,21 @@ const LEVEL_REQUIREMENTS: Record<UnlockLevel, Requirement[]> = {
     { metric: 'month', required: 60 },
     { metric: 'netWorth', required: 100_000 },
   ],
+  5: [
+    { metric: 'month', required: 84 },
+    { metric: 'netWorth', required: 160_000 },
+  ],
+  6: [
+    { metric: 'hotelCount', required: 3 },
+    { metric: 'hotelRating', required: 8 },
+  ],
+  7: [
+    { metric: 'hotelRoomCount', required: 80 },
+    { metric: 'hotelRating', required: 8.4 },
+  ],
 };
 
-const MAX_LEVEL: UnlockLevel = 4;
+export const MAX_LEVEL: UnlockLevel = 7;
 
 /** Avancement de chaque condition d'un niveau ou d'un objectif de vie. */
 export function getProgress(

@@ -7,6 +7,7 @@ import {
   type ChartPoint,
 } from '../chart';
 import { formatShortDate, formatSignedPercent } from '../format';
+import { PillTabs } from './PillTabs';
 import { SignedValue } from './SignedValue';
 
 const getTrendColor = (change: number): string =>
@@ -40,19 +41,13 @@ export function HistoryChart({ points, ...props }: HistoryChartProps) {
       {/* La clé rejoue le tracé quand la durée change. */}
       <LineChart key={current.label} points={keepLastMonths(points, current.months)} {...props} />
       {ranges.length > 1 && (
-        <div role="group" aria-label="Durée affichée" className="mt-3 flex justify-center gap-1">
-          {ranges.map((range) => (
-            <button
-              key={range.label}
-              type="button"
-              aria-pressed={range === current}
-              onClick={() => setMonths(range.months)}
-              className={`min-h-11 rounded-full px-4 text-sm font-medium transition-colors ${range === current ? 'bg-raised text-ink' : 'text-ink-soft hover:text-ink'}`}
-            >
-              {range.label}
-            </button>
-          ))}
-        </div>
+        <PillTabs
+          label="Durée affichée"
+          className="mt-3 justify-center"
+          options={ranges.map((range) => ({ value: range.months, label: range.label }))}
+          selected={current.months}
+          onSelect={setMonths}
+        />
       )}
     </div>
   );

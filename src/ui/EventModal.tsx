@@ -1,10 +1,16 @@
-import { GAME_DATA, getAvailableChoices } from '../core/engine';
+import { nameHotel } from '../core/common';
+import {
+  GAME_DATA,
+  getAvailableChoices,
+  getEventHotels,
+  getEventNightValue,
+} from '../core/engine';
 import { useGameStore, type ResolvedEvent } from '../store/gameStore';
 import type { EventChoice, GameState } from '../types';
 import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
-import { describeEffect, previewChoice, type EffectLine } from './eventPreview';
-import { formatEuros, formatGameDate } from './format';
+import { describeEffect, previewChoice, type EffectLine, type EventPrices } from './eventPreview';
+import { formatEuros, formatGameDate, formatShortEuros } from './format';
 
 interface EventModalProps {
   game: GameState;
@@ -21,13 +27,19 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
 
   const available = getAvailableChoices(game);
   const hasBlockedChoice = available.length < event.choices.length;
+  const hotels = getEventHotels(game, game.pendingEventHotelIds);
+  // Un événement d'hôtel se règle avec l'argent du groupe, pas avec celui du joueur.
+  const isGroupEvent = event.scope !== undefined;
+  const prices = { priceLevel: game.market.priceLevel, nightValue: getEventNightValue(game) };
 
   return (
     <Dialog title={event.title} eyebrow={capitalize(formatGameDate(game.month))} onClose={onPostpone}>
-      <p className="mt-2 text-pretty">{event.description}</p>
+      <p className="mt-2 text-pretty">{nameHotel(event.description, hotels)}</p>
       <p className="mt-3 text-sm text-ink-soft">
-        Sur ton compte courant :{' '}
-        <span className="font-medium text-ink tabular-nums">{formatEuros(game.cash)}</span>
+        {isGroupEvent ? 'Trésorerie du groupe' : 'Sur ton compte courant'} :{' '}
+        <span className="font-medium text-ink tabular-nums">
+          {isGroupEvent ? formatShortEuros(game.hotelGroup?.cash ?? 0) : formatEuros(game.cash)}
+        </span>
       </p>
 
       <ul className="mt-5 space-y-2.5">
@@ -35,8 +47,11 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
           <li key={choice.id}>
             <ChoiceButton
               choice={choice}
-              priceLevel={game.market.priceLevel}
+              prices={prices}
               isAvailable={available.includes(choice)}
+              refusal={
+                isGroupEvent ? 'Dépasse le découvert du groupe' : 'Dépasse ton découvert autorisé'
+              }
               onChoose={() => chooseOption(choice.id)}
             />
           </li>
@@ -45,7 +60,9 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
 
       {hasBlockedChoice && (
         <p className="mt-4 text-sm text-ink-soft">
-          Tu peux d’abord vendre un placement ou retirer de l’argent de ton livret.
+          {isGroupEvent
+            ? 'Tu peux d’abord apporter de l’argent au groupe.'
+            : 'Tu peux d’abord vendre un placement ou retirer de l’argent de ton livret.'}
         </p>
       )}
       <Button className="mt-4 w-full" onClick={onPostpone}>
@@ -59,13 +76,15 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 
 interface ChoiceButtonProps {
   choice: EventChoice;
-  priceLevel: number;
+  prices: EventPrices;
   isAvailable: boolean;
+  /** Pourquoi le choix est grisé. */
+  refusal: string;
   onChoose: () => void;
 }
 
-function ChoiceButton({ choice, priceLevel, isAvailable, onChoose }: ChoiceButtonProps) {
-  const { lines, isUncertain } = previewChoice(choice, priceLevel);
+function ChoiceButton({ choice, prices, isAvailable, refusal, onChoose }: ChoiceButtonProps) {
+  const { lines, isUncertain } = previewChoice(choice, prices);
   return (
     <button
       type="button"
@@ -83,9 +102,7 @@ function ChoiceButton({ choice, priceLevel, isAvailable, onChoose }: ChoiceButto
         )}
       </span>
       {!isAvailable && (
-        <span className="mt-2 block text-sm font-medium text-loss">
-          Dépasse ton découvert autorisé
-        </span>
+        <span className="mt-2 block text-sm font-medium text-loss">{refusal}</span>
       )}
     </button>
   );
@@ -107,7 +124,7 @@ export function OutcomeModal({ resolved }: { resolved: ResolvedEvent }) {
   const dismiss = useGameStore((store) => store.dismissResolvedEvent);
   const lines = resolved.outcome.effects
     .filter(({ delayMonths }) => !delayMonths)
-    .flatMap((effect) => describeEffect(effect, resolved.priceLevel));
+    .flatMap((effect) => describeEffect(effect, resolved));
 
   return (
     <Dialog title={resolved.title} onClose={dismiss}>

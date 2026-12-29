@@ -19,7 +19,7 @@ import type {
   JournalEntry,
   JournalEvent,
 } from '../src/types';
-import { describeEntry, groupByYear } from '../src/ui/journalText';
+import { describeEntry, groupByYear, isNews, listUnlockedNames } from '../src/ui/journalText';
 import { PLAYER, quietData, quietDataWith } from './fixtures';
 
 const SAVINGS = 'regulated-savings';
@@ -244,6 +244,123 @@ describe('récit du journal', () => {
     expect([plain(win.detail), win.tone]).toEqual(['5 000 € de gain, frais et impôt déduits.', 'good']);
     const loss = tell({ kind: 'sale', assetId: FLAT, gain: -5_000 });
     expect([plain(loss.detail), loss.tone]).toEqual(['5 000 € de perte, frais compris.', 'bad']);
+  });
+
+  it('présente ce que chaque niveau rend possible', () => {
+    expect(listUnlockedNames(4)).toBe('Cryptomonnaie, Ton entreprise');
+    expect(listUnlockedNames(5)).toBe('Groupe hôtelier');
+    expect(listUnlockedNames(6)).toBe(
+      'Paris, Nice, Megève, 5 étoiles, construction d’hôtels, équipe de direction',
+    );
+    expect(listUnlockedNames(7)).toBe('Lisbonne, Marrakech, Santorin, Kyoto, Palace');
+    expect(tell({ kind: 'level-up', level: 5 }).title).toBe('Niveau 5 débloqué');
+  });
+
+  it('raconte l’achat, l’ouverture et la vente d’un hôtel', () => {
+    const opening = {
+      kind: 'hotel-opened',
+      hotelName: 'Hôtel Canut',
+      destinationId: 'lyon',
+      stars: 3,
+      rooms: 12,
+      amount: 1_250_000,
+    } as const;
+    const bought = tell({ ...opening, isNew: false });
+    expect([bought.title, plain(bought.detail), bought.tone]).toEqual([
+      'Tu achètes l’Hôtel Canut',
+      '3 étoiles à Lyon, 12 chambres. 1,25 M€.',
+      'neutral',
+    ]);
+    const built = tell({ ...opening, isNew: true });
+    expect([built.title, plain(built.detail), built.tone]).toEqual([
+      'Hôtel Canut ouvre ses portes',
+      '3 étoiles à Lyon, 12 chambres. Construit pour 1,25 M€.',
+      'good',
+    ]);
+    const sale = (gain: number, isForced = false) =>
+      tell({ kind: 'hotel-sold', hotelName: 'Le Quai Rambert', gain, isForced });
+    expect(sale(20_000)).toMatchObject({ title: 'Tu vends Le Quai Rambert', tone: 'good' });
+    expect(plain(sale(-20_000).detail)).toBe('20 000 € de perte, frais compris.');
+    const forced = sale(-20_000, true);
+    expect([forced.title, plain(forced.detail), forced.tone]).toEqual([
+      'La banque vend Le Quai Rambert',
+      '20 000 € de perte, frais compris. Le groupe a dépassé trop longtemps les limites de la banque.',
+      'bad',
+    ]);
+    // Une vente subie reste une mauvaise nouvelle, même si l'hôtel avait pris de la valeur.
+    expect(sale(20_000, true).tone).toBe('bad');
+  });
+
+  it('distingue une nouvelle étoile d’un palace', () => {
+    const upgrade = (stars: 4 | 6) =>
+      tell({ kind: 'hotel-upgraded', hotelName: 'Anemos', stars }).title;
+    expect(upgrade(4)).toBe('Anemos obtient sa 4ᵉ étoile');
+    expect(upgrade(6)).toBe('Anemos devient un palace');
+  });
+
+  it('résume les verdicts du guide en une phrase, même pour un empire', () => {
+    const verdict = (isGain: boolean, ...hotels: [string, number][]) =>
+      tell({
+        kind: 'laurels',
+        isGain,
+        hotels: hotels.map(([name, laurels]) => ({ name, laurels })),
+      });
+    expect(verdict(true, ['Hôtel Canut', 2])).toEqual({
+      title: 'Le guide distingue l’Hôtel Canut',
+      detail: '2 lauriers sur 3.',
+      tone: 'good',
+    });
+    expect(verdict(false, ['Anemos', 1]).detail).toBe('1 laurier sur 3.');
+    expect(verdict(false, ['Anemos', 0])).toEqual({
+      title: 'Le guide déclasse Anemos',
+      detail: 'Plus aucun laurier.',
+      tone: 'bad',
+    });
+    expect(verdict(true, ['A', 1], ['B', 1])).toMatchObject({
+      title: 'Le guide distingue 2 de tes hôtels',
+      detail: 'A et B.',
+    });
+    expect(verdict(true, ['A', 1], ['B', 1], ['C', 1]).detail).toBe('A, B et C.');
+    expect(verdict(true, ['A', 1], ['B', 1], ['C', 1], ['D', 1]).detail).toBe('A, B, C et 1 autre.');
+    const five = ['A', 'B', 'C', 'D', 'E'].map((name): [string, number] => [name, 1]);
+    expect(verdict(true, ...five).detail).toBe('A, B, C et 2 autres.');
+  });
+
+  it('raconte la vie du groupe', () => {
+    expect(tell({ kind: 'group-founded', name: 'Maison Camille' }).title).toBe(
+      'Tu fondes Maison Camille',
+    );
+    expect(tell({ kind: 'group-rank', rank: 4 }).title).toBe('4ᵉ groupe hôtelier du classement');
+    expect(tell({ kind: 'group-rank', rank: 1 }).title).toBe(
+      'Premier groupe hôtelier du classement',
+    );
+    const failure = (loss: number) => tell({ kind: 'group-failed', name: 'Maison Camille', loss });
+    expect(failure(40_000)).toMatchObject({ title: 'La banque liquide Maison Camille', tone: 'bad' });
+    expect(plain(failure(40_000).detail)).toBe(
+      'Les 40 000 € que tu y avais laissés sont perdus, et ton moral en prend un coup. Tes biens personnels, eux, ne sont pas touchés.',
+    );
+    expect(failure(0).detail).toBe(
+      'Ton moral en prend un coup, mais tes biens personnels ne sont pas touchés.',
+    );
+  });
+
+  it('annonce ce qui arrive sans décision du joueur, pas ce qu’il vient de faire', () => {
+    const opened = {
+      month: 1,
+      kind: 'hotel-opened',
+      hotelName: 'A',
+      destinationId: 'lyon',
+      stars: 2,
+      rooms: 6,
+      amount: 1,
+    } as const;
+    expect(isNews({ ...opened, isNew: true })).toBe(true);
+    expect(isNews({ ...opened, isNew: false })).toBe(false);
+    const sold = { month: 1, kind: 'hotel-sold', hotelName: 'A', gain: 1 } as const;
+    expect(isNews({ ...sold, isForced: true })).toBe(true);
+    expect(isNews({ ...sold, isForced: false })).toBe(false);
+    expect(isNews({ month: 1, kind: 'group-founded', name: 'A' })).toBe(false);
+    expect(isNews({ month: 1, kind: 'laurels', isGain: false, hotels: [] })).toBe(true);
   });
 
   it('regroupe par année, du plus récent au plus ancien', () => {

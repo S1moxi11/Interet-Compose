@@ -1,15 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_DATA } from '../src/core/engine';
-import type { EventChoice } from '../src/types';
+import { getHotelValue } from '../src/core/hotel';
+import { createNeutralContext, getGroupOverdraftLimit } from '../src/core/hotelGroup';
+import type { EventChoice, Hotel, HotelProject } from '../src/types';
 import { describeEffect, previewChoice } from '../src/ui/eventPreview';
 import {
   floorToCents,
   formatEuros,
   formatGameDate,
+  formatRating,
+  formatRooms,
+  formatShortEuros,
   formatSignedEuros,
+  formatSignedPercent,
+  formatSignedRating,
+  formatSignedShortEuros,
   getAge,
   parseAmount,
 } from '../src/ui/format';
+import {
+  describeBankWarning,
+  describeCondition,
+  describeDebt,
+  describeFinishedWorks,
+  describeMarketRate,
+  describeMonths,
+  describePlace,
+  describeStatus,
+  describeTourism,
+  describeTrend,
+  describeWork,
+  isWornOut,
+} from '../src/ui/hotels/hotelText';
+import { describeRequirement, ERROR_MESSAGES } from '../src/ui/messages';
+import { createTestGroup, createTestHotel, createTestLoan } from './fixtures';
 
 /** Intl utilise des espaces insécables : on les ramène à des espaces simples pour comparer. */
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -21,6 +45,32 @@ describe('format', () => {
     expect(plain(formatEuros(-0.3))).toBe('0 €');
     expect(plain(formatSignedEuros(428))).toBe('+428 €');
     expect(plain(formatSignedEuros(-0.3))).toBe('0 €');
+  });
+
+  it('raccourcit les très grands montants, à partir d’un million', () => {
+    expect(plain(formatShortEuros(999_999))).toBe('999 999 €');
+    expect(plain(formatShortEuros(1_240_000))).toBe('1,24 M€');
+    expect(plain(formatShortEuros(-49_612_000))).toBe('−49,6 M€');
+    expect(plain(formatShortEuros(2_300_000_000))).toBe('2,3 Md€');
+    expect(plain(formatSignedShortEuros(3_000_000))).toBe('+3 M€');
+    expect(plain(formatSignedShortEuros(-3_000_000))).toBe('−3 M€');
+    expect(plain(formatSignedShortEuros(12))).toBe('+12 €');
+  });
+
+  it('arrondit une note vers le bas, sans promettre un palier pas encore atteint', () => {
+    expect(formatRating(8.49)).toBe('8,4');
+    expect(formatRating(8.5)).toBe('8,5');
+    // 8,1 s'écrit 8.099999… en machine après quelques calculs.
+    expect(formatRating(0.1 + 8)).toBe('8,1');
+    expect(formatRating(10)).toBe('10,0');
+    expect([0.2, -0.25, 0.001, -0.001].map(formatSignedRating)).toEqual(['+0,2', '−0,25', '0', '0']);
+  });
+
+  it('accorde les chambres et abrège les pourcentages géants', () => {
+    expect([formatRooms(1), formatRooms(7)].map(plain)).toEqual(['1 chambre', '7 chambres']);
+    expect(plain(formatSignedPercent(0.123))).toBe('+12,3 %');
+    expect(plain(formatSignedPercent(9.994))).toBe('+999,4 %');
+    expect(plain(formatSignedPercent(49.1234))).toBe('+4 912 %');
   });
 
   it('lit les montants saisis à la française', () => {
@@ -49,27 +99,252 @@ describe('aperçu des choix', () => {
     GAME_DATA.events
       .find(({ id }) => id === eventId)!
       .choices.find(({ id }) => id === choiceId)!;
-  const texts = (choice: EventChoice, priceLevel = 1) =>
-    previewChoice(choice, priceLevel).lines.map(({ text }) => plain(text));
+  const prices = (priceLevel = 1, nightValue = 0) => ({ priceLevel, nightValue });
+  const texts = (choice: EventChoice, ...args: Parameters<typeof prices>) =>
+    previewChoice(choice, prices(...args)).lines.map(({ text }) => plain(text));
 
   it('montre toutes les conséquences d’un choix certain, aux prix du jour', () => {
     const repair = findChoice('car-breakdown', 'repair');
     expect(texts(repair)).toEqual(['−900 €', 'Moral −2']);
     expect(texts(repair, 1.5)).toEqual(['−1 350 €', 'Moral −2']);
-    expect(previewChoice(repair, 1).isUncertain).toBe(false);
+    expect(previewChoice(repair, prices()).isUncertain).toBe(false);
   });
 
   it('ne dévoile que le coût commun d’un choix incertain', () => {
     const scam = findChoice('miracle-investment', 'invest');
     expect(texts(scam)).toEqual(['−1 500 €']);
-    expect(previewChoice(scam, 1).isUncertain).toBe(true);
+    expect(previewChoice(scam, prices()).isUncertain).toBe(true);
     expect(texts(findChoice('salary-review', 'negotiate'))).toEqual([]);
   });
 
   it('précise les délais et les durées, et juge une baisse de dépenses positive', () => {
-    const lines = describeEffect({ monthlyExpenses: -20, durationMonths: 3, delayMonths: 6 }, 1);
+    const lines = describeEffect(
+      { monthlyExpenses: -20, durationMonths: 3, delayMonths: 6 },
+      prices(),
+    );
     expect(lines.map(({ text, tone }) => [plain(text), tone])).toEqual([
       ['Dépenses −20 €/mois pendant 3 mois dans 6 mois', 'good'],
     ]);
+  });
+
+  it('chiffre les conséquences pour le groupe selon la taille de ses hôtels', () => {
+    const effect = {
+      hotel: { nights: -6, rating: -0.25, condition: 0.02, demandRate: 0.1, demandMonths: 12 },
+    };
+    const lines = describeEffect(effect, prices(1.5, 2_080));
+    expect(lines.map(({ text, tone }) => [plain(text), tone])).toEqual([
+      ['Groupe −12 480 €', 'bad'],
+      ['Note −0,25', 'bad'],
+      ['État +2 %', 'good'],
+      ['Clients +10 % pendant 12 mois', 'good'],
+    ]);
+    expect(texts(findChoice('hotel-leak', 'repair'), 1, 1e6)).toContain('Groupe −6 M€');
+  });
+});
+
+describe('textes des hôtels', () => {
+  it('présente un hôtel et son état', () => {
+    expect(describePlace({ stars: 3, destinationId: 'annecy' })).toBe('3 étoiles · Annecy');
+    expect(describePlace({ stars: 6, destinationId: 'paris' })).toBe('Palace · Paris');
+    expect([1, 0.9, 0.7, 0.5, 0.3, 0.29].map(describeCondition)).toEqual([
+      'Comme neuf',
+      'Comme neuf',
+      'Bon état',
+      'Correct',
+      'Fatigué',
+      'À refaire',
+    ]);
+    expect([isWornOut({ condition: 0.39 }), isWornOut({ condition: 0.4 })]).toEqual([true, false]);
+  });
+
+  it('nomme chaque chantier', () => {
+    const name = (work: Parameters<typeof describeWork>[0]) =>
+      plain(describeWork(work, { stars: 5 }));
+    expect(name({ kind: 'renovation', styleId: 'design', isPhased: true })).toBe(
+      'Rénovation par étages',
+    );
+    expect(name({ kind: 'upgrade', styleId: 'design' })).toBe('Passage en Palace');
+    expect(name({ kind: 'extension', rooms: 1 })).toBe('Agrandissement de 1 chambre');
+    expect(name({ kind: 'amenity', amenityId: 'spa' })).toBe('Installation : Spa');
+    expect(name({ kind: 'construction' })).toBe('Construction');
+  });
+
+  it('annonce les travaux finis, en une seule fois quand il y en a plusieurs', () => {
+    const finish = (...names: string[]) =>
+      describeFinishedWorks(
+        names.map((name) => ({
+          hotel: createTestHotel({ name }),
+          work: { kind: 'renovation', styleId: 'classic', isPhased: false },
+        })),
+      );
+    expect(finish('Le Quai Rambert')).toEqual({
+      title: 'Travaux terminés au Quai Rambert',
+      text: 'Rénovation. Les clients vont vite s’en apercevoir.',
+    });
+    expect(finish('A', 'B')).toEqual({
+      title: 'Travaux terminés dans 2 hôtels',
+      text: 'A et B. Les clients vont vite s’en apercevoir.',
+    });
+    expect(finish('A', 'B', 'C', 'D').text).toMatch(/^A, B, C et 1 autre\./);
+  });
+
+  it('signale ce qui occupe un hôtel', () => {
+    const work = { kind: 'extension', rooms: 2 } as const;
+    const project = { work, cost: 1, totalMonths: 9, monthsLeft: 4, closedShare: 0 };
+    const status = (...args: Parameters<typeof createTestHotel>) =>
+      describeStatus(createTestHotel(...args), 12);
+    expect(status()).toBeNull();
+    expect(status({ project })).toBe('En travaux, encore 4 mois');
+    expect(status({ project: { ...project, closedShare: 1 } })).toBe(
+      'Fermé pour travaux, encore 4 mois',
+    );
+    expect(status({ project: { ...project, work: { kind: 'construction' } } })).toBe(
+      'Ouvre dans 4 mois',
+    );
+    expect(status({ condition: 0.2 })).toBe('À rénover');
+    const { policies } = createTestHotel();
+    const seasonal = { destinationId: 'santorini', policies: { ...policies, isClosedOffSeason: true } };
+    expect(status(seasonal)).toBe('Fermé hors saison');
+    expect(describeStatus(createTestHotel(seasonal), 7)).toBeNull();
+  });
+
+  it('regroupe les mois qui se suivent, même à cheval sur deux années', () => {
+    expect(describeMonths([0, 1, 2, 10, 11])).toBe('nov. à mars');
+    expect(describeMonths([0, 1])).toBe('janv., févr.');
+    expect(describeMonths([3])).toBe('avr.');
+    expect(describeMonths([1, 6, 7, 8])).toBe('févr., juil. à sept.');
+    expect(describeMonths(Array.from({ length: 12 }, (_, month) => month))).toBe('toute l’année');
+    expect(describeMonths([])).toBe('');
+  });
+
+  it('résume la conjoncture et la mode', () => {
+    expect([1.02, 0.95, 0.9, 0.78].map(describeTourism)).toEqual([
+      'Porteuse',
+      'Normale',
+      'En baisse',
+      'En crise',
+    ]);
+    expect([0.1, 0.05, 0, -0.05, -0.1].map(describeTrend)).toEqual([
+      'Très en vue',
+      'En vogue',
+      'Stable',
+      'Un peu délaissée',
+      'Passée de mode',
+    ]);
+  });
+
+  const neutral = createNeutralContext(1, GAME_DATA.hotels);
+
+  it('situe le taux du marché par rapport à une année ordinaire', () => {
+    const at = (marketRate: number) => describeMarketRate({ ...neutral, marketRate });
+    expect(at(0.041)).toContain('Plus haut');
+    expect(at(0.035)).toBe('Proche de la moyenne.');
+    expect(at(0.019)).toContain('Plus bas');
+  });
+
+  it('dit ce qu’une récession ferait de la dette', () => {
+    const hotel = createTestHotel({ condition: 1 });
+    const value = getHotelValue(hotel, neutral);
+    /** Groupe qui doit `share` de la valeur de son hôtel. */
+    const describe = (share: number, cash = 0) => {
+      const loan = createTestLoan(value * share);
+      const group = createTestGroup({ cash, hotels: [{ ...hotel, loan }] });
+      const { text, isRisky } = describeDebt(group, neutral);
+      return [plain(text), isRisky];
+    };
+    expect(describe(0.42)).toEqual([
+      'Une récession la porterait à 66 %, sous la limite de 75 % de la banque.',
+      false,
+    ]);
+    expect(describe(0.6)).toEqual([
+      'Une récession la porterait à 94 %, et la banque réagit dès 75 %.',
+      true,
+    ]);
+    expect(describe(0.8)).toEqual(['C’est plus que les 75 % acceptés par la banque.', true]);
+    expect(describe(0.4, value)).toEqual(['La trésorerie suffirait à tout rembourser.', false]);
+  });
+
+  describe('avertissement de la banque', () => {
+    /** Chantier : il vaut ce qu'il a coûté, donc des comptes ronds. */
+    const site: HotelProject = {
+      work: { kind: 'construction' },
+      cost: 1_000_000,
+      totalMonths: 18,
+      monthsLeft: 6,
+      closedShare: 1,
+    };
+    const createSite = (name: string, borrowed: number): Hotel =>
+      createTestHotel({ id: name, name, project: site, loan: createTestLoan(borrowed) });
+    const warn = (hotels: Hotel[], cash: number, monthsOverLimit = 1) => {
+      const group = createTestGroup({ cash, hotels, monthsOverLimit });
+      const warning = describeBankWarning(group, neutral);
+      return warning && [warning.title, plain(warning.text)];
+    };
+
+    it('se tait tant que tout va bien', () => {
+      expect(warn([createTestHotel()], 0)).toBeNull();
+      expect(warn([createSite('Le Ponton', 740_000)], 0)).toBeNull();
+      expect(warn([], 5_000)).toBeNull();
+    });
+
+    it('explique ce que coûte un découvert encore accepté', () => {
+      const hotels = [createTestHotel()];
+      const limit = getGroupOverdraftLimit(createTestGroup({ hotels }), neutral);
+      expect(warn(hotels, -1_000)).toEqual([
+        'Le groupe est à découvert',
+        `La banque facture 9 % d’intérêts par an et accepte jusqu’à ${plain(formatShortEuros(limit))} de découvert. Au-delà, elle finira par vendre un hôtel.`,
+      ]);
+    });
+
+    it('annonce le délai, la somme à apporter et, le dernier mois, l’hôtel menacé', () => {
+      const hotels = [createSite('Le Ponton', 700_000), createSite('Hôtel Canut', 900_000)];
+      const text = (sale: string) =>
+        `Elle atteint 79 % de la valeur de tes hôtels, et la banque n’en accepte que 75 %. Si rien ne change, elle vendra ${sale}, 20 % sous son prix. Seul un apport de 80 000 € la rassurerait.`;
+      expect([0, 1, 2, 3].map((months) => warn(hotels, 20_000, months)?.[1])).toEqual([
+        text('un de tes hôtels dans 3 mois'),
+        text('un de tes hôtels dans 2 mois'),
+        text('Le Ponton le mois prochain'),
+        text('Le Ponton le mois prochain'),
+      ]);
+      expect(warn(hotels, 20_000)?.[0]).toBe('La banque s’inquiète de ta dette');
+    });
+
+    it('prévient quand la fin du groupe est proche', () => {
+      expect(warn([createSite('Le Ponton', 800_000)], 0)?.[1]).toBe(
+        'Elle atteint 80 % de la valeur de tes hôtels, et la banque n’en accepte que 75 %. Si rien ne change, elle vendra Le Ponton dans 2 mois, 20 % sous son prix. Ce serait la fin du groupe. Seul un apport de 50 000 € la rassurerait.',
+      );
+      const both = [createSite('Le Ponton', 900_000), createSite('Hôtel Canut', 900_000)];
+      expect(warn(both, 0)?.[1]).toContain(
+        'elle vendra tous tes hôtels dans 2 mois, 20 % sous leur prix. Ce serait la fin du groupe. Seul un apport de 300 000 €',
+      );
+    });
+
+    it('propose de vendre soi-même quand cela peut suffire', () => {
+      const hotels = [createTestHotel({ name: 'Hôtel Canut' })];
+      const limit = getGroupOverdraftLimit(createTestGroup({ hotels }), neutral);
+      const [title, text] = warn(hotels, -limit - 12_345)!;
+      expect(title).toBe('La banque perd patience');
+      expect(text).toBe(
+        `Le découvert dépasse les ${plain(formatShortEuros(limit))} autorisés. Si rien ne change, elle vendra l’Hôtel Canut dans 2 mois, 20 % sous son prix. Apporte 12 345 €, ou vends un hôtel toi-même.`,
+      );
+    });
+  });
+});
+
+describe('messages', () => {
+  it('explique chaque refus en français, par une phrase complète', () => {
+    for (const [error, message] of Object.entries(ERROR_MESSAGES)) {
+      expect(message, error).toMatch(/^[A-ZÀÉÊ].*\.$/);
+    }
+  });
+
+  it('mesure l’avancement des conditions hôtelières sans arrondir vers le haut', () => {
+    const describe = (metric: 'hotelCount' | 'hotelRoomCount' | 'hotelRating', required: number, current: number) => {
+      const { label, progress } = describeRequirement({ metric, required, current, met: false });
+      return [label, progress].map(plain);
+    };
+    expect(describe('hotelCount', 10, 3)).toEqual(['Diriger 10 hôtels', '3 sur 10']);
+    expect(describe('hotelRoomCount', 300, 299)).toEqual(['Réunir 300 chambres', '299 sur 300']);
+    expect(describe('hotelRating', 8.5, 8.49)).toEqual(['Obtenir 8,5 de note moyenne', '8,4 sur 10']);
   });
 });

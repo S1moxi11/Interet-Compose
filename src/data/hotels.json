@@ -1,0 +1,919 @@
+{
+  "rules": {
+    "purchaseFeeRate": 0.07,
+    "saleFeeRate": 0.04,
+    "loan": {
+      "marketRate": 0.03,
+      "margin": 0.01,
+      "safeShare": 0.45,
+      "riskMargin": 0.12,
+      "maxShare": 0.7,
+      "minCoverage": 1.4,
+      "maxDebtShare": 0.75,
+      "durations": [180, 240],
+      "refinancingFeeRate": 0.01
+    },
+    "overdraftAnnualRate": 0.09,
+    "overdraftRevenueMonths": 0.5,
+    "bankPatienceMonths": 3,
+    "forcedSaleDiscount": 0.2,
+    "annualDepreciationRate": 0.04,
+    "audit": { "baseCost": 1500, "costPerRoom": 90 },
+    "construction": { "months": 18, "unlockLevel": 6, "roomRange": [10, 120] },
+    "headquartersLevel": 6,
+    "hiringBonusMonths": 3,
+    "standardPolicies": {
+      "prices": { "low": 0.95, "mid": 1, "high": 1.1 },
+      "isClosedOffSeason": false,
+      "serviceId": "standard",
+      "upkeepId": "standard",
+      "channelId": "mixed"
+    }
+  },
+  "categories": [
+    {
+      "stars": 2,
+      "name": "2 étoiles",
+      "unlockLevel": 5,
+      "nightPrice": 68,
+      "priceSensitivity": 2.3,
+      "ratingWeight": 0.28,
+      "costPerNight": 10,
+      "staffPerRoom": 0.17,
+      "monthlySalary": 2850,
+      "monthlyFixedCost": 150,
+      "monthlyUpkeep": 60,
+      "ratingOffset": 0.2,
+      "renovationCost": 9000,
+      "upgradeCost": 0,
+      "upgradeMonths": 0,
+      "constructionCost": 45000,
+      "equipmentFactor": 0.7,
+      "minAmenities": 0,
+      "minRating": 0,
+      "roomRange": [5, 26]
+    },
+    {
+      "stars": 3,
+      "name": "3 étoiles",
+      "unlockLevel": 5,
+      "nightPrice": 104,
+      "priceSensitivity": 2.1,
+      "ratingWeight": 0.33,
+      "costPerNight": 16,
+      "staffPerRoom": 0.26,
+      "monthlySalary": 2950,
+      "monthlyFixedCost": 225,
+      "monthlyUpkeep": 100,
+      "ratingOffset": 0,
+      "renovationCost": 16000,
+      "upgradeCost": 26000,
+      "upgradeMonths": 5,
+      "constructionCost": 80000,
+      "equipmentFactor": 1,
+      "minAmenities": 0,
+      "minRating": 7.2,
+      "roomRange": [10, 45]
+    },
+    {
+      "stars": 4,
+      "name": "4 étoiles",
+      "unlockLevel": 5,
+      "nightPrice": 172,
+      "priceSensitivity": 1.9,
+      "ratingWeight": 0.38,
+      "costPerNight": 29,
+      "staffPerRoom": 0.43,
+      "monthlySalary": 3150,
+      "monthlyFixedCost": 390,
+      "monthlyUpkeep": 180,
+      "ratingOffset": -0.15,
+      "renovationCost": 30000,
+      "upgradeCost": 48000,
+      "upgradeMonths": 6,
+      "constructionCost": 145000,
+      "equipmentFactor": 1.9,
+      "minAmenities": 1,
+      "minRating": 7.8,
+      "roomRange": [16, 80]
+    },
+    {
+      "stars": 5,
+      "name": "5 étoiles",
+      "unlockLevel": 6,
+      "nightPrice": 400,
+      "priceSensitivity": 1.7,
+      "ratingWeight": 0.44,
+      "costPerNight": 74,
+      "staffPerRoom": 1.0,
+      "monthlySalary": 3500,
+      "monthlyFixedCost": 900,
+      "monthlyUpkeep": 420,
+      "ratingOffset": -0.3,
+      "renovationCost": 75000,
+      "upgradeCost": 200000,
+      "upgradeMonths": 8,
+      "constructionCost": 380000,
+      "equipmentFactor": 4.5,
+      "minAmenities": 3,
+      "minRating": 8.4,
+      "roomRange": [24, 110]
+    },
+    {
+      "stars": 6,
+      "name": "Palace",
+      "unlockLevel": 7,
+      "nightPrice": 1150,
+      "priceSensitivity": 1.5,
+      "ratingWeight": 0.5,
+      "costPerNight": 215,
+      "staffPerRoom": 2.6,
+      "monthlySalary": 4000,
+      "monthlyFixedCost": 2700,
+      "monthlyUpkeep": 1200,
+      "ratingOffset": -0.4,
+      "renovationCost": 160000,
+      "upgradeCost": 720000,
+      "upgradeMonths": 12,
+      "constructionCost": 1200000,
+      "equipmentFactor": 13,
+      "minAmenities": 5,
+      "minRating": 9,
+      "roomRange": [40, 140]
+    }
+  ],
+  "destinations": [
+    {
+      "id": "strasbourg",
+      "name": "Strasbourg",
+      "description": "Une ville active toute l’année, et des hôtels pleins à craquer pendant les marchés de Noël.",
+      "unlockLevel": 5,
+      "priceFactor": 0.95,
+      "costFactor": 0.97,
+      "wallsFactor": 0.9,
+      "season": [0.65, 0.7, 0.8, 0.95, 1.05, 1.05, 1, 1, 1, 0.95, 1.05, 1.8],
+      "cycleSensitivity": 0.9,
+      "valuationMultiple": 8,
+      "appeal": [1.05, 1.05, 0.95, 0.7, 0],
+      "affinities": {
+        "classic": 0.06,
+        "design": 0.03,
+        "nature": -0.05,
+        "business": 0.05,
+        "restaurant": 0.035,
+        "bar": 0.02,
+        "spa": 0.02,
+        "pool": -0.015,
+        "meeting": 0.035
+      },
+      "hotelNames": [
+        "Les Trois Cigognes",
+        "La Cour des Tanneurs",
+        "Hôtel du Vieux Quai",
+        "Maison Eberlin",
+        "Le Relais du Batelier",
+        "Hôtel des Pignons",
+        "L’Horloge"
+      ]
+    },
+    {
+      "id": "lyon",
+      "name": "Lyon",
+      "description": "Congrès, gastronomie et affaires : la demande est régulière, mais elle suit l’économie de près.",
+      "unlockLevel": 5,
+      "priceFactor": 1,
+      "costFactor": 1,
+      "wallsFactor": 1,
+      "season": [0.9, 0.95, 1.05, 1.05, 1.05, 1.15, 0.9, 0.7, 1.15, 1.1, 1.05, 0.95],
+      "cycleSensitivity": 1.4,
+      "valuationMultiple": 8.8,
+      "appeal": [1, 1.05, 1.05, 0.8, 0],
+      "affinities": {
+        "classic": 0.02,
+        "design": 0.06,
+        "nature": -0.06,
+        "wellness": -0.02,
+        "business": 0.09,
+        "restaurant": 0.05,
+        "bar": 0.04,
+        "spa": 0.005,
+        "meeting": 0.07,
+        "kids": -0.015
+      },
+      "hotelNames": [
+        "La Maison des Soyeux",
+        "Hôtel des Deux Fleuves",
+        "Le Belvédère des Pentes",
+        "L’Imprimerie",
+        "Hôtel Canut",
+        "Le Quai Rambert",
+        "Hôtel des Passages"
+      ]
+    },
+    {
+      "id": "la-rochelle",
+      "name": "La Rochelle",
+      "description": "Tout se joue entre juin et septembre. L’hiver, le port est magnifique, et les chambres sont vides.",
+      "unlockLevel": 5,
+      "priceFactor": 1.05,
+      "costFactor": 1,
+      "wallsFactor": 1.05,
+      "season": [0.4, 0.5, 0.65, 0.95, 1.1, 1.3, 1.9, 2.1, 1.2, 0.8, 0.55, 0.55],
+      "cycleSensitivity": 0.8,
+      "valuationMultiple": 8.3,
+      "appeal": [1.1, 1.1, 1, 0.75, 0],
+      "affinities": {
+        "classic": 0.03,
+        "design": 0.03,
+        "nature": 0.04,
+        "wellness": 0.05,
+        "business": -0.06,
+        "restaurant": 0.035,
+        "bar": 0.03,
+        "spa": 0.035,
+        "pool": 0.065,
+        "meeting": 0.005,
+        "kids": 0.05
+      },
+      "hotelNames": [
+        "Hôtel du Phare Blanc",
+        "Les Pins du Large",
+        "La Maison des Armateurs",
+        "Hôtel des Deux Tours",
+        "Le Ponton",
+        "Villa Aunis",
+        "Au Vent d’Ouest"
+      ]
+    },
+    {
+      "id": "annecy",
+      "name": "Annecy",
+      "description": "Le lac l’été, la neige à deux pas l’hiver : deux saisons pour un seul hôtel, et des murs qui se paient cher.",
+      "unlockLevel": 5,
+      "priceFactor": 1.15,
+      "costFactor": 1.08,
+      "wallsFactor": 1.3,
+      "season": [0.85, 0.95, 0.75, 0.7, 0.95, 1.15, 1.65, 1.7, 1.1, 0.75, 0.5, 0.95],
+      "cycleSensitivity": 0.9,
+      "valuationMultiple": 10,
+      "appeal": [0.95, 1.05, 1.1, 1.05, 0.6],
+      "affinities": {
+        "classic": 0.02,
+        "design": 0.02,
+        "nature": 0.09,
+        "wellness": 0.07,
+        "business": -0.04,
+        "restaurant": 0.035,
+        "bar": 0.02,
+        "spa": 0.065,
+        "pool": 0.035,
+        "meeting": 0.02,
+        "kids": 0.035
+      },
+      "hotelNames": [
+        "Hôtel des Roselières",
+        "La Rive Claire",
+        "Villa des Cygnes",
+        "Le Chalet du Thiou",
+        "Hôtel du Vieux Canal",
+        "Les Balcons du Lac",
+        "Le Pavillon Bleu"
+      ]
+    },
+    {
+      "id": "perigord",
+      "name": "Périgord",
+      "description": "Châteaux, marchés et pierres blondes. Les murs sont abordables, la saison est courte.",
+      "unlockLevel": 5,
+      "priceFactor": 0.88,
+      "costFactor": 0.9,
+      "wallsFactor": 0.7,
+      "season": [0.35, 0.4, 0.6, 1, 1.2, 1.3, 1.8, 2, 1.3, 0.95, 0.55, 0.55],
+      "cycleSensitivity": 0.7,
+      "valuationMultiple": 7.2,
+      "appeal": [1.1, 1.05, 0.95, 0.7, 0],
+      "affinities": {
+        "classic": 0.06,
+        "design": -0.03,
+        "nature": 0.09,
+        "wellness": 0.05,
+        "business": -0.08,
+        "restaurant": 0.065,
+        "bar": 0.005,
+        "spa": 0.035,
+        "pool": 0.07,
+        "meeting": 0.02,
+        "kids": 0.035
+      },
+      "hotelNames": [
+        "L’Auberge des Noyers",
+        "Le Moulin des Truffières",
+        "Hôtel des Gabares",
+        "La Bastide Dorée",
+        "Le Clos des Châtaigniers",
+        "Les Pierres Blondes",
+        "Le Relais de la Vézère"
+      ]
+    },
+    {
+      "id": "paris",
+      "name": "Paris",
+      "description": "Toujours demandée, jamais bon marché. Les clients viennent toute l’année et comparent tout.",
+      "unlockLevel": 6,
+      "priceFactor": 1.55,
+      "costFactor": 1.5,
+      "wallsFactor": 2.2,
+      "season": [0.75, 0.8, 1, 1.05, 1.1, 1.2, 1.05, 0.85, 1.15, 1.15, 0.9, 1],
+      "cycleSensitivity": 1.1,
+      "valuationMultiple": 14,
+      "appeal": [1.15, 1.2, 1.2, 1.15, 1.05],
+      "affinities": {
+        "classic": 0.08,
+        "design": 0.08,
+        "nature": -0.05,
+        "wellness": 0.01,
+        "business": 0.04,
+        "restaurant": 0.035,
+        "bar": 0.065,
+        "spa": 0.03,
+        "pool": 0.02,
+        "meeting": 0.035,
+        "kids": -0.015
+      },
+      "hotelNames": [
+        "Hôtel des Quatre Platanes",
+        "Le Petit Faubourg",
+        "Hôtel Séverine",
+        "La Verrière",
+        "Hôtel du Passage Doré",
+        "Maison Royer",
+        "Le Pavillon des Arts"
+      ]
+    },
+    {
+      "id": "nice",
+      "name": "Nice",
+      "description": "La Riviera attire une clientèle aisée de mai à octobre. Une piscine y vaut de l’or.",
+      "unlockLevel": 6,
+      "priceFactor": 1.35,
+      "costFactor": 1.32,
+      "wallsFactor": 1.7,
+      "season": [0.5, 0.65, 0.75, 1, 1.25, 1.35, 1.55, 1.65, 1.25, 0.95, 0.55, 0.55],
+      "cycleSensitivity": 1,
+      "valuationMultiple": 12.5,
+      "appeal": [1, 1.1, 1.15, 1.15, 1],
+      "affinities": {
+        "classic": 0.06,
+        "design": 0.07,
+        "nature": -0.03,
+        "wellness": 0.05,
+        "business": -0.02,
+        "restaurant": 0.04,
+        "bar": 0.055,
+        "spa": 0.035,
+        "pool": 0.09,
+        "meeting": 0.035,
+        "kids": 0.02
+      },
+      "hotelNames": [
+        "Villa Mimosa",
+        "Hôtel des Palmiers d’Or",
+        "La Corniche",
+        "Le Cap Lumière",
+        "Hôtel Riviera Blanche",
+        "Les Terrasses du Port",
+        "Villa des Orangers"
+      ]
+    },
+    {
+      "id": "megeve",
+      "name": "Megève",
+      "description": "Les mois de neige font l’année. Le contrepoids idéal d’un hôtel de bord de mer.",
+      "unlockLevel": 6,
+      "priceFactor": 1.6,
+      "costFactor": 1.5,
+      "wallsFactor": 2,
+      "season": [1.9, 2.1, 1.5, 0.6, 0.3, 0.6, 1.1, 1.25, 0.6, 0.35, 0.3, 1.4],
+      "cycleSensitivity": 1.1,
+      "valuationMultiple": 12,
+      "appeal": [0.8, 1, 1.15, 1.2, 1.1],
+      "affinities": {
+        "classic": 0.05,
+        "design": 0.02,
+        "nature": 0.09,
+        "wellness": 0.08,
+        "business": -0.07,
+        "restaurant": 0.055,
+        "bar": 0.035,
+        "spa": 0.09,
+        "pool": 0.03,
+        "meeting": 0.015,
+        "kids": 0.065
+      },
+      "hotelNames": [
+        "Le Chalet des Mélèzes",
+        "Hôtel du Grand Tétras",
+        "Les Sapins Bleus",
+        "L’Edelweiss",
+        "Le Refuge du Mont-Clair",
+        "La Ferme de Joséphine",
+        "Hôtel des Cimes"
+      ]
+    },
+    {
+      "id": "lisbon",
+      "name": "Lisbonne",
+      "description": "Une capitale au soleil : salaires plus doux, longue saison et voyageurs de toute l’Europe.",
+      "unlockLevel": 7,
+      "priceFactor": 1.15,
+      "costFactor": 1.02,
+      "wallsFactor": 1.25,
+      "season": [0.6, 0.7, 0.9, 1.1, 1.2, 1.25, 1.2, 1.25, 1.25, 1.1, 0.75, 0.7],
+      "cycleSensitivity": 1.1,
+      "valuationMultiple": 11,
+      "appeal": [1.1, 1.15, 1.15, 1, 0.8],
+      "affinities": {
+        "classic": 0.04,
+        "design": 0.09,
+        "nature": -0.02,
+        "wellness": 0.02,
+        "business": 0.02,
+        "restaurant": 0.035,
+        "bar": 0.085,
+        "spa": 0.02,
+        "pool": 0.05,
+        "meeting": 0.035
+      },
+      "hotelNames": [
+        "Casa do Miradouro",
+        "Hotel dos Azulejos",
+        "Palácio da Graça",
+        "Casa das Andorinhas",
+        "Hotel do Elétrico",
+        "Alfama Azul",
+        "Quinta do Tejo"
+      ]
+    },
+    {
+      "id": "marrakech",
+      "name": "Marrakech",
+      "description": "Riads et jardins. La haute saison tombe au printemps et en hiver, quand l’Europe a froid.",
+      "unlockLevel": 7,
+      "priceFactor": 1,
+      "costFactor": 0.88,
+      "wallsFactor": 1,
+      "season": [1.05, 1.15, 1.35, 1.4, 1.1, 0.6, 0.5, 0.55, 0.8, 1.3, 1.1, 1.1],
+      "cycleSensitivity": 1.4,
+      "valuationMultiple": 9.5,
+      "appeal": [0.9, 1, 1.1, 1.15, 1.1],
+      "affinities": {
+        "classic": 0.09,
+        "design": 0.02,
+        "nature": 0.04,
+        "wellness": 0.1,
+        "business": -0.05,
+        "restaurant": 0.035,
+        "bar": 0.02,
+        "spa": 0.085,
+        "pool": 0.09,
+        "meeting": 0.015,
+        "kids": 0.015
+      },
+      "hotelNames": [
+        "Riad des Orangers",
+        "Riad Zellige",
+        "Le Jardin d’Ambre",
+        "Dar Yasmine",
+        "Les Remparts Roses",
+        "Riad des Hirondelles",
+        "La Palmeraie Dorée"
+      ]
+    },
+    {
+      "id": "santorini",
+      "name": "Santorin",
+      "description": "Des prix vertigineux l’été, une île endormie l’hiver. Sais-tu fermer au bon moment ?",
+      "unlockLevel": 7,
+      "priceFactor": 1.5,
+      "costFactor": 1.35,
+      "wallsFactor": 1.6,
+      "season": [0.1, 0.1, 0.25, 0.9, 1.5, 1.9, 2.2, 2.3, 1.7, 0.8, 0.15, 0.1],
+      "cycleSensitivity": 1.2,
+      "valuationMultiple": 10.5,
+      "appeal": [0.9, 1.05, 1.2, 1.25, 1.05],
+      "affinities": {
+        "classic": 0.02,
+        "design": 0.1,
+        "nature": 0.03,
+        "wellness": 0.07,
+        "business": -0.12,
+        "restaurant": 0.035,
+        "bar": 0.065,
+        "spa": 0.035,
+        "pool": 0.09,
+        "meeting": -0.02,
+        "kids": -0.03
+      },
+      "hotelNames": [
+        "Blue Caldera",
+        "Aspro Suites",
+        "Villa Thalassa",
+        "Les Dômes Bleus",
+        "Anemos",
+        "Hôtel Selene",
+        "Petra"
+      ]
+    },
+    {
+      "id": "kyoto",
+      "name": "Kyoto",
+      "description": "Les cerisiers en avril, les érables en novembre : deux pointes de saison et des clients exigeants.",
+      "unlockLevel": 7,
+      "priceFactor": 1.35,
+      "costFactor": 1.3,
+      "wallsFactor": 1.7,
+      "season": [0.6, 0.7, 1.3, 1.75, 1.15, 0.7, 0.75, 0.7, 0.75, 1.2, 1.65, 0.75],
+      "cycleSensitivity": 0.8,
+      "valuationMultiple": 13,
+      "appeal": [1, 1.1, 1.15, 1.15, 1.05],
+      "affinities": {
+        "classic": 0.1,
+        "design": 0.03,
+        "nature": 0.08,
+        "wellness": 0.08,
+        "business": -0.04,
+        "restaurant": 0.065,
+        "bar": 0.015,
+        "spa": 0.075,
+        "pool": -0.015,
+        "meeting": 0.015,
+        "kids": -0.02
+      },
+      "hotelNames": [
+        "Ryokan Momiji",
+        "Hanamachi",
+        "Maison Kamo",
+        "Le Pavillon des Érables",
+        "Ryokan Tsuki",
+        "Shirakawa",
+        "Le Jardin de Mousse"
+      ]
+    }
+  ],
+  "styles": [
+    {
+      "id": "classic",
+      "name": "Grand classique",
+      "description": "Bois, velours et laiton. Il ne se démode pas et s’use moins vite.",
+      "demandRate": 0,
+      "wearRate": -0.18,
+      "fixedCostRate": 0,
+      "lowSeasonLift": 0,
+      "highSeasonLoss": 0
+    },
+    {
+      "id": "design",
+      "name": "Design contemporain",
+      "description": "Les photos font le tour des réseaux. Mais la mode passe vite, et l’usure se voit.",
+      "demandRate": 0.07,
+      "wearRate": 0.22,
+      "fixedCostRate": 0,
+      "lowSeasonLift": 0,
+      "highSeasonLoss": 0
+    },
+    {
+      "id": "nature",
+      "name": "Refuge nature",
+      "description": "Matériaux bruts et énergie sobre : les charges baissent d’un quart.",
+      "demandRate": 0,
+      "wearRate": 0,
+      "fixedCostRate": -0.25,
+      "lowSeasonLift": 0,
+      "highSeasonLoss": 0
+    },
+    {
+      "id": "wellness",
+      "name": "Maison bien-être",
+      "description": "On y vient aussi en novembre : les mois creux se remplissent mieux.",
+      "demandRate": 0,
+      "wearRate": 0,
+      "fixedCostRate": 0.08,
+      "lowSeasonLift": 0.25,
+      "highSeasonLoss": 0
+    },
+    {
+      "id": "business",
+      "name": "Adresse d’affaires",
+      "description": "Bureaux, silence et arrivée tardive. Une clientèle régulière, moins de vacanciers en été.",
+      "demandRate": 0.02,
+      "wearRate": 0,
+      "fixedCostRate": 0,
+      "lowSeasonLift": 0.35,
+      "highSeasonLoss": 0.12
+    }
+  ],
+  "amenities": [
+    {
+      "id": "restaurant",
+      "name": "Restaurant",
+      "description": "Il rapporte peu par lui-même, mais il fait parler de l’hôtel.",
+      "baseCost": 60000,
+      "costPerRoom": 5600,
+      "months": 4,
+      "revenueShare": 0.26,
+      "margin": 0.1,
+      "monthlyCost": 0,
+      "rating": 0.12,
+      "lowSeasonLift": 0
+    },
+    {
+      "id": "bar",
+      "name": "Bar et terrasse",
+      "description": "Des marges confortables, surtout en ville.",
+      "baseCost": 50000,
+      "costPerRoom": 4300,
+      "months": 3,
+      "revenueShare": 0.07,
+      "margin": 0.35,
+      "monthlyCost": 0,
+      "rating": 0.06,
+      "lowSeasonLift": 0
+    },
+    {
+      "id": "spa",
+      "name": "Spa",
+      "description": "Il attire des clients hors saison et justifie des prix plus élevés.",
+      "baseCost": 90000,
+      "costPerRoom": 7200,
+      "months": 5,
+      "revenueShare": 0.09,
+      "margin": 0.35,
+      "monthlyCost": 25,
+      "rating": 0.12,
+      "lowSeasonLift": 0.15
+    },
+    {
+      "id": "pool",
+      "name": "Piscine",
+      "description": "Décisive au soleil, inutile ailleurs.",
+      "baseCost": 60000,
+      "costPerRoom": 2000,
+      "months": 4,
+      "revenueShare": 0,
+      "margin": 0,
+      "monthlyCost": 30,
+      "rating": 0.08,
+      "lowSeasonLift": 0
+    },
+    {
+      "id": "meeting",
+      "name": "Salons de séminaire",
+      "description": "Les entreprises remplissent les semaines creuses.",
+      "baseCost": 65000,
+      "costPerRoom": 5800,
+      "months": 3,
+      "revenueShare": 0.05,
+      "margin": 0.4,
+      "monthlyCost": 0,
+      "rating": 0.02,
+      "lowSeasonLift": 0.15
+    },
+    {
+      "id": "kids",
+      "name": "Club enfants",
+      "description": "Les familles réservent tôt et reviennent. Les couples, moins.",
+      "baseCost": 12000,
+      "costPerRoom": 1100,
+      "months": 2,
+      "revenueShare": 0,
+      "margin": 0,
+      "monthlyCost": 28,
+      "rating": 0.05,
+      "lowSeasonLift": 0
+    }
+  ],
+  "services": [
+    {
+      "id": "lean",
+      "name": "Équipe réduite",
+      "description": "Le strict nécessaire. Les clients le sentent.",
+      "staffFactor": 0.82,
+      "rating": 0.5
+    },
+    {
+      "id": "standard",
+      "name": "Équipe standard",
+      "description": "Un accueil correct, sans surprise.",
+      "staffFactor": 1,
+      "rating": 1.2
+    },
+    {
+      "id": "attentive",
+      "name": "Service soigné",
+      "description": "On retient les prénoms et les habitudes.",
+      "staffFactor": 1.15,
+      "rating": 1.8
+    },
+    {
+      "id": "exceptional",
+      "name": "Service d’exception",
+      "description": "Chaque client a l’impression d’être le seul.",
+      "staffFactor": 1.34,
+      "rating": 2.35
+    }
+  ],
+  "upkeeps": [
+    {
+      "id": "minimal",
+      "name": "Réparer au besoin",
+      "description": "Moitié moins cher, mais l’hôtel vieillit vite.",
+      "costFactor": 0.5,
+      "wearFactor": 1.6
+    },
+    {
+      "id": "standard",
+      "name": "Entretien régulier",
+      "description": "L’hôtel vieillit à un rythme normal.",
+      "costFactor": 1,
+      "wearFactor": 1
+    },
+    {
+      "id": "careful",
+      "name": "Entretien préventif",
+      "description": "Plus cher chaque mois, mais les grands travaux s’espacent.",
+      "costFactor": 1.5,
+      "wearFactor": 0.6
+    }
+  ],
+  "channels": [
+    {
+      "id": "platforms",
+      "name": "Plateformes",
+      "description": "Le plus de clients, et 17 % de commissions.",
+      "commissionRate": 0.17,
+      "demandRate": 0.24,
+      "brandDemandRate": 0
+    },
+    {
+      "id": "mixed",
+      "name": "Mixte",
+      "description": "La moitié des réservations passe par ton site.",
+      "commissionRate": 0.09,
+      "demandRate": 0,
+      "brandDemandRate": 0.08
+    },
+    {
+      "id": "direct",
+      "name": "Vente directe",
+      "description": "Presque pas de commissions. Il faut déjà être connu.",
+      "commissionRate": 0.04,
+      "demandRate": -0.18,
+      "brandDemandRate": 0.28
+    }
+  ],
+  "talents": [
+    {
+      "id": "revenue",
+      "name": "Inès Carvalho",
+      "role": "Directrice des revenus",
+      "description": "Fixe chaque mois le meilleur prix de chaque hôtel, à ta place, et attire 4 % de clients en plus.",
+      "annualCost": 26000,
+      "revenueShare": 0.006,
+      "effects": { "hasDynamicPricing": true, "demandRate": 0.04 }
+    },
+    {
+      "id": "works",
+      "name": "Marc Delattre",
+      "role": "Directeur des travaux",
+      "description": "Chantiers 12 % moins chers et un quart plus courts.",
+      "annualCost": 42000,
+      "revenueShare": 0.001,
+      "effects": { "projectCostRate": -0.12, "projectDurationRate": -0.25 }
+    },
+    {
+      "id": "housekeeping",
+      "name": "Fatou Diallo",
+      "role": "Gouvernante générale",
+      "description": "+0,2 point sur la note de chaque hôtel, et une usure ralentie de 15 %.",
+      "annualCost": 22000,
+      "revenueShare": 0.012,
+      "effects": { "rating": 0.2, "wearRate": -0.15 }
+    },
+    {
+      "id": "chef",
+      "name": "Kenji Morel",
+      "role": "Chef exécutif",
+      "description": "Dans chaque hôtel avec restaurant : 9 points de marge et +0,15 point de note.",
+      "annualCost": 30000,
+      "revenueShare": 0.011,
+      "effects": { "restaurantMargin": 0.09, "restaurantRating": 0.15 }
+    },
+    {
+      "id": "brand",
+      "name": "Clara Benedetti",
+      "role": "Directrice de la marque",
+      "description": "+15 points de notoriété pour le groupe : la vente directe devient rentable plus tôt.",
+      "annualCost": 30000,
+      "revenueShare": 0.008,
+      "effects": { "brand": 0.15 }
+    },
+    {
+      "id": "finance",
+      "name": "Paul Okafor",
+      "role": "Directeur financier",
+      "description": "Crédits à 0,5 point de moins, et la banque accepte 5 points de dette de plus.",
+      "annualCost": 55000,
+      "revenueShare": 0.002,
+      "effects": { "loanRate": -0.005, "loanShare": 0.05 }
+    }
+  ],
+  "sellers": [
+    {
+      "id": "retirement",
+      "story": "Après trente ans derrière le comptoir, les propriétaires partent à la retraite. Ils cherchent quelqu’un qui aimera la maison.",
+      "weight": 4,
+      "priceFactor": 1,
+      "eagerness": 0.5,
+      "conditionRange": [0.35, 0.75]
+    },
+    {
+      "id": "heirs",
+      "story": "Trois héritiers se partagent l’hôtel et ne s’entendent sur rien, sauf sur l’envie de vendre vite.",
+      "weight": 3,
+      "priceFactor": 0.97,
+      "eagerness": 0.85,
+      "conditionRange": [0.3, 0.7]
+    },
+    {
+      "id": "court",
+      "story": "L’exploitant a fait faillite. Le tribunal vend l’hôtel en l’état, à prix bas et sans discussion.",
+      "weight": 2,
+      "priceFactor": 0.85,
+      "eagerness": 0.05,
+      "conditionRange": [0.12, 0.4]
+    },
+    {
+      "id": "fund",
+      "story": "Un fonds d’investissement vend pour financer un autre projet. Le dossier est impeccable, le prix aussi.",
+      "weight": 2,
+      "priceFactor": 1.07,
+      "eagerness": 0.2,
+      "conditionRange": [0.75, 0.95],
+      "minStars": 3
+    },
+    {
+      "id": "exhausted",
+      "story": "La gérante est à bout de forces. L’entretien attend depuis deux ans et les avis s’en ressentent.",
+      "weight": 3,
+      "priceFactor": 0.94,
+      "eagerness": 0.7,
+      "conditionRange": [0.15, 0.45]
+    },
+    {
+      "id": "chain",
+      "story": "Une chaîne se sépare de ses petites adresses, trop éloignées de ses standards.",
+      "weight": 2,
+      "priceFactor": 0.98,
+      "eagerness": 0.45,
+      "conditionRange": [0.5, 0.85],
+      "minStars": 3
+    },
+    {
+      "id": "separation",
+      "story": "Le couple qui tenait l’hôtel se sépare. Chacun veut sa part avant la fin de l’année.",
+      "weight": 2,
+      "priceFactor": 0.95,
+      "eagerness": 0.8,
+      "conditionRange": [0.4, 0.8]
+    },
+    {
+      "id": "enthusiast",
+      "story": "Une passionnée l’a refait à neuf il y a deux ans. Elle veut maintenant voyager.",
+      "weight": 2,
+      "priceFactor": 1.08,
+      "eagerness": 0.35,
+      "conditionRange": [0.85, 1]
+    },
+    {
+      "id": "patient",
+      "story": "Le propriétaire n’est pas pressé. Il a fixé son prix et attend l’acheteur qui l’acceptera.",
+      "weight": 2,
+      "priceFactor": 1.12,
+      "eagerness": 0.1,
+      "conditionRange": [0.5, 0.85]
+    }
+  ],
+  "rivals": [
+    { "name": "Les Relais du Marais", "rooms": 45, "annualGrowth": 0.01 },
+    { "name": "Hôtels Montclar", "rooms": 85, "annualGrowth": 0.012 },
+    { "name": "Maison Delorme", "rooms": 130, "annualGrowth": 0.01 },
+    { "name": "Groupe Rivage", "rooms": 190, "annualGrowth": 0.015 },
+    { "name": "Belles Adresses", "rooms": 270, "annualGrowth": 0.01 },
+    { "name": "Sommets & Vallées", "rooms": 370, "annualGrowth": 0.012 },
+    { "name": "Lumen Hôtels", "rooms": 500, "annualGrowth": 0.015 },
+    { "name": "Groupe Castellane", "rooms": 680, "annualGrowth": 0.01 },
+    { "name": "Horizon Resorts", "rooms": 900, "annualGrowth": 0.012 },
+    { "name": "Atlantide", "rooms": 1200, "annualGrowth": 0.01 },
+    { "name": "Impérial & Cie", "rooms": 1600, "annualGrowth": 0.01 }
+  ]
+}

@@ -39,6 +39,7 @@ function OwnedBusiness({ business, asset, game }: OwnedBusinessProps) {
   const expectedProfit = getExpectedProfit(business, asset);
   const gain = getBusinessValue(business, asset) - business.costBasis;
   const launchMonthsLeft = Math.max(0, asset.rampUpMonths - business.monthsActive);
+  const preview = sellBusiness(game, business.id);
 
   return (
     <>
@@ -59,12 +60,11 @@ function OwnedBusiness({ business, asset, game }: OwnedBusinessProps) {
       />
       <p className="mt-3 text-sm">
         {launchMonthsLeft > 0
-          ? `Lancement en cours : encore ${launchMonthsLeft} mois avant le rythme de croisière.`
+          ? `Lancement en cours\u00a0: encore ${launchMonthsLeft} mois avant le rythme de croisière.`
           : `Activité lancée depuis ${business.monthsActive} mois.`}
       </p>
       <SaleConfirmation
-        cash={game.cash}
-        preview={sellBusiness(game, business.id)}
+        proceeds={preview.ok ? preview.state.cash - game.cash : null}
         deductions="frais de cession et impôt sur le gain"
         keepLabel="Garder l’entreprise"
         onConfirm={() => resellBusiness(business.id)}
@@ -111,7 +111,7 @@ function LaunchForm({ asset, game }: { asset: BusinessAsset; game: GameState }) 
             bien moins que ta mise.
           </p>
           <p>
-            Garde quelques milliers d’euros de côté : une entreprise à court d’argent te met à
+            Garde quelques milliers d’euros de côté&nbsp;: une entreprise à court d’argent te met à
             découvert. Si elle ferme, tu perds ta mise, mais rien de plus.
           </p>
           {!preview.ok && (

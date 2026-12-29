@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { formatEuros } from '../format';
+import { formatShortEuros } from '../format';
 import { AnimatedNumber } from './AnimatedNumber';
 import { Sparkline } from './Chart';
 
@@ -111,7 +111,7 @@ export function AssetCard({
           {recentPrices && <Sparkline values={recentPrices} />}
           <span className="min-w-18 shrink-0 text-right tabular-nums">
             <span className={`block font-medium ${value === 0 ? 'text-ink-soft' : ''}`}>
-              <AnimatedNumber value={value} format={formatEuros} />
+              <AnimatedNumber value={value} format={formatShortEuros} />
             </span>
             {note && <span className="mt-0.5 block text-sm">{note}</span>}
           </span>

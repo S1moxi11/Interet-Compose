@@ -9,13 +9,20 @@ const VARIANTS = {
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: keyof typeof VARIANTS;
+  /** Plus étroit, pour une rangée d'options courtes. */
+  isCompact?: boolean;
 }
 
-export function Button({ variant = 'outline', className = '', ...props }: ButtonProps) {
+export function Button({
+  variant = 'outline',
+  isCompact = false,
+  className = '',
+  ...props
+}: ButtonProps) {
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-full px-5 py-2 font-medium transition duration-200 ease-soft not-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-soft/60 ${VARIANTS[variant]} ${className}`}
+      className={`min-h-11 rounded-full ${isCompact ? 'px-4 text-sm' : 'px-5'} py-2 font-medium transition duration-200 ease-soft not-disabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-soft/60 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );

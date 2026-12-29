@@ -9,8 +9,8 @@
     "monthlyIncome": 1050,
     "monthlyExpenses": 850,
     "morale": 65,
-    "bonus": "Diplôme dans 2 ans : tes revenus font plus que doubler",
-    "malus": "Le diplôme met fin aux tarifs étudiants : +520 € de dépenses par mois",
+    "bonus": "Diplôme dans 2 ans : tes revenus font plus que doubler",
+    "malus": "Le diplôme met fin aux tarifs étudiants : +520 € de dépenses par mois",
     "effects": [
       {
         "delayMonths": 24,
@@ -33,7 +33,7 @@
     "monthlyExpenses": 1220,
     "morale": 60,
     "bonus": "Revenus réguliers, que la banque compte en entier pour un crédit",
-    "malus": "Un prêt étudiant à finir : 80 € par mois pendant 3 ans",
+    "malus": "Un prêt étudiant à finir : 80 € par mois pendant 3 ans",
     "effects": [{ "durationMonths": 36, "monthlyExpenses": 80 }]
   },
   {
@@ -46,8 +46,8 @@
     "monthlyIncome": 2300,
     "monthlyExpenses": 1550,
     "morale": 60,
-    "bonus": "12 000 € d’économies pour démarrer",
-    "malus": "Revenus en dents de scie, dont la banque ne compte que 70 %",
+    "bonus": "12 000 € d’économies pour démarrer",
+    "malus": "Revenus en dents de scie, dont la banque ne compte que 70 %",
     "effects": []
   }
 ]

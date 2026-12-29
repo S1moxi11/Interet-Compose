@@ -74,13 +74,14 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
           />
         )}
         {step === 1 && (
-          <CardGroup label={STEPS[1].title}>
+          <CardGroup label={STEPS[1].title} className="lg:grid-cols-3 lg:gap-y-0">
             {GAME_DATA.profiles.map((profile) => (
               <ChoiceCard
                 key={profile.id}
                 name="profile"
                 isChecked={profile.id === profileId}
                 onCheck={() => setProfileId(profile.id)}
+                className="lg:row-span-4 lg:grid lg:grid-rows-subgrid"
               >
                 <ProfileContent profile={profile} />
               </ChoiceCard>
@@ -88,7 +89,7 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
           </CardGroup>
         )}
         {step === 2 && (
-          <CardGroup label={STEPS[2].title}>
+          <CardGroup label={STEPS[2].title} className="lg:grid-cols-2">
             {GAME_DATA.goals.map((goal) => (
               <ChoiceCard
                 key={goal.id}
@@ -224,13 +225,15 @@ function Identity({ firstName, avatarId, onNameChange, onAvatarChange }: Identit
   );
 }
 
-function CardGroup({ label, children }: { label: string; children: ReactNode }) {
+interface CardGroupProps {
+  label: string;
+  className: string;
+  children: ReactNode;
+}
+
+function CardGroup({ label, className, children }: CardGroupProps) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="mt-8 grid gap-3 sm:mt-10 lg:grid-cols-3 lg:gap-y-0"
-    >
+    <div role="radiogroup" aria-label={label} className={`mt-8 grid gap-3 sm:mt-10 ${className}`}>
       {children}
     </div>
   );
@@ -240,13 +243,16 @@ interface ChoiceCardProps {
   name: string;
   isChecked: boolean;
   onCheck: () => void;
+  /** Une sous-grille garde alignés les contenus de cartes voisines. */
+  className?: string;
   children: ReactNode;
 }
 
-/** Sur ordinateur, les cartes voisines partagent leurs lignes : leurs contenus restent alignés. */
-function ChoiceCard({ name, isChecked, onCheck, children }: ChoiceCardProps) {
+function ChoiceCard({ name, isChecked, onCheck, className = '', children }: ChoiceCardProps) {
   return (
-    <label className="flex cursor-pointer flex-col rounded-3xl border border-line bg-card p-5 lg:row-span-4 lg:grid lg:grid-rows-subgrid transition duration-200 ease-soft hover:border-ink-soft/60 has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink sm:p-6">
+    <label
+      className={`flex cursor-pointer flex-col rounded-3xl border border-line bg-card p-5 transition duration-200 ease-soft hover:border-ink-soft/60 has-checked:border-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink sm:p-6 ${className}`}
+    >
       <input type="radio" name={name} checked={isChecked} onChange={onCheck} className="sr-only" />
       {children}
     </label>

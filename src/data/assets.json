@@ -3,7 +3,7 @@
     "id": "checking-account",
     "kind": "checking",
     "name": "Compte courant",
-    "description": "Ton argent du quotidien, disponible à tout moment. Il ne rapporte rien : l’inflation grignote chaque mois ce que tu y laisses dormir.",
+    "description": "Ton argent du quotidien, disponible à tout moment. Il ne rapporte rien : l’inflation grignote chaque mois ce que tu y laisses dormir.",
     "unlockLevel": 1,
     "overdraftLimit": 800,
     "overdraftAnnualRate": 0.16
@@ -12,7 +12,7 @@
     "id": "regulated-savings",
     "kind": "savings",
     "name": "Livret réglementé",
-    "description": "Une épargne garantie, disponible et sans impôt. Son taux est modeste et les versements sont plafonnés : parfait pour ton épargne de précaution.",
+    "description": "Une épargne garantie, disponible et sans impôt. Son taux est modeste et les versements sont plafonnés : parfait pour ton épargne de précaution.",
     "unlockLevel": 1,
     "annualRate": 0.017,
     "depositCap": 22950
@@ -45,7 +45,7 @@
     "id": "rental-apartment",
     "kind": "realEstate",
     "name": "Studio à louer",
-    "description": "Achète à crédit et laisse les loyers rembourser une partie de la mensualité. Attention aux frais de notaire, aux charges et aux mois sans locataire : revendre vite coûte cher.",
+    "description": "Achète à crédit et laisse les loyers rembourser une partie de la mensualité. Attention aux frais de notaire, aux charges et aux mois sans locataire : revendre vite coûte cher.",
     "unlockLevel": 3,
     "initialPrice": 110000,
     "annualReturn": 0.02,
@@ -67,7 +67,7 @@
     "id": "crypto",
     "kind": "security",
     "name": "Cryptomonnaie",
-    "description": "Un pari plus qu’un placement : ni loyer ni bénéfice ne soutient son prix. Quelques gagnants multiplient leur mise, mais la plupart y perdent. N’y mets que ce que tu acceptes de perdre.",
+    "description": "Un pari plus qu’un placement : ni loyer ni bénéfice ne soutient son prix. Quelques gagnants multiplient leur mise, mais la plupart y perdent. N’y mets que ce que tu acceptes de perdre.",
     "unlockLevel": 4,
     "initialPrice": 1000,
     "annualReturn": -0.15,
@@ -102,5 +102,12 @@
       "annualVolatility": 0.25,
       "monthlyFailureRate": 0.007
     }
+  },
+  {
+    "id": "hotel-group",
+    "kind": "hotelGroup",
+    "name": "Groupe hôtelier",
+    "description": "Une auberge pour commencer, puis une collection d’adresses, puis des palaces. Tu fixes les prix, tu recrutes, tu rénoves, et chaque client laisse un avis.",
+    "unlockLevel": 5
   }
 ]

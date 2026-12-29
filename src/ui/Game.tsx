@@ -1,22 +1,38 @@
 import { useMemo, useState } from 'react';
-import { getHistory, getNetWorth } from '../core/engine';
+import { GAME_DATA, getHistory, getNetWorth, isBankAlarmed } from '../core/engine';
+import { isAssetUnlocked } from '../core/unlocks';
 import { useGameStore } from '../store/gameStore';
 import type { GameState } from '../types';
 import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
+import { PillTabs } from './components/PillTabs';
 import { Dashboard } from './Dashboard';
 import { EventModal, OutcomeModal } from './EventModal';
 import { formatEuros, getAge } from './format';
 import { Header } from './Header';
+import { HotelsView } from './hotels/HotelsView';
 import { LifeLog } from './LifeLog';
 import { Portfolio } from './Portfolio';
 
-type Tab = 'dashboard' | 'portfolio';
+type Tab = 'dashboard' | 'portfolio' | 'hotels';
 
-const TABS: { id: Tab; label: string }[] = [
+const FINANCE_TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Tableau de bord' },
   { id: 'portfolio', label: 'Portefeuille' },
 ];
+const HOTELS_TAB: { id: Tab; label: string } = { id: 'hotels', label: 'Hôtels' };
+
+/** L'onglet Hôtels apparaît quand le groupe hôtelier se débloque. */
+const getTabs = ({ unlockedLevel }: GameState) =>
+  GAME_DATA.assets.some(
+    (asset) => asset.kind === 'hotelGroup' && isAssetUnlocked(asset, unlockedLevel),
+  )
+    ? [...FINANCE_TABS, HOTELS_TAB]
+    : FINANCE_TABS;
+
+/** Vrai si un moment marquant vient d'arriver, ou si la banque du groupe s'inquiète. */
+const needsAttention = (before: GameState, after: GameState): boolean =>
+  after.journal.length > before.journal.length || isBankAlarmed(after);
 
 interface GameProps {
   game: GameState;
@@ -27,6 +43,7 @@ interface GameProps {
 export function Game({ game, onRestart }: GameProps) {
   const resolvedEvent = useGameStore((store) => store.resolvedEvent);
   const nextMonth = useGameStore((store) => store.nextMonth);
+  const skipMonths = useGameStore((store) => store.skipMonths);
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [isEventPostponed, setIsEventPostponed] = useState(false);
@@ -35,25 +52,35 @@ export function Game({ game, onRestart }: GameProps) {
   const history = useMemo(() => getHistory(game), [game]);
   const isBankrupt = game.status === 'bankrupt';
   const isEventPending = game.pendingEventId !== null;
+  const tabs = getTabs(game);
+  const tabIndex = tabs.findIndex(({ id }) => id === tab);
 
   const selectTab = (next: Tab) => {
     setTab(next);
     window.scrollTo({ top: 0 });
   };
 
-  const mainButton = (
-    <Button
-      variant="primary"
-      className="min-h-14 w-full px-8 text-base"
-      onClick={() => {
-        if (!isEventPending) {
-          nextMonth();
-        }
-        setIsEventPostponed(false);
-      }}
-    >
-      {isEventPending ? 'Répondre à l’événement' : 'Passer au mois suivant'}
-    </Button>
+  /** Fait passer le temps, puis remonte l'écran là où s'affichent les nouvelles importantes. */
+  const passTime = (advance: () => void) => {
+    advance();
+    setIsEventPostponed(false);
+    const after = useGameStore.getState().game;
+    if (after && needsAttention(game, after)) {
+      window.scrollTo({ top: 0 });
+    }
+  };
+
+  const timeControls = (
+    <div className="flex gap-2">
+      <Button
+        variant="primary"
+        className="min-h-14 flex-1 text-base whitespace-nowrap lg:px-8"
+        onClick={() => (isEventPending ? setIsEventPostponed(false) : passTime(nextMonth))}
+      >
+        {isEventPending ? 'Répondre à l’événement' : 'Passer au mois suivant'}
+      </Button>
+      <FastForwardButton isDisabled={isEventPending} onClick={() => passTime(skipMonths)} />
+    </div>
   );
 
   return (
@@ -62,44 +89,71 @@ export function Game({ game, onRestart }: GameProps) {
         game={game}
         onOpenJournal={() => setIsJournalOpen(true)}
         onRestart={onRestart}
-        action={mainButton}
+        navigation={
+          tabs.length > FINANCE_TABS.length && (
+            <PillTabs
+              label="Vues du jeu"
+              options={[
+                { value: 'finance', label: 'Finances' },
+                { value: 'hotels', label: HOTELS_TAB.label },
+              ]}
+              selected={tab === 'hotels' ? 'hotels' : 'finance'}
+              onSelect={(view) => selectTab(view === 'hotels' ? 'hotels' : 'dashboard')}
+            />
+          )
+        }
+        action={timeControls}
       />
 
-      {/* Un onglet à la fois sur mobile, les deux vues côte à côte sur ordinateur. */}
-      <main className="mx-auto grid max-w-6xl gap-8 px-5 pt-3 pb-48 lg:grid-cols-2 lg:items-start lg:px-8 lg:pt-6 lg:pb-16">
-        {/* L'animation repart à chaque fois qu'un onglet caché réapparaît. */}
-        <div className={`min-w-0 animate-rise ${tab === 'dashboard' ? '' : 'hidden lg:block'}`}>
-          <Dashboard game={game} history={history} />
-        </div>
-        <div className={`min-w-0 animate-rise ${tab === 'portfolio' ? '' : 'hidden lg:block'}`}>
-          <Portfolio game={game} history={history} />
-        </div>
+      <main className="mx-auto max-w-6xl px-5 pt-3 pb-48 lg:px-8 lg:pt-6 lg:pb-16">
+        {tab === 'hotels' ? (
+          <div className="animate-rise">
+            <HotelsView game={game} />
+          </div>
+        ) : (
+          // Un onglet à la fois sur mobile, les deux vues côte à côte sur ordinateur.
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+            {/* L'animation repart à chaque fois qu'un onglet caché réapparaît. */}
+            <div className={`min-w-0 animate-rise ${tab === 'dashboard' ? '' : 'hidden lg:block'}`}>
+              <Dashboard
+                game={game}
+                history={history}
+                onOpenHotels={() => selectTab('hotels')}
+              />
+            </div>
+            <div className={`min-w-0 animate-rise ${tab === 'portfolio' ? '' : 'hidden lg:block'}`}>
+              <Portfolio game={game} history={history} onOpenHotels={() => selectTab('hotels')} />
+            </div>
+          </div>
+        )}
       </main>
 
-      {/* Sur mobile, le bouton reste au même endroit, sous le pouce, au-dessus du menu. */}
-      {tab === 'dashboard' && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 bg-linear-to-t from-canvas from-60% px-5 pt-10 pb-3 lg:hidden">
-          {mainButton}
+      {/* Sur mobile, le bouton reste au même endroit, sous le pouce, au-dessus du menu.
+          Il s'efface là où un formulaire a déjà son bouton principal. */}
+      {(tab === 'dashboard' || (tab === 'hotels' && game.hotelGroup)) && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 bg-linear-to-t from-canvas from-60% px-5 pt-10 pb-3 lg:hidden">
+          <div className="pointer-events-auto">{timeControls}</div>
         </div>
       )}
 
       <nav
         aria-label="Vues du jeu"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <span
           aria-hidden="true"
-          className={`absolute -top-px left-0 flex w-1/2 justify-center transition-transform duration-400 ease-soft ${tab === 'portfolio' ? 'translate-x-full' : ''}`}
+          className="absolute -top-px left-0 flex justify-center transition-[translate] duration-400 ease-soft"
+          style={{ width: `${100 / tabs.length}%`, translate: `${tabIndex * 100}%` }}
         >
           <span className="h-0.5 w-12 rounded-full bg-ink" />
         </span>
-        {TABS.map(({ id, label }) => (
+        {tabs.map(({ id, label }) => (
           <button
             key={id}
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => selectTab(id)}
-            className={`h-16 text-sm font-medium transition-colors duration-300 ${tab === id ? 'text-ink' : 'text-ink-soft'}`}
+            className={`h-16 flex-1 text-sm font-medium transition-colors duration-300 ${tab === id ? 'text-ink' : 'text-ink-soft'}`}
           >
             {label}
           </button>
@@ -123,6 +177,31 @@ export function Game({ game, onRestart }: GameProps) {
   );
 }
 
+/** Joue les mois calmes d'une traite, jusqu'à ce qu'il se passe quelque chose. */
+function FastForwardButton({ isDisabled, onClick }: { isDisabled: boolean; onClick: () => void }) {
+  const label = 'Avancer jusqu’à la prochaine nouvelle';
+  return (
+    <Button
+      aria-label={label}
+      title={label}
+      disabled={isDisabled}
+      onClick={onClick}
+      className="flex size-14 shrink-0 items-center justify-center px-0"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5">
+        <path
+          d="m4.500 5 5 5-5 5m6-10 5 5-5 5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </Button>
+  );
+}
+
 interface BankruptDialogProps {
   game: GameState;
   onRestart: () => void;
@@ -143,7 +222,7 @@ function BankruptDialog({ game, onRestart, onOpenJournal }: BankruptDialogProps)
         </span>
       </p>
       <p className="mt-3 text-sm text-ink-soft">
-        La prochaine fois, garde quelques mois de dépenses sur ton livret : c’est ce qui absorbe les
+        La prochaine fois, garde quelques mois de dépenses sur ton livret&nbsp;: c’est ce qui absorbe les
         coups durs.
       </p>
       <Button variant="primary" className="mt-6 w-full" onClick={onRestart}>

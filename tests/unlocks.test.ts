@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getUnlockProgress,
   isAssetUnlocked,
+  MAX_LEVEL,
   updateUnlockedLevel,
 } from '../src/core/unlocks';
 import type { PlayerMetrics } from '../src/types';
@@ -12,6 +13,9 @@ const metrics = (overrides: Partial<PlayerMetrics> = {}): PlayerMetrics => ({
   emergencyFundMonths: 0,
   yearsOfExpenses: 0,
   propertyCount: 0,
+  hotelCount: 0,
+  hotelRoomCount: 0,
+  hotelRating: 0,
   ...overrides,
 });
 
@@ -44,6 +48,28 @@ describe('updateUnlockedLevel', () => {
 
   it('ne reprend jamais un niveau acquis, même après un krach', () => {
     expect(updateUnlockedLevel(3, metrics({ netWorth: -10_000 }))).toBe(3);
+  });
+
+  it('ouvre les hôtels après sept ans et 160 000 € de patrimoine', () => {
+    expect(updateUnlockedLevel(4, metrics({ month: 83, netWorth: 900_000 }))).toBe(4);
+    expect(updateUnlockedLevel(4, metrics({ month: 84, netWorth: 159_999 }))).toBe(4);
+    expect(updateUnlockedLevel(4, metrics({ month: 84, netWorth: 160_000 }))).toBe(5);
+  });
+
+  it('juge ensuite la réussite des hôtels, pas la fortune du joueur', () => {
+    const rich = { month: 600, netWorth: 1e9 };
+    expect(updateUnlockedLevel(5, metrics(rich))).toBe(5);
+    expect(updateUnlockedLevel(5, metrics({ hotelCount: 3, hotelRating: 7.99 }))).toBe(5);
+    expect(updateUnlockedLevel(5, metrics({ hotelCount: 2, hotelRating: 9 }))).toBe(5);
+    expect(updateUnlockedLevel(5, metrics({ hotelCount: 3, hotelRating: 8 }))).toBe(6);
+    expect(updateUnlockedLevel(6, metrics({ hotelRoomCount: 79, hotelRating: 9 }))).toBe(6);
+    expect(updateUnlockedLevel(6, metrics({ hotelRoomCount: 80, hotelRating: 8.39 }))).toBe(6);
+    expect(updateUnlockedLevel(6, metrics({ hotelRoomCount: 80, hotelRating: 8.4 }))).toBe(7);
+  });
+
+  it('s’arrête au dernier niveau', () => {
+    const everything = metrics({ month: 999, netWorth: 1e9, hotelCount: 99, hotelRoomCount: 9_999 });
+    expect(updateUnlockedLevel(7, { ...everything, hotelRating: 10 })).toBe(MAX_LEVEL);
   });
 });
 

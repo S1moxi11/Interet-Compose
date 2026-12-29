@@ -43,15 +43,21 @@ export interface ChartGeometry {
 /** Marge en haut et en bas, pour que la ligne ne touche jamais les bords. */
 const VERTICAL_MARGIN = 6;
 
-/** Place une série dans un carré de 100 × 100. Il faut au moins deux valeurs. */
-export function buildChart(values: number[]): ChartGeometry {
+/** Hauteur d'une valeur sur une courbe qui montre `values`, de 0 (en haut) à 100. */
+export function getVerticalPosition(value: number, values: number[]): number {
   const min = Math.min(...values);
   const spread = Math.max(...values) - min;
-  const height = 100 - 2 * VERTICAL_MARGIN;
+  // Une série constante est tracée au milieu.
+  return spread === 0
+    ? 50
+    : VERTICAL_MARGIN + (1 - (value - min) / spread) * (100 - 2 * VERTICAL_MARGIN);
+}
+
+/** Place une série dans un carré de 100 × 100. Il faut au moins deux valeurs. */
+export function buildChart(values: number[]): ChartGeometry {
   const positions = values.map((value, index) => ({
     x: (index / (values.length - 1)) * 100,
-    // Une série constante est tracée au milieu.
-    y: spread === 0 ? 50 : VERTICAL_MARGIN + (1 - (value - min) / spread) * height,
+    y: getVerticalPosition(value, values),
   }));
   const linePath = positions
     .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)

@@ -10,10 +10,12 @@ interface NoticeProps {
   title: string;
   tone: keyof typeof TONES;
   children?: ReactNode;
+  /** Bouton pour réagir tout de suite. */
+  action?: ReactNode;
 }
 
 /** Nouvelle importante à lire avant de continuer. */
-export function Notice({ title, tone, children }: NoticeProps) {
+export function Notice({ title, tone, children, action }: NoticeProps) {
   return (
     <section
       role="status"
@@ -21,6 +23,7 @@ export function Notice({ title, tone, children }: NoticeProps) {
     >
       <h2 className={`font-medium text-pretty ${TONES[tone].title}`}>{title}</h2>
       {children && <p className="mt-1 text-sm text-pretty">{children}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </section>
   );
 }

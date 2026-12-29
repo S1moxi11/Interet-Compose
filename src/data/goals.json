@@ -2,7 +2,7 @@
   {
     "id": "security",
     "name": "Sécurité",
-    "description": "Ne plus craindre les imprévus : une vraie épargne de précaution et un patrimoine solide.",
+    "description": "Ne plus craindre les imprévus : une vraie épargne de précaution et un patrimoine solide.",
     "requirements": [
       { "metric": "emergencyFundMonths", "required": 6 },
       { "metric": "netWorth", "required": 100000 }
@@ -11,7 +11,7 @@
   {
     "id": "freedom",
     "name": "Indépendance financière",
-    "description": "Travailler par envie. Avec 25 ans de dépenses de côté, en retirer 4 % par an suffit à vivre : c’est la « règle des 4 % ».",
+    "description": "Travailler par envie. Avec 25 ans de dépenses de côté, en retirer 4 % par an suffit à vivre : c’est la « règle des 4 % ».",
     "requirements": [{ "metric": "yearsOfExpenses", "required": 25 }]
   },
   {
@@ -19,5 +19,15 @@
     "name": "Empire immobilier",
     "description": "Bâtir un parc de logements à louer, un crédit après l’autre, et laisser les loyers travailler pour toi.",
     "requirements": [{ "metric": "propertyCount", "required": 5 }]
+  },
+  {
+    "id": "hotel-empire",
+    "name": "Empire hôtelier",
+    "description": "Commencer par une petite auberge et finir à la tête d’un groupe que les voyageurs connaissent par son nom. L’aventure d’une vie.",
+    "requirements": [
+      { "metric": "hotelCount", "required": 10 },
+      { "metric": "hotelRoomCount", "required": 300 },
+      { "metric": "hotelRating", "required": 8.5 }
+    ]
   }
 ]

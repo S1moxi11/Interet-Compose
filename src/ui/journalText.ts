@@ -1,6 +1,7 @@
+import { nameHotel } from '../core/common';
 import { GAME_DATA, getLifeGoal } from '../core/engine';
-import type { AssetDefinition, JournalEntry, Player } from '../types';
-import { formatEuros } from './format';
+import type { AssetDefinition, HotelStars, JournalEntry, Player } from '../types';
+import { formatEuros, formatRooms, formatShortEuros } from './format';
 
 export interface JournalText {
   title: string;
@@ -11,11 +12,46 @@ export interface JournalText {
 const findAsset = (assetId: string): AssetDefinition | undefined =>
   GAME_DATA.assets.find(({ id }) => id === assetId);
 
-const listUnlockedNames = (level: number): string =>
-  GAME_DATA.assets
-    .filter(({ unlockLevel }) => unlockLevel === level)
-    .map(({ name }) => name)
-    .join(', ');
+/** Ce que rend possible un niveau : placements, puis villes et catégories d'hôtels. */
+export function listUnlockedNames(level: number): string {
+  const { rules, categories, destinations } = GAME_DATA.hotels;
+  const isNew = ({ unlockLevel }: { unlockLevel: number }) => unlockLevel === level;
+  const assets = GAME_DATA.assets.filter(isNew);
+  // Un nouveau placement suffit à présenter un niveau : ses villes se découvrent avec lui.
+  const names =
+    assets.length > 0
+      ? assets.map(({ name }) => name)
+      : [...destinations.filter(isNew), ...categories.filter(isNew)].map(({ name }) => name);
+  if (rules.construction.unlockLevel === level) names.push('construction d’hôtels');
+  if (rules.headquartersLevel === level) names.push('équipe de direction');
+  return names.join(', ');
+}
+
+export const getCategoryName = (stars: HotelStars): string =>
+  GAME_DATA.hotels.categories.find((category) => category.stars === stars)?.name ?? '';
+
+export const getDestinationName = (destinationId: string): string =>
+  GAME_DATA.hotels.destinations.find(({ id }) => id === destinationId)?.name ?? '';
+
+/** Moments qui arrivent d'eux-mêmes à la fin d'un mois, sans décision du joueur. */
+export const isNews = (entry: JournalEntry): boolean => {
+  switch (entry.kind) {
+    case 'consequence':
+    case 'level-up':
+    case 'goal-reached':
+    case 'hotel-upgraded':
+    case 'laurels':
+    case 'group-rank':
+    case 'group-failed':
+      return true;
+    case 'hotel-opened':
+      return entry.isNew;
+    case 'hotel-sold':
+      return entry.isForced;
+    default:
+      return false;
+  }
+};
 
 /** Raconte un moment du journal. */
 export function describeEntry(entry: JournalEntry, player: Player | null): JournalText {
@@ -50,16 +86,58 @@ export function describeEntry(entry: JournalEntry, player: Player | null): Journ
     case 'sale':
       return {
         title: describeSale(entry.assetId),
-        detail:
-          entry.gain >= 0
-            ? `${formatEuros(entry.gain)} de gain, frais et impôt déduits.`
-            : `${formatEuros(-entry.gain)} de perte, frais compris.`,
-        tone: entry.gain >= 0 ? 'good' : 'bad',
+        ...describeGain(entry.gain, 'frais et impôt déduits'),
       };
     case 'business-failed':
       return {
         title: 'Ton entreprise ferme',
         detail: `Les ${formatEuros(entry.loss)} investis au départ sont perdus.`,
+        tone: 'bad',
+      };
+    case 'group-founded':
+      return {
+        title: `Tu fondes ${entry.name}`,
+        detail: 'Un groupe hôtelier, encore sans hôtel. Tout commence.',
+        tone: 'neutral',
+      };
+    case 'hotel-opened':
+      return describeOpening(entry);
+    case 'hotel-upgraded':
+      return {
+        title:
+          entry.stars === 6
+            ? `${entry.hotelName} devient un palace`
+            : `${entry.hotelName} obtient sa ${entry.stars}ᵉ étoile`,
+        tone: 'good',
+      };
+    case 'laurels':
+      return describeLaurels(entry);
+    case 'hotel-sold': {
+      const result = describeGain(entry.gain, 'frais compris');
+      return entry.isForced
+        ? {
+            title: nameHotel('La banque vend {hotel}', [{ name: entry.hotelName }]),
+            detail: `${result.detail} Le groupe a dépassé trop longtemps les limites de la banque.`,
+            tone: 'bad',
+          }
+        : { title: nameHotel('Tu vends {hotel}', [{ name: entry.hotelName }]), ...result };
+    }
+    case 'group-rank':
+      return {
+        title:
+          entry.rank === 1
+            ? 'Premier groupe hôtelier du classement'
+            : `${entry.rank}ᵉ groupe hôtelier du classement`,
+        detail: 'Un concurrent de plus derrière toi.',
+        tone: 'good',
+      };
+    case 'group-failed':
+      return {
+        title: `La banque liquide ${entry.name}`,
+        detail:
+          entry.loss > 0
+            ? `Les ${formatShortEuros(entry.loss)} que tu y avais laissés sont perdus, et ton moral en prend un coup. Tes biens personnels, eux, ne sont pas touchés.`
+            : 'Ton moral en prend un coup, mais tes biens personnels ne sont pas touchés.',
         tone: 'bad',
       };
     case 'goal-reached':
@@ -71,6 +149,57 @@ export function describeEntry(entry: JournalEntry, player: Player | null): Journ
     case 'bankruptcy':
       return { title: 'Faillite', detail: 'Il ne reste plus rien à vendre.', tone: 'bad' };
   }
+}
+
+const describeGain = (gain: number, deductions: string): Pick<JournalText, 'detail' | 'tone'> =>
+  gain >= 0
+    ? { detail: `${formatShortEuros(gain)} de gain, ${deductions}.`, tone: 'good' }
+    : { detail: `${formatShortEuros(-gain)} de perte, frais compris.`, tone: 'bad' };
+
+function describeOpening(entry: JournalEntry & { kind: 'hotel-opened' }): JournalText {
+  const place = `${getCategoryName(entry.stars)} à ${getDestinationName(entry.destinationId)}, ${formatRooms(entry.rooms)}`;
+  const amount = formatShortEuros(entry.amount);
+  return entry.isNew
+    ? {
+        title: `${entry.hotelName} ouvre ses portes`,
+        detail: `${place}. Construit pour ${amount}.`,
+        tone: 'good',
+      }
+    : {
+        title: nameHotel('Tu achètes {hotel}', [{ name: entry.hotelName }]),
+        detail: `${place}. ${amount}.`,
+        tone: 'neutral',
+      };
+}
+
+/** Au-delà, une liste de noms devient illisible. */
+const LISTED_NAMES = 3;
+
+function describeLaurels({ hotels, isGain }: JournalEntry & { kind: 'laurels' }): JournalText {
+  const verb = isGain ? 'distingue' : 'déclasse';
+  const tone = isGain ? 'good' : 'bad';
+  if (hotels.length === 1) {
+    const [{ laurels }] = hotels;
+    return {
+      title: nameHotel(`Le guide ${verb} {hotel}`, hotels),
+      detail:
+        laurels === 0 ? 'Plus aucun laurier.' : `${laurels} laurier${laurels > 1 ? 's' : ''} sur 3.`,
+      tone,
+    };
+  }
+  return {
+    title: `Le guide ${verb} ${hotels.length} de tes hôtels`,
+    detail: `${listNames(hotels)}.`,
+    tone,
+  };
+}
+
+/** Plusieurs hôtels en une phrase : « Anemos, Le Ponton, L’Horloge et 2 autres ». */
+export function listNames(hotels: { name: string }[]): string {
+  const names = hotels.slice(0, LISTED_NAMES).map(({ name }) => name);
+  const others = hotels.length - names.length;
+  const last = others > 0 ? `${others} autre${others > 1 ? 's' : ''}` : names.pop();
+  return `${names.join(', ')} et ${last}`;
 }
 
 function describePurchase(entry: JournalEntry & { kind: 'purchase' }): JournalText {

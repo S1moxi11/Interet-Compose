@@ -15,6 +15,8 @@ import { ERROR_MESSAGES } from '../messages';
 import { AssetCard, Facts } from './AssetCard';
 import { Button } from './Button';
 import { HistoryChart } from './Chart';
+import { Choices } from './Choices';
+import { Row } from './Row';
 import { SaleConfirmation } from './SaleConfirmation';
 
 const DOWN_PAYMENT_SHARES = [0.1, 0.2, 0.3, 0.5, 1];
@@ -96,6 +98,7 @@ function OwnedProperty({
 }) {
   const { resellProperty } = useGameStore.getState();
   const { loan } = property;
+  const preview = sellProperty(game, property.id);
 
   return (
     <li className="rounded-2xl border border-line bg-canvas p-4">
@@ -118,8 +121,7 @@ function OwnedProperty({
         }
       />
       <SaleConfirmation
-        cash={game.cash}
-        preview={sellProperty(game, property.id)}
+        proceeds={preview.ok ? preview.state.cash - game.cash : null}
         deductions="frais d’agence, impôt et remboursement du crédit"
         refusal="La vente ne suffirait pas à rembourser le crédit, et ton compte ne peut pas combler la différence."
         keepLabel="Garder le bien"
@@ -213,42 +215,5 @@ function PurchaseForm({ asset, game, onPurchased }: PurchaseFormProps) {
         Acheter ce bien
       </Button>
     </div>
-  );
-}
-
-function Row({ label, value, isStrong }: { label: string; value: string; isStrong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-3 ${isStrong ? 'font-medium' : ''}`}>
-      <dt className={isStrong ? '' : 'text-ink-soft'}>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-interface ChoicesProps {
-  legend: string;
-  options: { value: number; label: string }[];
-  selected: number;
-  onSelect: (value: number) => void;
-}
-
-function Choices({ legend, options, selected, onSelect }: ChoicesProps) {
-  return (
-    <fieldset>
-      <legend className="mb-2.5 font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map(({ value, label }) => (
-          <Button
-            key={value}
-            variant={value === selected ? 'selected' : 'outline'}
-            className="px-4 text-sm"
-            aria-pressed={value === selected}
-            onClick={() => onSelect(value)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-    </fieldset>
   );
 }

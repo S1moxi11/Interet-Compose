@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../src/core/engine';
-import type { GameState, MonthlyReport } from '../src/types';
-import { PLAYER, quietData } from './fixtures';
+import type { GameState, HotelGroup, JournalEntry, MonthlyReport } from '../src/types';
+import {
+  createTestGroup,
+  createTestHotel,
+  createTestListing,
+  PLAYER,
+  quietData,
+} from './fixtures';
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const { getSounds, playSounds } = await import('../src/ui/sound');
@@ -96,6 +102,78 @@ describe('getSounds : actions du joueur', () => {
   });
 });
 
+describe('getSounds : groupe hôtelier', () => {
+  const owner = (group: Partial<HotelGroup> = {}, overrides: Partial<GameState> = {}) =>
+    game({ hotelGroup: createTestGroup(group), ...overrides });
+  const later = (journal: JournalEntry[], group: Partial<HotelGroup> = {}) =>
+    nextMonth({ hotelGroup: createTestGroup(group), journal });
+
+  it('sonne à la réception pour une ouverture, une étoile, un laurier ou une place gagnée', () => {
+    const before = owner({}, { journal: [] });
+    const upgraded = { month: 11, kind: 'hotel-upgraded', hotelName: 'A', stars: 4 } as const;
+    const laurels = { month: 11, kind: 'laurels', isGain: true, hotels: [] } as const;
+    const lost = { ...laurels, isGain: false } as const;
+    expect(getSounds(before, later([upgraded]))).toEqual(['month', 'desk']);
+    expect(getSounds(before, later([{ ...laurels, hotels: [] }]))).toEqual(['month', 'desk']);
+    expect(getSounds(before, later([{ month: 11, kind: 'group-rank', rank: 9 }]))).toEqual([
+      'month',
+      'desk',
+    ]);
+    expect(getSounds(before, later([{ ...lost, hotels: [] }]))).toEqual(['month', 'salary']);
+  });
+
+  it('assombrit une vente forcée et la fin du groupe', () => {
+    const before = owner({}, { journal: [] });
+    const forced = { month: 11, kind: 'hotel-sold', hotelName: 'A', gain: 5, isForced: true } as const;
+    expect(getSounds(before, later([forced]))).toEqual(['month', 'loss']);
+    const failed = { month: 11, kind: 'group-failed', name: 'A', loss: 1 } as const;
+    expect(getSounds(before, nextMonth({ hotelGroup: null, journal: [failed] }))).toEqual([
+      'month',
+      'loss',
+    ]);
+  });
+
+  it('ne joue qu’une fois après une avance rapide de plusieurs mois', () => {
+    const before = owner({}, { journal: [] });
+    expect(getSounds(before, { ...later([]), month: 22 })).toEqual(['month', 'salary']);
+  });
+
+  it('sonne quand le joueur fonde, achète ou construit', () => {
+    const founded = owner({ hotels: [] });
+    expect(getSounds(game(), founded)).toEqual(['desk']);
+    expect(getSounds(founded, owner())).toEqual(['desk']);
+  });
+
+  it('distingue une bonne vente d’une mauvaise', () => {
+    const before = owner({ hotels: [createTestHotel({ costBasis: 500_000 })] }, { journal: [] });
+    const sell = (gain: number) =>
+      owner(
+        { hotels: [] },
+        { journal: [{ month: 10, kind: 'hotel-sold', hotelName: 'A', gain, isForced: false }] },
+      );
+    expect(getSounds(before, sell(40_000))).toEqual(['gain']);
+    expect(getSounds(before, sell(-10_000))).toEqual([]);
+    expect(getSounds(before, sell(-60_000))).toEqual(['loss']);
+  });
+
+  it('fête une remise obtenue, pas un refus ni un simple réglage', () => {
+    const answered = (isAccepted: boolean) =>
+      owner({ listings: [createTestListing({ negotiation: { discount: 0.05, isAccepted } })] });
+    const before = owner({ listings: [createTestListing()] });
+    expect(getSounds(before, answered(true))).toEqual(['gain']);
+    expect(getSounds(before, answered(false))).toEqual([]);
+    // La remise d'avant ne resonne pas à la décision suivante.
+    expect(getSounds(answered(true), answered(true))).toEqual([]);
+    expect(getSounds(owner(), owner({ cash: 150_000 }))).toEqual([]);
+  });
+
+  it('compte aussi la trésorerie du groupe dans l’issue d’un événement', () => {
+    const waiting = owner({}, { pendingEventId: 'hotel-film', pendingEventHotelIds: ['hotel-1'] });
+    expect(getSounds(waiting, owner({ cash: 220_000 }))).toEqual(['gain']);
+    expect(getSounds(waiting, owner({ cash: 199_000 }))).toEqual([]);
+  });
+});
+
 describe('playSounds', () => {
   const started = vi.fn();
 
@@ -132,9 +210,11 @@ describe('playSounds', () => {
     expect(started).not.toHaveBeenCalled();
     playSounds(['month', 'loss']);
     expect(started).toHaveBeenCalledTimes(4);
+    playSounds(['desk']);
+    expect(started).toHaveBeenCalledTimes(10);
 
     useSettingsStore.getState().toggleMuted();
     playSounds(['gain']);
-    expect(started).toHaveBeenCalledTimes(4);
+    expect(started).toHaveBeenCalledTimes(10);
   });
 });

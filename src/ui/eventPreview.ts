@@ -1,39 +1,55 @@
 import type { EventChoice, EventEffect } from '../types';
-import { formatSignedEuros, formatSignedPercent } from './format';
+import {
+  formatSignedEuros,
+  formatSignedPercent,
+  formatSignedRating,
+  formatSignedShortEuros,
+} from './format';
 
 export interface EffectLine {
   text: string;
   tone: 'good' | 'bad';
 }
 
+/** Prix du jour, pour convertir les effets en euros. */
+export interface EventPrices {
+  priceLevel: number;
+  /** Prix d'une nuit dans toutes les chambres des hôtels concernés. */
+  nightValue: number;
+}
+
 /** Conséquences d'un effet, aux prix du jour. */
-export function describeEffect(effect: EventEffect, priceLevel: number): EffectLine[] {
+export function describeEffect(
+  effect: EventEffect,
+  { priceLevel, nightValue }: EventPrices,
+): EffectLine[] {
   const { delayMonths, durationMonths, cash, salaryRate, monthlyExpenses, morale } = effect;
+  const { nights, rating, condition, demandRate, demandMonths = 1 } = effect.hotel ?? {};
   const delay = delayMonths ? ` dans ${delayMonths} mois` : '';
   const duration = durationMonths ? ` pendant ${durationMonths} mois` : '';
   const lines: EffectLine[] = [];
 
-  const add = (value: number | undefined, text: (value: number) => string, isGood: boolean) => {
+  const add = (
+    value: number | undefined,
+    text: (value: number) => string,
+    isGood = (value ?? 0) > 0,
+  ) => {
     if (value) {
-      lines.push({ text: text(value), tone: isGood ? 'good' : 'bad' });
+      lines.push({ text: `${text(value)}${delay}`, tone: isGood ? 'good' : 'bad' });
     }
   };
-  add(cash, (v) => `${formatSignedEuros(v * priceLevel)}${delay}`, (cash ?? 0) > 0);
-  add(
-    salaryRate,
-    (v) => `Revenus ${formatSignedPercent(v)}${duration}${delay}`,
-    (salaryRate ?? 0) > 0,
-  );
+  add(cash, (v) => formatSignedEuros(v * priceLevel));
+  add(nights, (v) => `Groupe ${formatSignedShortEuros(v * nightValue)}`);
+  add(salaryRate, (v) => `Revenus ${formatSignedPercent(v)}${duration}`);
   add(
     monthlyExpenses,
-    (v) => `Dépenses ${formatSignedEuros(v * priceLevel)}/mois${duration}${delay}`,
+    (v) => `Dépenses ${formatSignedEuros(v * priceLevel)}/mois${duration}`,
     (monthlyExpenses ?? 0) < 0,
   );
-  add(
-    morale,
-    (v) => `Moral ${v > 0 ? '+' : '−'}${Math.abs(v)}${delay}`,
-    (morale ?? 0) > 0,
-  );
+  add(rating, (v) => `Note ${formatSignedRating(v)}`);
+  add(condition, (v) => `État ${formatSignedPercent(v)}`);
+  add(demandRate, (v) => `Clients ${formatSignedPercent(v)} pendant ${demandMonths} mois`);
+  add(morale, (v) => `Moral ${v > 0 ? '+' : '−'}${Math.abs(v)}`);
   return lines;
 }
 
@@ -43,10 +59,10 @@ export function describeEffect(effect: EventEffect, priceLevel: number): EffectL
  */
 export function previewChoice(
   choice: EventChoice,
-  priceLevel: number,
+  prices: EventPrices,
 ): { lines: EffectLine[]; isUncertain: boolean } {
   const [first, ...others] = choice.outcomes.map(({ effects }) =>
-    effects.flatMap((effect) => describeEffect(effect, priceLevel)),
+    effects.flatMap((effect) => describeEffect(effect, prices)),
   );
   const lines = first.filter((line) =>
     others.every((candidate) => candidate.some(({ text }) => text === line.text)),

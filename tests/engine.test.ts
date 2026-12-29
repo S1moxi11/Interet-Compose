@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceMonth,
+  advanceToNextNews,
   buyProperty,
   buySecurity,
   chooseEventOption,
+  chooseLifeGoal,
   createInitialState,
   depositToSavings,
   GAME_DATA,
   getAvailableChoices,
+  getEventNightValue,
   getMonthlyExpenses,
   getMonthlySalary,
   getNetWorth,
   getHistory,
+  getPlayerMetrics,
   getSaleResult,
   getRemainingDebt,
+  isBankAlarmed,
   sellBusiness,
   sellProperty,
   sellSecurity,
@@ -25,18 +30,56 @@ import {
   calculateMonthlyPayment,
   calculateMonthlyTax,
 } from '../src/core/finance';
-import { createRandom } from '../src/core/market';
+import { getHotelValue } from '../src/core/hotel';
+import {
+  auditListing,
+  buildHotel,
+  buyHotel,
+  contributeToGroup,
+  dismissTalent,
+  foundHotelGroup,
+  getPlanQuote,
+  getPurchaseQuote,
+  hireTalent,
+  negotiateListing,
+  refinanceHotel,
+  sellHotel,
+  setHotelPolicies,
+  startHotelWork,
+  withdrawFromGroup,
+} from '../src/core/hotelActions';
+import {
+  createNeutralContext,
+  getGroupValue,
+  getHotelContext,
+  getTaxProvision,
+} from '../src/core/hotelGroup';
+import { createRandom, type RandomGenerator } from '../src/core/market';
 import type {
-  ActionFailure,
+  ActionResult,
   BusinessAsset,
   EventEffect,
   EventOutcome,
   GameData,
   GameState,
+  HotelGroup,
+  HotelPlan,
+  HotelProject,
+  HotelWork,
   LifeEvent,
   RealEstateAsset,
 } from '../src/types';
-import { PLAYER, quietData } from './fixtures';
+import {
+  createOwner,
+  createTestGroup,
+  createTestHotel,
+  createTestLoan,
+  expectCleanNumbers,
+  PLAYER,
+  quietData,
+  refusal,
+  unwrap,
+} from './fixtures';
 
 const SAVINGS = 'regulated-savings';
 const ETF = 'world-etf';
@@ -53,15 +96,6 @@ const withPrices = (state: GameState, prices: Record<string, number>): GameState
   ...state,
   market: { ...state.market, prices: { ...state.market.prices, ...prices } },
 });
-
-function unwrap<T extends { ok: true }>(result: T | ActionFailure): T {
-  if (!result.ok) {
-    throw new Error(`Unexpected failure: ${result.error}`);
-  }
-  return result as T;
-}
-
-const refusal = (error: ActionFailure['error']): ActionFailure => ({ ok: false, error });
 
 const play = (state: GameState, months: number, data = quietData): GameState => {
   let current = state;
@@ -770,10 +804,476 @@ describe('déblocages en cours de partie', () => {
   });
 });
 
+describe('groupe hôtelier dans la partie', () => {
+  const site: HotelProject = {
+    work: { kind: 'construction' },
+    cost: 900_000,
+    totalMonths: 18,
+    monthsLeft: 9,
+    closedShare: 1,
+  };
+
+  it('compte dans le patrimoine et dans les chiffres clés', () => {
+    const hotels = [
+      createTestHotel({ rooms: 10, rating: 9 }),
+      createTestHotel({ id: 'hotel-2', rooms: 30, rating: 8 }),
+      // Un chantier a une valeur, mais ne compte pas encore comme un hôtel.
+      createTestHotel({ id: 'hotel-3', rooms: 50, project: site }),
+    ];
+    const state = createOwner({ hotels });
+    const alone = { ...state, hotelGroup: null };
+    const value = getGroupValue(state.hotelGroup!, 1, GAME_DATA.hotels);
+    expect(getNetWorth(state) - getNetWorth(alone)).toBeCloseTo(value, 6);
+    expect(getPlayerMetrics(state)).toMatchObject({
+      hotelCount: 2,
+      hotelRoomCount: 40,
+      hotelRating: 8.25,
+    });
+    expect(getPlayerMetrics(alone)).toMatchObject({
+      hotelCount: 0,
+      hotelRoomCount: 0,
+      hotelRating: 0,
+    });
+  });
+
+  it('tient des comptes séparés de ceux du joueur', () => {
+    const state = createOwner();
+    const after = play(state, 1);
+    const alone = play({ ...state, hotelGroup: null }, 1);
+    expect(after.lastReport).toEqual(alone.lastReport);
+    expect(after.cash).toBe(alone.cash);
+    expect(after.hotelGroup!.cash).not.toBe(state.hotelGroup!.cash);
+    // Le marché et la vie du joueur ne dépendent pas de ses hôtels.
+    expect(after.market).toEqual(alone.market);
+    expect(after.randomStates).toMatchObject({
+      market: alone.randomStates.market,
+      life: alone.randomStates.life,
+    });
+  });
+
+  it('écrit au journal du joueur ce qui arrive au groupe', () => {
+    const last: HotelProject = {
+      work: { kind: 'upgrade', styleId: 'classic' },
+      cost: 1,
+      totalMonths: 6,
+      monthsLeft: 1,
+      closedShare: 1,
+    };
+    const state = createOwner({ hotels: [createTestHotel({ project: last })], bestRank: 1 });
+    expect(play(state, 1).journal).toContainEqual({
+      month: 1,
+      kind: 'hotel-upgraded',
+      hotelName: 'Hôtel Canut',
+      stars: 4,
+    });
+  });
+
+  it('laisse les biens personnels intacts quand la banque liquide le groupe', () => {
+    const loan = createTestLoan(9_000_000);
+    const state = createOwner(
+      { cash: -900_000, hotels: [createTestHotel({ loan })], monthsOverLimit: 2 },
+      { savings: { [SAVINGS]: 10_000 }, morale: 60 },
+    );
+    const after = play(state, 1);
+    expect(after.hotelGroup).toBeNull();
+    expect(after.status).toBe('playing');
+    expect(after.cash).toBeGreaterThan(state.cash);
+    expect(after.savings[SAVINGS]).toBeGreaterThan(10_000);
+    expect(after.morale).toBeCloseTo(40.5, 10);
+    expect(after.journal.at(-1)).toMatchObject({ kind: 'group-failed', loss: 100_000 });
+    // Le joueur peut fonder un nouveau groupe.
+    expect(foundHotelGroup(after, 'Encore', 10_000).ok).toBe(true);
+  });
+
+  /** Compte d'un joueur sans salaire, au bord de la faillite après un mois avec ce groupe. */
+  function getBreakingPoint(hotelGroup: HotelGroup | null): number {
+    const savings = { [SAVINGS]: 20_000 };
+    const playFrom = (cash: number) =>
+      play({ ...createOwner({}, { cash, baseSalary: 0, savings }), hotelGroup }, 1);
+    let [bankrupt, safe] = [-3e6, 1e6];
+    while (safe - bankrupt > 0.01) {
+      const middle = (bankrupt + safe) / 2;
+      if (playFrom(middle).status === 'bankrupt') {
+        bankrupt = middle;
+      } else {
+        safe = middle;
+      }
+    }
+    return playFrom(safe).cash;
+  }
+  /** Ce que le groupe peut apporter à un joueur ruiné. */
+  const getRescue = (overrides: Partial<HotelGroup>): number =>
+    getBreakingPoint(null) - getBreakingPoint(createTestGroup(overrides));
+
+  it('peut renflouer le joueur de ce qu’il en tirerait en vendant tout, impôts payés', () => {
+    const overrides = {
+      cash: 50_000,
+      hotels: [
+        createTestHotel({ bookValue: 400_000, loan: createTestLoan(200_000) }),
+        createTestHotel({ id: 'hotel-2', destinationId: 'nice', bookValue: 700_000 }),
+      ],
+    };
+    // Le joueur vend ses hôtels un par un, garde de quoi payer l'impôt, puis retire tout.
+    let state = play(createOwner(overrides), 1);
+    for (const { id } of overrides.hotels) {
+      state = unwrap(sellHotel(state, id)).state;
+    }
+    const { hotelGroup, market, cash } = state;
+    const tax = getTaxProvision(hotelGroup!, market.priceLevel);
+    expect(tax).toBeGreaterThan(50_000);
+    const paidOut = unwrap(withdrawFromGroup(state, hotelGroup!.cash - tax)).state.cash - cash;
+    expect(getRescue(overrides) - paidOut).toBeCloseTo(0, 0);
+  });
+
+  it('ne compte ni un chantier invendable, ni les dettes du groupe sur le dos du joueur', () => {
+    const siteWithLoan = createTestHotel({ project: site, loan: createTestLoan(150_000, 10_000) });
+    // La trésorerie, moins le crédit du chantier et un mois d'intérêts à 4,5 %.
+    expect(getRescue({ cash: 200_000, hotels: [siteWithLoan] })).toBeCloseTo(
+      200_000 - 150_000 * (1 + 0.045 / 12),
+      0,
+    );
+    // Un groupe noyé de dettes ne vaut rien, mais il n'entame pas l'épargne du joueur.
+    const drowned = createTestHotel({ loan: createTestLoan(9_000_000) });
+    expect(getRescue({ hotels: [drowned] })).toBeCloseTo(0, 0);
+  });
+
+  it('évite la faillite personnelle tant que le groupe peut renflouer le joueur', () => {
+    const ruined = { cash: -30_000, baseSalary: 0 };
+    expect(play(createOwner({}, ruined), 1).status).toBe('playing');
+    expect(play({ ...createOwner({}, ruined), hotelGroup: null }, 1).status).toBe('bankrupt');
+    const worthless = createTestHotel({ loan: createTestLoan(9_000_000) });
+    const indebted = createOwner({ hotels: [worthless] }, ruined);
+    expect(play(indebted, 1).status).toBe('bankrupt');
+  });
+});
+
+describe('événements des hôtels', () => {
+  const [hotel, sibling] = [
+    createTestHotel(),
+    createTestHotel({ id: 'hotel-2', name: 'Le Quai Rambert' }),
+  ];
+  const works = (closedShare: number, work: HotelWork = { kind: 'extension', rooms: 1 }): HotelProject => ({
+    work,
+    cost: 1,
+    totalMonths: 99,
+    monthsLeft: 99,
+    closedShare,
+  });
+  /** Répond « oui » à un événement qui concerne ces hôtels. */
+  const answer = (state: GameState, effects: EventEffect[], hotelIds = ['hotel-1']) =>
+    unwrap(
+      chooseEventOption(
+        { ...state, pendingEventId: 'test-event', pendingEventHotelIds: hotelIds },
+        'yes',
+        dataWithEvent(effects, { scope: 'hotel' }),
+      ),
+    ).state;
+
+  /** Hôtels concernés par chaque événement tiré pendant `months` mois. */
+  function drawConcerned(state: GameState, scope: LifeEvent['scope'], months = 120): string[][] {
+    const data = dataWithEvent([], { scope, cooldownMonths: 1 });
+    const seen: string[][] = [];
+    let current = state;
+    for (let i = 0; i < months; i++) {
+      current = play(current, 1, data);
+      if (current.pendingEventId) {
+        seen.push(current.pendingEventHotelIds);
+        current = unwrap(chooseEventOption(current, 'no', data)).state;
+        expect(current.pendingEventHotelIds).toEqual([]);
+      }
+    }
+    return seen;
+  }
+
+  it('concernent un hôtel tiré au sort, ou tous à la fois', () => {
+    const state = createOwner({ hotels: [hotel, sibling] });
+    const single = drawConcerned(state, 'hotel');
+    expect(single.length).toBeGreaterThan(5);
+    expect(single.every((ids) => ids.length === 1)).toBe(true);
+    expect(new Set(single.flat())).toEqual(new Set(['hotel-1', 'hotel-2']));
+    const group = drawConcerned(state, 'group');
+    expect(group.length).toBeGreaterThan(5);
+    expect(group.every((ids) => ids.join() === 'hotel-1,hotel-2')).toBe(true);
+  });
+
+  it('n’arrivent jamais sans hôtel ouvert aux clients', () => {
+    expect(drawConcerned(start(), 'hotel')).toEqual([]);
+    expect(drawConcerned(createOwner({ hotels: [] }), 'group')).toEqual([]);
+    const closed = createTestHotel({ project: works(1) });
+    const site = createTestHotel({ id: 'hotel-2', project: works(1, { kind: 'construction' }) });
+    const half = createTestHotel({ id: 'hotel-3', project: works(0.5) });
+    expect(drawConcerned(createOwner({ hotels: [closed, site] }), 'hotel', 60)).toEqual([]);
+    const only = drawConcerned(createOwner({ hotels: [closed, site, half] }), 'group', 60);
+    expect(new Set(only.flat())).toEqual(new Set(['hotel-3']));
+  });
+
+  it('n’en font pas arriver au joueur dans un événement de sa vie', () => {
+    const personal = drawConcerned(createOwner({ hotels: [hotel] }), undefined);
+    expect(personal.length).toBeGreaterThan(5);
+    expect(personal.every((ids) => ids.length === 0)).toBe(true);
+  });
+
+  it('changent les comptes du groupe, pas ceux du joueur', () => {
+    const state = createOwner({ hotels: [hotel, sibling] });
+    const after = answer(state, [{ hotel: { nights: -3, rating: 0.2 }, morale: 2 }]);
+    expect(after.cash).toBe(state.cash);
+    expect(after.morale).toBe(state.morale + 2);
+    // 20 chambres à 104 € la nuit.
+    expect(after.hotelGroup!.cash).toBeCloseTo(200_000 - 3 * 20 * 104, 8);
+    expect(after.hotelGroup!.hotels[0].rating).toBeCloseTo(8, 10);
+    expect(after.hotelGroup!.hotels[1]).toBe(state.hotelGroup!.hotels[1]);
+  });
+
+  it('écrivent le nom de l’hôtel dans le journal', () => {
+    const state = createOwner({ hotels: [hotel, sibling] });
+    const after = answer(state, [{ morale: 1, memory: 'Une fuite à {hotel}.' }], ['hotel-2']);
+    expect(after.journal).toEqual([
+      { month: 0, kind: 'choice', text: 'Une fuite au Quai Rambert.' },
+    ]);
+  });
+
+  it('atteignent l’hôtel plus tard, aux prix de ce moment-là', () => {
+    const state = createOwner({ hotels: [hotel] });
+    const waiting = answer(state, [
+      { delayMonths: 2, hotel: { nights: -1 }, memory: 'La fuite revient à {hotel}.' },
+    ]);
+    expect(waiting.hotelGroup!.cash).toBe(200_000);
+    expect(waiting.scheduledEffects).toMatchObject([{ dueMonth: 2, hotelIds: ['hotel-1'] }]);
+    const after = play(waiting, 2);
+    const nights = 20 * 104 * after.market.priceLevel;
+    expect(after.hotelGroup!.lastReport!.eventCash).toBeCloseTo(-nights, 6);
+    expect(after.journal.at(-1)?.kind).toBe('consequence');
+    expect(after.scheduledEffects).toEqual([]);
+  });
+
+  it('s’éteignent avec la vente de l’hôtel', () => {
+    const state = createOwner({ hotels: [hotel, sibling] });
+    const effects = [{ delayMonths: 1, morale: 20, hotel: { nights: -9 }, memory: 'Trop tard.' }];
+    const sold = unwrap(sellHotel(answer(state, effects), 'hotel-1')).state;
+    const after = play(sold, 1);
+    expect(after.hotelGroup!.lastReport!.eventCash).toBe(0);
+    expect(after.morale).toBeCloseTo(60, 10);
+    expect(after.journal.every(({ kind }) => kind !== 'consequence')).toBe(true);
+    // Un événement de tout le groupe continue avec les hôtels restants.
+    const both = unwrap(sellHotel(answer(state, effects, ['hotel-1', 'hotel-2']), 'hotel-1')).state;
+    expect(play(both, 1).hotelGroup!.lastReport!.eventCash).toBeLessThan(0);
+  });
+
+  it('proposent les seuls choix que le groupe peut payer', () => {
+    const data = dataWithEvent([{ hotel: { nights: -30 } }], { scope: 'hotel' });
+    const at = (cash: number): GameState => ({
+      ...createOwner({ cash, hotels: [hotel] }),
+      pendingEventId: 'test-event',
+      pendingEventHotelIds: ['hotel-1'],
+    });
+    expect(getEventNightValue(at(0))).toBe(2_080);
+    expect(getEventNightValue(start())).toBe(0);
+    expect(getAvailableChoices(at(62_400), data)).toHaveLength(2);
+    // Le groupe a son propre découvert autorisé : un demi-mois de recettes.
+    expect(getAvailableChoices(at(50_000), data)).toHaveLength(2);
+    expect(getAvailableChoices(at(20_000), data).map(({ id }) => id)).toEqual(['no']);
+    expect(chooseEventOption(at(20_000), 'yes', data)).toEqual(refusal('insufficient-funds'));
+  });
+});
+
+describe('avance rapide', () => {
+  it('enchaîne les mois sans histoire, au plus le nombre demandé', () => {
+    const state = start({ cash: 1_000, unlockedLevel: 7 });
+    const after = unwrap(advanceToNextNews(state, 12, quietData)).state;
+    expect(after).toEqual(play(state, after.month));
+    // Un krach peut l'interrompre : c'est une nouvelle.
+    expect(after.month === 12 || after.journal.length > state.journal.length).toBe(true);
+    expect(unwrap(advanceToNextNews(state, 1, quietData)).state.month).toBe(1);
+  });
+
+  it('s’arrête dès qu’un événement attend une réponse', () => {
+    const data = dataWithEvent([], { cooldownMonths: 1 });
+    const after = unwrap(advanceToNextNews(start(), 200, data)).state;
+    expect(after.pendingEventId).toBe('test-event');
+    expect(after.month).toBeLessThan(200);
+    expect(advanceToNextNews(after, 12, data)).toEqual(refusal('event-pending'));
+  });
+
+  it('s’arrête à un nouveau niveau, à un découvert ou à une faillite', () => {
+    const levelUp = start({ savings: { [SAVINGS]: 4_500 } });
+    expect(unwrap(advanceToNextNews(levelUp, 12, quietData)).state).toMatchObject({
+      month: 1,
+      unlockedLevel: 2,
+    });
+    const broke = start({ cash: 100, baseSalary: 0 });
+    expect(unwrap(advanceToNextNews(broke, 12, quietData)).state.month).toBe(1);
+    const ruined = unwrap(advanceToNextNews(start({ cash: -5_000, baseSalary: 0 }), 12, quietData));
+    expect(ruined.state).toMatchObject({ month: 1, status: 'bankrupt' });
+    expect(advanceToNextNews(ruined.state, 12, quietData)).toEqual(refusal('game-over'));
+  });
+
+  it('s’arrête à la fin d’un chantier et quand le groupe passe à découvert', () => {
+    const project: HotelProject = {
+      work: { kind: 'amenity', amenityId: 'spa' },
+      cost: 1,
+      totalMonths: 5,
+      monthsLeft: 3,
+      closedShare: 0,
+    };
+    const calm = { bestRank: 1, listings: [] };
+    const building = createOwner({ ...calm, hotels: [createTestHotel({ project })] });
+    expect(unwrap(advanceToNextNews(building, 12, quietData)).state.month).toBe(3);
+
+    // Un hôtel fermé et sans argent : le découvert arrive dès le premier mois.
+    const closed = createTestHotel({ project: { ...project, closedShare: 1, monthsLeft: 99 } });
+    const poor = createOwner({ ...calm, cash: 100, hotels: [closed] });
+    const after = unwrap(advanceToNextNews(poor, 12, quietData)).state;
+    expect(after.month).toBe(1);
+    expect(after.hotelGroup!.cash).toBeLessThan(0);
+  });
+
+  /** Joueur dont l'unique hôtel doit `share` de sa valeur à la banque. */
+  const owing = (share: number, overrides: Partial<GameState> = {}) => {
+    const hotel = createTestHotel();
+    const value = getHotelValue(hotel, createNeutralContext(1, GAME_DATA.hotels));
+    const hotels = [{ ...hotel, loan: createTestLoan(value * share) }];
+    return createOwner({ bestRank: 1, cash: 5_000, hotels }, overrides);
+  };
+
+  it('s’arrête dès que la banque juge la dette trop lourde', () => {
+    const alarmed = unwrap(advanceToNextNews(owing(0.8), 12, quietData)).state;
+    expect(alarmed.month).toBe(1);
+    expect(alarmed.hotelGroup).toMatchObject({ monthsOverLimit: 1, hotels: [{ id: 'hotel-1' }] });
+    expect(unwrap(advanceToNextNews(owing(0.4), 12, quietData)).state.month).toBeGreaterThan(1);
+  });
+
+  it('reconnaît une banque inquiète, pour une dette comme pour un découvert', () => {
+    const isAlarmed = (state: GameState) => isBankAlarmed(state, quietData);
+    expect(isAlarmed(start())).toBe(false);
+    expect(isAlarmed(owing(0.4))).toBe(false);
+    expect(isAlarmed(owing(0.8))).toBe(true);
+    expect(isAlarmed(createOwner({ cash: -500_000 }))).toBe(true);
+  });
+
+  it('ne saute jamais un mois où l’alerte de la banque s’affiche', () => {
+    let alarms = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      // Une dette proche de la limite : l'alerte arrive plus ou moins tôt selon la conjoncture.
+      const { randomStates } = createInitialState(seed, PLAYER, quietData);
+      let current = owing(0.72, { randomStates });
+      expect(isBankAlarmed(current, quietData)).toBe(false);
+      const { month } = unwrap(advanceToNextNews(current, 12, quietData)).state;
+      while (current.month < month) {
+        current = unwrap(advanceMonth(current, quietData)).state;
+        if (isBankAlarmed(current, quietData)) {
+          expect(current.month).toBe(month);
+          alarms++;
+        }
+      }
+    }
+    expect(alarms).toBeGreaterThan(5);
+  });
+});
+
+describe('changer d’objectif de vie', () => {
+  const reached = start({
+    journal: [{ month: 40, kind: 'goal-reached', goalId: 'security' }],
+  });
+
+  it('attend que l’objectif actuel soit atteint', () => {
+    expect(chooseLifeGoal(start(), 'freedom')).toEqual(refusal('goal-not-reached'));
+    expect(chooseLifeGoal({ ...reached, player: null }, 'freedom')).toEqual(
+      refusal('goal-not-reached'),
+    );
+    const next = unwrap(chooseLifeGoal(reached, 'hotel-empire')).state;
+    expect(next.player).toEqual({ ...PLAYER, goalId: 'hotel-empire' });
+    expect(chooseLifeGoal(next, 'freedom')).toEqual(refusal('goal-not-reached'));
+  });
+
+  it('refuse un objectif inconnu ou déjà atteint', () => {
+    expect(chooseLifeGoal(reached, 'moon')).toEqual(refusal('unknown-option'));
+    expect(chooseLifeGoal(reached, 'security')).toEqual(refusal('unknown-option'));
+    expect(chooseLifeGoal({ ...reached, status: 'bankrupt' }, 'freedom')).toEqual(
+      refusal('game-over'),
+    );
+  });
+
+  it('fête chaque objectif une fois', () => {
+    const rich = { ...reached, cash: 5_000_000, savings: { [SAVINGS]: 20_000 }, unlockedLevel: 7 as const };
+    const next = unwrap(chooseLifeGoal(rich, 'freedom')).state;
+    const goals = (state: GameState) =>
+      state.journal.flatMap((entry) => (entry.kind === 'goal-reached' ? [entry.goalId] : []));
+    expect(goals(play(next, 3))).toEqual(['security', 'freedom']);
+  });
+});
+
+/** Prend une ou deux décisions au hasard pour le groupe hôtelier, s'il y en a un ou s'il est possible. */
+function manageHotelsRandomly(state: GameState, random: RandomGenerator): GameState {
+  const { hotels: data } = GAME_DATA;
+  const pick = <T>(items: T[]): T | undefined => items[Math.floor(random.next() * items.length)];
+  let next = state;
+  for (let i = 0; i < 2; i++) {
+    const group = next.hotelGroup;
+    if (!group) {
+      const founded = foundHotelGroup(next, 'Au Hasard', next.cash * random.next());
+      return founded.ok ? founded.state : next;
+    }
+    const context = getHotelContext(group, next.market.priceLevel, data);
+    const hotel = pick(group.hotels);
+    const listing = pick(group.listings);
+    const hotelId = hotel?.id ?? '';
+    const styleId = pick(data.styles)!.id;
+    const durationMonths = pick(data.rules.loan.durations)!;
+    const plan: HotelPlan = {
+      name: 'Neuf',
+      destinationId: pick(data.destinations)!.id,
+      stars: pick(data.categories)!.stars,
+      rooms: 10 + Math.floor(random.next() * 30),
+      styleId,
+      amenityIds: data.amenities.slice(0, Math.floor(random.next() * 7)).map(({ id }) => id),
+    };
+    const works: HotelWork[] = [
+      { kind: 'renovation', styleId, isPhased: random.next() < 0.5 },
+      { kind: 'upgrade', styleId },
+      { kind: 'extension', rooms: 1 + Math.floor(random.next() * 9) },
+      { kind: 'amenity', amenityId: pick(data.amenities)!.id },
+    ];
+    const actions: (() => ActionResult)[] = [
+      () => contributeToGroup(next, next.cash * random.next() * 0.5),
+      () => withdrawFromGroup(next, group.cash * random.next()),
+      () => auditListing(next, listing?.id ?? ''),
+      () => negotiateListing(next, listing?.id ?? '', pick([0.05, 0.1, 0.15])!),
+      () => {
+        const maxLoan = listing ? getPurchaseQuote(listing, durationMonths, context).maxLoan : 0;
+        // Du crédit modéré à l'endettement maximal, qui coule souvent le groupe.
+        const borrowed = maxLoan * (0.5 + random.next() / 2);
+        return buyHotel(next, listing?.id ?? '', { borrowed, durationMonths });
+      },
+      () => {
+        const { maxLoan } = getPlanQuote(plan, durationMonths, context);
+        return buildHotel(next, plan, { borrowed: maxLoan * random.next(), durationMonths });
+      },
+      () => {
+        const prices = { low: 0.5 + random.next(), mid: 0.5 + random.next(), high: 1 + random.next() };
+        return setHotelPolicies(next, [hotelId], {
+          prices,
+          isClosedOffSeason: random.next() < 0.5,
+          serviceId: pick(data.services)!.id,
+          upkeepId: pick(data.upkeeps)!.id,
+          channelId: pick(data.channels)!.id,
+        });
+      },
+      () => startHotelWork(next, hotelId, pick(works)!),
+      () => refinanceHotel(next, hotelId, { borrowed: 1e5 * random.next(), durationMonths }),
+      () => (random.next() < 0.2 ? sellHotel(next, hotelId) : refusal('unknown-hotel')),
+      () => hireTalent(next, pick(data.talents)!.id),
+      () => dismissTalent(next, pick(data.talents)!.id),
+    ];
+    const result = pick(actions)!();
+    next = result.ok ? result.state : next;
+  }
+  return next;
+}
+
 /** Joue une partie en prenant des décisions au hasard, avec les vraies données du jeu. */
 function playRandomly(seed: number, months: number, onMonth: (before: GameState, after: GameState) => void) {
   const random = createRandom(seed + 999);
-  // Les trois profils et les trois objectifs du jeu, à tour de rôle.
+  // Les profils et les objectifs du jeu, à tour de rôle.
   const { profiles, goals } = GAME_DATA;
   let state = createInitialState(seed, {
     ...PLAYER,
@@ -783,6 +1283,9 @@ function playRandomly(seed: number, months: number, onMonth: (before: GameState,
   if (seed % 2 === 1) {
     // Une partie sur deux démarre riche, pour jouer aussi avec les actifs du niveau 4.
     state = { ...state, cash: 150_000, unlockedLevel: 4 };
+  }
+  if (seed % 4 === 3) {
+    state = { ...state, cash: 3_000_000, unlockedLevel: 7 };
   }
   for (let i = 0; i < months && state.status === 'playing'; i++) {
     if (state.pendingEventId) {
@@ -806,6 +1309,7 @@ function playRandomly(seed: number, months: number, onMonth: (before: GameState,
     ];
     const result = actions[Math.floor(random.next() * actions.length)]();
     state = result.ok ? result.state : state;
+    state = manageHotelsRandomly(state, random);
 
     const before = state;
     state = unwrap(advanceMonth(state)).state;
@@ -814,23 +1318,13 @@ function playRandomly(seed: number, months: number, onMonth: (before: GameState,
   return state;
 }
 
-/** Vérifie qu'aucun nombre de l'état n'est NaN, infini ou -0. */
-function expectCleanNumbers(value: unknown, path = 'state'): void {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value) || Object.is(value, -0)) {
-      throw new Error(`${path} = ${Object.is(value, -0) ? '-0' : value}`);
-    }
-  } else if (value !== null && typeof value === 'object') {
-    for (const [key, child] of Object.entries(value)) {
-      expectCleanNumbers(child, `${path}.${key}`);
-    }
-  }
-}
-
 describe('parties complètes jouées au hasard', () => {
+  // Un quart des parties dirige aussi des hôtels : ce test dure plus longtemps que les autres.
   it('garde des comptes justes et des nombres valides sur 200 parties de 20 ans', () => {
     let businessMonths = 0;
     let failures = 0;
+    let hotelMonths = 0;
+    const groupEvents = new Set<string>();
     for (let seed = 0; seed < 200; seed++) {
       playRandomly(seed, 240, (before, after) => {
         const report = after.lastReport!;
@@ -848,6 +1342,14 @@ describe('parties complètes jouées au hasard', () => {
           report.overdraftFees;
         expect(report.netCashFlow).toBeCloseTo(lines, 6);
         expect(after.cash - before.cash).toBeCloseTo(report.netCashFlow, 6);
+        // La trésorerie du groupe suit son bilan, sauf quand la banque vend un hôtel d'office.
+        const news = after.journal.slice(before.journal.length);
+        news.forEach(({ kind }) => groupEvents.add(kind));
+        const group = after.hotelGroup;
+        if (before.hotelGroup && group && news.every(({ kind }) => kind !== 'hotel-sold')) {
+          hotelMonths += group.hotels.length;
+          expect(group.cash - before.hotelGroup.cash).toBeCloseTo(group.lastReport!.netCashFlow, 4);
+        }
         // Seul le dernier point de l'historique est nouveau : inutile de tout revérifier.
         const { history, ...current } = after;
         expectCleanNumbers(current);
@@ -859,7 +1361,12 @@ describe('parties complètes jouées au hasard', () => {
     // Vérifie que ces parties passent bien par les situations du niveau 4.
     expect(businessMonths).toBeGreaterThan(500);
     expect(failures).toBeGreaterThan(0);
-  });
+    // … et par toutes celles des hôtels, y compris les plus rares.
+    expect(hotelMonths).toBeGreaterThan(2_000);
+    for (const kind of ['hotel-opened', 'hotel-upgraded', 'hotel-sold', 'group-rank', 'group-failed']) {
+      expect(groupEvents, kind).toContain(kind);
+    }
+  }, 60_000);
 
   it('est entièrement reproductible avec la même graine', () => {
     const noop = () => {};

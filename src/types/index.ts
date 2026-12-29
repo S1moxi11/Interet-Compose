@@ -39,7 +39,7 @@ export interface ActiveLoan {
 // Actifs (src/data/assets.json)
 // ---------------------------------------------------------------------------
 
-export type UnlockLevel = 1 | 2 | 3 | 4;
+export type UnlockLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 interface BaseAsset {
   id: string;
@@ -136,8 +136,250 @@ export interface BusinessAsset extends BaseAsset {
   matureStage: BusinessStage;
 }
 
+/** Groupe hôtelier : une société à part, décrite dans src/data/hotels.json. */
+export interface HotelGroupAsset extends BaseAsset {
+  kind: 'hotelGroup';
+}
+
 export type MarketAsset = SecurityAsset | RealEstateAsset;
-export type AssetDefinition = CheckingAsset | SavingsAsset | MarketAsset | BusinessAsset;
+export type AssetDefinition =
+  | CheckingAsset
+  | SavingsAsset
+  | MarketAsset
+  | BusinessAsset
+  | HotelGroupAsset;
+
+// ---------------------------------------------------------------------------
+// Hôtellerie (src/data/hotels.json)
+// Tous les montants sont en euros du début de partie, hors taxes : ils suivent ensuite l'inflation.
+// ---------------------------------------------------------------------------
+
+/** 6 représente la distinction « Palace », au-dessus de 5 étoiles. */
+export type HotelStars = 2 | 3 | 4 | 5 | 6;
+
+export type SeasonBand = 'low' | 'mid' | 'high';
+
+export interface HotelCategory {
+  stars: HotelStars;
+  name: string;
+  unlockLevel: UnlockLevel;
+  /** Prix de référence d'une nuit dans une destination moyenne. */
+  nightPrice: number;
+  /** Réaction des clients au prix : à 2, +10 % de prix fait perdre environ 18 % de demande. */
+  priceSensitivity: number;
+  /** Poids de la note dans le choix des clients : à 0,4, un point de plus attire 50 % de demande. */
+  ratingWeight: number;
+  /** Linge, petit-déjeuner et énergie d'une nuit vendue. */
+  costPerNight: number;
+  /** Salariés par chambre, avec une équipe standard. */
+  staffPerRoom: number;
+  /** Coût mensuel d'un salarié pour le groupe, charges comprises. */
+  monthlySalary: number;
+  /** Assurances, taxes, énergie de base et logiciels, par chambre et par mois. */
+  monthlyFixedCost: number;
+  /** Entretien courant standard, par chambre et par mois. */
+  monthlyUpkeep: number;
+  /** Clientèle plus exigeante : à service égal, la note baisse quand les étoiles montent. */
+  ratingOffset: number;
+  /** Rénovation complète d'une chambre usée. */
+  renovationCost: number;
+  /** Travaux pour obtenir cette catégorie depuis la précédente, par chambre, rénovation comprise. */
+  upgradeCost: number;
+  upgradeMonths: number;
+  /** Construction d'une chambre neuve, terrain compris. */
+  constructionCost: number;
+  /** Prix des équipements par rapport à un 3 étoiles. */
+  equipmentFactor: number;
+  /** Conditions du classement. */
+  minAmenities: number;
+  minRating: number;
+  /** Taille habituelle des hôtels à vendre. */
+  roomRange: [min: number, max: number];
+}
+
+export interface Destination {
+  id: string;
+  name: string;
+  description: string;
+  unlockLevel: UnlockLevel;
+  /** Niveau du prix des chambres ; 1 = moyenne. */
+  priceFactor: number;
+  /** Niveau des salaires, des charges et des rénovations ; 1 = moyenne. */
+  costFactor: number;
+  /** Niveau du prix des mètres carrés, donc des constructions et des agrandissements ; 1 = moyenne. */
+  wallsFactor: number;
+  /** Fréquentation de janvier à décembre ; la moyenne de l'année vaut 1. */
+  season: number[];
+  /** Réaction du tourisme local à l'économie ; 1 = moyenne. */
+  cycleSensitivity: number;
+  /** Un hôtel de 32 chambres s'y vend ce nombre d'années de bénéfice d'exploitation. */
+  valuationMultiple: number;
+  /** Demande pour chaque catégorie, de 2 étoiles à Palace ; 0 = aucune clientèle. */
+  appeal: number[];
+  /** Demande en plus ou en moins selon le style et les équipements, par identifiant. */
+  affinities: Record<string, number>;
+  /** Noms des hôtels à vendre. */
+  hotelNames: string[];
+}
+
+export interface HotelStyle {
+  id: string;
+  name: string;
+  description: string;
+  demandRate: number;
+  wearRate: number;
+  fixedCostRate: number;
+  /** Demande gagnée les mois plus calmes que la moyenne : 0.25 = +25 %. */
+  lowSeasonLift: number;
+  /** Demande perdue les mois plus chargés que la moyenne. */
+  highSeasonLoss: number;
+}
+
+export interface HotelAmenity {
+  id: string;
+  name: string;
+  description: string;
+  /** Travaux : une part fixe et une part par chambre. */
+  baseCost: number;
+  costPerRoom: number;
+  months: number;
+  /** Dépense d'un client par nuit, en part du prix de référence de la chambre. */
+  revenueShare: number;
+  /** Part de cette dépense qui reste au groupe, coûts directs déduits. */
+  margin: number;
+  /** Coût fixe par chambre et par mois. */
+  monthlyCost: number;
+  rating: number;
+  lowSeasonLift: number;
+}
+
+export interface HotelService {
+  id: string;
+  name: string;
+  description: string;
+  staffFactor: number;
+  rating: number;
+}
+
+export interface HotelUpkeep {
+  id: string;
+  name: string;
+  description: string;
+  costFactor: number;
+  wearFactor: number;
+}
+
+export interface HotelChannel {
+  id: string;
+  name: string;
+  description: string;
+  /** Commissions et publicité, en part du prix des chambres. */
+  commissionRate: number;
+  demandRate: number;
+  /** Demande en plus quand la notoriété du groupe est au maximum. */
+  brandDemandRate: number;
+}
+
+/** Avantages d'un membre du siège. Un champ absent n'a aucun effet. */
+export interface TalentEffects {
+  /** Fixe chaque mois le meilleur prix de chaque hôtel, à la place de la grille. */
+  hasDynamicPricing?: boolean;
+  demandRate?: number;
+  projectCostRate?: number;
+  projectDurationRate?: number;
+  rating?: number;
+  wearRate?: number;
+  /** Points de marge et de note gagnés dans les hôtels qui ont un restaurant. */
+  restaurantMargin?: number;
+  restaurantRating?: number;
+  brand?: number;
+  loanRate?: number;
+  /** Part de la valeur que la banque accepte en plus, à la signature comme ensuite. */
+  loanShare?: number;
+}
+
+export interface HotelTalent {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  /** Salaire de base, et coût de l'équipe qui grandit avec le groupe, en part du chiffre d'affaires. */
+  annualCost: number;
+  revenueShare: number;
+  effects: TalentEffects;
+}
+
+/** Raison de vendre : elle fixe le prix demandé et la marge de négociation. */
+export interface HotelSeller {
+  id: string;
+  story: string;
+  weight: number;
+  /** Prix demandé par rapport à la valeur estimée. */
+  priceFactor: number;
+  /** De 0 (prix ferme) à 1 (très pressé). */
+  eagerness: number;
+  conditionRange: [min: number, max: number];
+  minStars?: HotelStars;
+}
+
+export interface RivalGroup {
+  name: string;
+  rooms: number;
+  annualGrowth: number;
+}
+
+export interface HotelRules {
+  /** Droits de mutation et notaire, en part du prix d'achat. */
+  purchaseFeeRate: number;
+  saleFeeRate: number;
+  loan: {
+    /** Taux du marché une année ordinaire ; il monte et descend ensuite avec l'économie. */
+    marketRate: AnnualRate;
+    /** Marge de la banque sur un crédit prudent. */
+    margin: AnnualRate;
+    /** Part de la valeur que la banque finance sans supplément. */
+    safeShare: number;
+    /** Supplément de marge au-delà : à 0.1, dix points de valeur empruntés en plus coûtent 1 point. */
+    riskMargin: number;
+    /** Part maximale du prix, ou de la valeur, que la banque finance. */
+    maxShare: number;
+    /** Bénéfice d'exploitation annuel exigé pour 1 € de mensualités sur un an. */
+    minCoverage: number;
+    /** Dette nette du groupe, en part de la valeur de ses hôtels, que la banque tolère. */
+    maxDebtShare: number;
+    durations: number[];
+    refinancingFeeRate: number;
+  };
+  overdraftAnnualRate: AnnualRate;
+  /** Découvert autorisé du groupe, en mois de chiffre d'affaires. */
+  overdraftRevenueMonths: number;
+  /** Mois passés au-delà d'une limite de la banque avant qu'elle ne vende un hôtel. */
+  bankPatienceMonths: number;
+  forcedSaleDiscount: number;
+  /** Baisse de la valeur comptable chaque année, déduite du bénéfice imposable. */
+  annualDepreciationRate: number;
+  audit: { baseCost: number; costPerRoom: number };
+  construction: { months: number; unlockLevel: UnlockLevel; roomRange: [min: number, max: number] };
+  headquartersLevel: UnlockLevel;
+  /** Prime d'arrivée d'un membre du siège, en mois de salaire. */
+  hiringBonusMonths: number;
+  /** Réglages d'un hôtel à l'achat ; ils servent aussi à estimer sa valeur. */
+  standardPolicies: HotelPolicies;
+}
+
+export interface HotelData {
+  rules: HotelRules;
+  categories: HotelCategory[];
+  destinations: Destination[];
+  styles: HotelStyle[];
+  amenities: HotelAmenity[];
+  services: HotelService[];
+  upkeeps: HotelUpkeep[];
+  channels: HotelChannel[];
+  talents: HotelTalent[];
+  sellers: HotelSeller[];
+  rivals: RivalGroup[];
+}
 
 // ---------------------------------------------------------------------------
 // Événements de vie (src/data/events.json)
@@ -162,8 +404,26 @@ export interface EventEffect {
   morale?: number;
   /** Nouvelle situation professionnelle. */
   workStatus?: WorkStatus;
-  /** Phrase à écrire dans le journal de vie quand l'effet se produit. */
+  /** Conséquences pour les hôtels que l'événement concerne. */
+  hotel?: HotelEffect;
+  /** Phrase à écrire dans le journal de vie quand l'effet se produit ; {hotel} y devient son nom. */
   memory?: string;
+}
+
+/** Ce qu'un événement change dans un hôtel et dans les comptes du groupe. */
+export interface HotelEffect {
+  /**
+   * Gain (+) ou coût (−) du groupe pour chaque chambre, en nuits au prix de référence :
+   * le même événement pèse ainsi autant dans une auberge que dans un palace.
+   */
+  nights?: number;
+  /** Variation immédiate de la note, en points sur 10. */
+  rating?: number;
+  /** Variation immédiate de l'état : 0.1 = 10 points sur 100. */
+  condition?: number;
+  /** Variation de la demande (0.1 = +10 %) pendant `demandMonths` mois. */
+  demandRate?: number;
+  demandMonths?: number;
 }
 
 /** Issue possible d'un choix. Les probabilités d'un même choix totalisent 1. */
@@ -196,6 +456,11 @@ export interface LifeEvent {
   weight: number;
   /** Mois minimum entre deux apparitions ; null = une seule fois par partie. */
   cooldownMonths: number | null;
+  /**
+   * « hotel » : concerne un hôtel ouvert du groupe, tiré au sort, et {hotel} devient son nom.
+   * « group » : concerne tous les hôtels ouverts. Absent : la vie personnelle du joueur.
+   */
+  scope?: 'hotel' | 'group';
   conditions?: EventConditions;
   choices: EventChoice[];
 }
@@ -235,6 +500,10 @@ export interface PlayerMetrics {
   /** Nombre d'années de dépenses couvertes par tout le patrimoine net. */
   yearsOfExpenses: number;
   propertyCount: number;
+  hotelCount: number;
+  hotelRoomCount: number;
+  /** Note moyenne des hôtels sur 10, pondérée par leurs chambres ; 0 sans hôtel. */
+  hotelRating: number;
 }
 
 export interface Requirement {
@@ -265,6 +534,7 @@ export interface GameData {
   events: LifeEvent[];
   profiles: StartingProfile[];
   goals: LifeGoal[];
+  hotels: HotelData;
 }
 
 // ---------------------------------------------------------------------------
@@ -312,10 +582,179 @@ export interface Business {
   normalMonthlyProfit: number;
 }
 
+/** Réglages d'un hôtel, modifiables à tout moment. */
+export interface HotelPolicies {
+  /** Prix de la nuit par saison, en part du prix de référence. */
+  prices: Record<SeasonBand, number>;
+  /** Ferme l'hôtel pendant les mois morts de sa destination. */
+  isClosedOffSeason: boolean;
+  serviceId: string;
+  upkeepId: string;
+  channelId: string;
+}
+
+export type HotelWork =
+  /** Par étages : deux fois plus long, mais la moitié des chambres reste ouverte. */
+  | { kind: 'renovation'; styleId: string; isPhased: boolean }
+  | { kind: 'upgrade'; styleId: string }
+  | { kind: 'extension'; rooms: number }
+  | { kind: 'amenity'; amenityId: string }
+  | { kind: 'construction' };
+
+/** Chantier en cours. */
+export interface HotelProject {
+  work: HotelWork;
+  cost: number;
+  totalMonths: number;
+  monthsLeft: number;
+  /** Part des chambres fermées pendant les travaux. */
+  closedShare: number;
+}
+
+/** Ce qui décrit un hôtel, qu'il soit à vendre ou déjà au groupe. */
+export interface HotelBuilding {
+  id: string;
+  name: string;
+  destinationId: string;
+  stars: HotelStars;
+  rooms: number;
+  /** Nombre de chambres que le terrain peut accueillir. */
+  maxRooms: number;
+  styleId: string;
+  amenityIds: string[];
+  /** De 0 (à refaire) à 1 (neuf). */
+  condition: number;
+  /** Note des clients, sur 10. */
+  rating: number;
+}
+
+/** Un mois d'exploitation d'un hôtel. */
+export interface HotelMonth {
+  month: number;
+  occupancy: number;
+  /** Prix moyen d'une nuit vendue ; 0 si l'hôtel était fermé. */
+  averagePrice: number;
+  revenue: number;
+  operatingProfit: number;
+}
+
+/** Hôtel à construire, tel que le joueur l'imagine. */
+export type HotelPlan = Pick<
+  HotelBuilding,
+  'name' | 'destinationId' | 'stars' | 'rooms' | 'styleId' | 'amenityIds'
+>;
+
+/** Crédit demandé pour un hôtel ; `borrowed` à 0 = payé comptant. */
+export interface HotelFinancing {
+  borrowed: number;
+  durationMonths: number;
+}
+
+/** Crédit d'un hôtel, à taux variable : la mensualité est recalculée chaque mois. */
+export interface HotelLoan {
+  /** Capital restant dû. */
+  balance: number;
+  monthsLeft: number;
+  /** Marge de la banque, fixée à la signature : elle s'ajoute au taux du marché. */
+  margin: AnnualRate;
+}
+
+export interface Hotel extends HotelBuilding {
+  /** Distinctions du guide, de 0 à 3, revues chaque fin d'année. */
+  laurels: number;
+  policies: HotelPolicies;
+  project: HotelProject | null;
+  /** Effets passagers des événements sur la demande. */
+  demandBoosts: { lastMonth: number; rate: number }[];
+  /** Mois d'achat, ou d'ouverture pour un hôtel construit par le groupe. */
+  openingMonth: number;
+  /** Total investi : prix, frais et travaux. */
+  costBasis: number;
+  /** Valeur comptable, qui baisse chaque mois : elle sert à calculer l'impôt. */
+  bookValue: number;
+  loan: HotelLoan | null;
+  /** Derniers mois d'exploitation, du plus ancien au plus récent. */
+  recentMonths: HotelMonth[];
+}
+
+/** Hôtel à vendre. `condition` est l'état réel, connu seulement après un audit ou l'achat. */
+export interface HotelListing extends HotelBuilding {
+  sellerId: string;
+  price: number;
+  /** État annoncé par le vendeur, parfois embelli. */
+  claimedCondition: number;
+  isAudited: boolean;
+  /** Réponse du vendeur à la remise demandée ; ensuite, le prix ne bouge plus. */
+  negotiation: { discount: number; isAccepted: boolean } | null;
+  listedMonth: number;
+  /** Dernier mois où l'hôtel est à vendre. */
+  lastMonth: number;
+}
+
+/** Comptes du groupe pour un mois. Les montants sont positifs, sauf les résultats. */
+export interface HotelGroupReport {
+  revenue: number;
+  operatingProfit: number;
+  headquartersCost: number;
+  loanPayments: number;
+  overdraftFees: number;
+  /** Impôt sur les sociétés, payé une fois par an, en décembre. */
+  tax: number;
+  /** Gains ou coûts d'événements dans les hôtels. */
+  eventCash: number;
+  netCashFlow: number;
+  /** Chantiers terminés ce mois-ci. */
+  finishedProjects: { hotelId: string; work: HotelWork }[];
+}
+
+/** Bilan d'une année civile du groupe. */
+export interface HotelGroupYear {
+  /** Mois de décembre de cette année. */
+  month: number;
+  revenue: number;
+  operatingProfit: number;
+  tax: number;
+  rooms: number;
+  rating: number;
+}
+
+export interface HotelGroup {
+  name: string;
+  foundedMonth: number;
+  cash: number;
+  /** Argent apporté par le joueur et pas encore repris : il le récupère sans impôt. */
+  shareholderLoan: number;
+  hotels: Hotel[];
+  listings: HotelListing[];
+  /** Numéro du prochain hôtel, acheté ou à vendre. */
+  nextHotelNumber: number;
+  talentIds: string[];
+  /** Conjoncture du tourisme : 1 = normale. */
+  tourismIndex: number;
+  /** Taux du marché : tous les crédits du groupe le suivent. */
+  marketRate: AnnualRate;
+  /** Mode de chaque destination : 0.1 = 10 % de demande en plus. */
+  trends: Record<string, number>;
+  /** Meilleur rang atteint parmi les groupes hôteliers. */
+  bestRank: number;
+  /** Comptes de l'année en cours, remis à zéro en janvier. */
+  currentYear: { revenue: number; operatingProfit: number; taxableProfit: number };
+  /** Pertes des années passées, déduites des prochains bénéfices imposables. */
+  carriedLoss: number;
+  /** Mois passés de suite au-delà du découvert ou de la dette que la banque accepte. */
+  monthsOverLimit: number;
+  lastReport: HotelGroupReport | null;
+  /** Valeur du groupe à la fin de chaque mois terminé. */
+  history: { month: number; value: number }[];
+  years: HotelGroupYear[];
+}
+
 /** Effet en attente ; ses montants sont déjà ajustés à l'inflation. */
 export interface ScheduledEffect {
   dueMonth: number;
   effect: EventEffect;
+  /** Hôtels concernés, si l'événement en visait. */
+  hotelIds?: string[];
 }
 
 /** Variation temporaire du salaire ou des dépenses. */
@@ -363,6 +802,23 @@ export type JournalEvent =
   | { kind: 'purchase'; assetId: string; amount: number; borrowed: number }
   | { kind: 'sale'; assetId: string; gain: number }
   | { kind: 'business-failed'; assetId: string; loss: number }
+  | { kind: 'group-founded'; name: string }
+  | {
+      kind: 'hotel-opened';
+      /** Acheté, ou construit de zéro. */
+      isNew: boolean;
+      hotelName: string;
+      destinationId: string;
+      stars: HotelStars;
+      rooms: number;
+      amount: number;
+    }
+  | { kind: 'hotel-upgraded'; hotelName: string; stars: HotelStars }
+  /** Verdict annuel du guide : tous les hôtels qui montent, ou tous ceux qui descendent. */
+  | { kind: 'laurels'; isGain: boolean; hotels: { name: string; laurels: number }[] }
+  | { kind: 'hotel-sold'; hotelName: string; gain: number; isForced: boolean }
+  | { kind: 'group-rank'; rank: number }
+  | { kind: 'group-failed'; name: string; loss: number }
   | { kind: 'goal-reached'; goalId: string }
   | { kind: 'bankruptcy' };
 
@@ -385,8 +841,8 @@ export interface GameState {
   /** Nombre de mois écoulés depuis le début de la partie. */
   month: number;
   status: 'playing' | 'bankrupt';
-  /** Deux tirages séparés : les choix du joueur ne changent pas l'évolution du marché. */
-  randomStates: { market: number; life: number };
+  /** Tirages séparés : les choix du joueur ne changent pas l'évolution du marché. */
+  randomStates: { market: number; life: number; hotels: number };
   market: MarketState;
   /** Solde du compte courant ; négatif en cas de découvert. */
   cash: number;
@@ -397,6 +853,8 @@ export interface GameState {
   nextPropertyNumber: number;
   businesses: Business[];
   nextBusinessNumber: number;
+  /** Société séparée du patrimoine personnel ; null tant que le joueur ne l'a pas fondée. */
+  hotelGroup: HotelGroup | null;
   /** Revenus du travail mensuels nets avant impôt, hors variations temporaires. */
   baseSalary: number;
   /** Dépenses de vie mensuelles, hors variations temporaires. */
@@ -408,6 +866,8 @@ export interface GameState {
   modifiers: TemporaryModifier[];
   /** Événement qui attend un choix du joueur. */
   pendingEventId: string | null;
+  /** Hôtels que cet événement concerne ; vide pour un événement de la vie personnelle. */
+  pendingEventHotelIds: string[];
   /** Dernier mois d'apparition de chaque événement. */
   eventHistory: Record<string, number>;
   lastReport: MonthlyReport | null;
@@ -432,7 +892,24 @@ export type ActionError =
   | 'invalid-loan-duration'
   | 'down-payment-too-low'
   | 'debt-ratio-exceeded'
-  | 'business-limit-reached';
+  | 'business-limit-reached'
+  | 'goal-not-reached'
+  | 'invalid-name'
+  | 'no-hotel-group'
+  | 'hotel-group-exists'
+  | 'unknown-hotel'
+  | 'unknown-option'
+  | 'insufficient-group-funds'
+  | 'loan-too-large'
+  | 'price-is-final'
+  | 'already-audited'
+  | 'project-in-progress'
+  | 'nothing-to-renovate'
+  | 'no-room-to-extend'
+  | 'no-clientele'
+  | 'missing-amenities'
+  | 'rating-too-low'
+  | 'already-hired';
 
 export type ActionFailure = { ok: false; error: ActionError };
 export type ActionResult = { ok: true; state: GameState } | ActionFailure;

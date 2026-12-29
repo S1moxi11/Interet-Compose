@@ -1,27 +1,31 @@
-import { GAME_DATA, getPlayerMetrics, sellSecurity } from '../core/engine';
-import { getUnlockProgress, isAssetUnlocked } from '../core/unlocks';
+import { GAME_DATA, sellSecurity } from '../core/engine';
+import { countRooms, getGroupValue, getOpenedHotels } from '../core/hotelGroup';
+import { isAssetUnlocked } from '../core/unlocks';
 import { useGameStore } from '../store/gameStore';
 import type {
   AssetDefinition,
   CheckingAsset,
   GameState,
+  HotelGroupAsset,
   MonthlySnapshot,
   SavingsAsset,
   SecurityAsset,
 } from '../types';
 import { getChange, getPricePoints, keepLastMonths } from './chart';
-import { AssetCard, AssetList, ExpandableRow, Facts } from './components/AssetCard';
+import { AssetCard, AssetList, Facts } from './components/AssetCard';
 import { BusinessCard } from './components/BusinessCard';
+import { Button } from './components/Button';
 import { HistoryChart } from './components/Chart';
+import { LockedRow } from './components/LockedRow';
 import { RealEstateCard } from './components/RealEstateCard';
 import { SignedValue } from './components/SignedValue';
 import { TradePanel } from './components/TradePanel';
-import { Requirements } from './components/Requirements';
 import {
   floorToCents,
   formatCents,
   formatEuros,
   formatPercent,
+  formatRooms,
   formatSignedCents,
   formatSignedEuros,
   formatSignedPercent,
@@ -31,9 +35,10 @@ import {
 interface PortfolioProps {
   game: GameState;
   history: MonthlySnapshot[];
+  onOpenHotels: () => void;
 }
 
-export function Portfolio({ game, history }: PortfolioProps) {
+export function Portfolio({ game, history, onOpenHotels }: PortfolioProps) {
   const unlocked = GAME_DATA.assets.filter((asset) => isAssetUnlocked(asset, game.unlockedLevel));
   const locked = GAME_DATA.assets.filter((asset) => !isAssetUnlocked(asset, game.unlockedLevel));
 
@@ -43,7 +48,13 @@ export function Portfolio({ game, history }: PortfolioProps) {
         <h2 className="mb-3 px-1 text-sm text-ink-soft">Tes placements</h2>
         <AssetList>
           {unlocked.map((asset) => (
-            <UnlockedAsset key={asset.id} asset={asset} game={game} history={history} />
+            <UnlockedAsset
+              key={asset.id}
+              asset={asset}
+              game={game}
+              history={history}
+              onOpenHotels={onOpenHotels}
+            />
           ))}
         </AssetList>
       </section>
@@ -51,8 +62,14 @@ export function Portfolio({ game, history }: PortfolioProps) {
         <section>
           <h2 className="mb-3 px-1 text-sm text-ink-soft">À débloquer</h2>
           <AssetList>
-            {locked.map((asset) => (
-              <LockedAsset key={asset.id} asset={asset} game={game} />
+            {locked.map(({ id, name, description, unlockLevel }) => (
+              <LockedRow
+                key={id}
+                title={name}
+                description={description}
+                level={unlockLevel}
+                game={game}
+              />
             ))}
           </AssetList>
         </section>
@@ -61,7 +78,12 @@ export function Portfolio({ game, history }: PortfolioProps) {
   );
 }
 
-function UnlockedAsset({ asset, game, history }: PortfolioProps & { asset: AssetDefinition }) {
+function UnlockedAsset({
+  asset,
+  game,
+  history,
+  onOpenHotels,
+}: PortfolioProps & { asset: AssetDefinition }) {
   switch (asset.kind) {
     case 'checking':
       return <CheckingCard asset={asset} game={game} />;
@@ -73,44 +95,38 @@ function UnlockedAsset({ asset, game, history }: PortfolioProps & { asset: Asset
       return <RealEstateCard asset={asset} game={game} history={history} />;
     case 'business':
       return <BusinessCard asset={asset} game={game} />;
+    case 'hotelGroup':
+      return <HotelGroupCard asset={asset} game={game} onOpenHotels={onOpenHotels} />;
   }
 }
 
-function LockedAsset({ asset, game }: { asset: AssetDefinition; game: GameState }) {
-  const isNextLevel = asset.unlockLevel === game.unlockedLevel + 1;
+/** Le groupe hôtelier a son propre onglet : le portefeuille n'en montre que la valeur. */
+function HotelGroupCard({
+  asset,
+  game,
+  onOpenHotels,
+}: {
+  asset: HotelGroupAsset;
+  game: GameState;
+  onOpenHotels: () => void;
+}) {
+  const { hotelGroup: group, market } = game;
+  const hotels = group ? getOpenedHotels(group) : [];
   return (
-    <ExpandableRow
-      title={asset.name}
-      aside={
-        <span className="flex shrink-0 items-center gap-2 text-sm text-ink-soft">
-          <LockIcon />
-          Niveau {asset.unlockLevel}
-        </span>
+    <AssetCard
+      name={group?.name ?? asset.name}
+      description={asset.description}
+      subtitle={
+        group
+          ? `${hotels.length} hôtel${hotels.length > 1 ? 's' : ''}, ${formatRooms(countRooms(hotels))}`
+          : 'Pas encore fondé'
       }
+      value={group ? getGroupValue(group, market.priceLevel, GAME_DATA.hotels) : 0}
     >
-      <p className="mb-5 text-sm text-pretty text-ink-soft">{asset.description}</p>
-      {!isNextLevel && (
-        <p className="mb-4 text-sm font-medium">
-          Atteins d’abord le niveau {asset.unlockLevel - 1}, puis :
-        </p>
-      )}
-      <Requirements items={getUnlockProgress(asset.unlockLevel, getPlayerMetrics(game))} />
-    </ExpandableRow>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="size-4 shrink-0" role="img" aria-label="Verrouillé">
-      <path
-        d="M6 9V6.5a4 4 0 0 1 8 0V9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <rect x="4" y="9" width="12" height="8.5" rx="2" fill="currentColor" />
-    </svg>
+      <Button className="mt-5 w-full" onClick={onOpenHotels}>
+        {group ? 'Diriger mon groupe' : 'Découvrir l’hôtellerie'}
+      </Button>
+    </AssetCard>
   );
 }
 
@@ -204,7 +220,11 @@ function getRiskLabel(volatility: number): string {
   return volatility < 0.5 ? 'Très élevé' : 'Extrême';
 }
 
-function SecurityCard({ asset, game, history }: PortfolioProps & { asset: SecurityAsset }) {
+function SecurityCard({
+  asset,
+  game,
+  history,
+}: Omit<PortfolioProps, 'onOpenHotels'> & { asset: SecurityAsset }) {
   const { buyUnits, sellUnits } = useGameStore.getState();
   const price = game.market.prices[asset.id];
   const holding = game.holdings[asset.id];
