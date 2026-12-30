@@ -140,3 +140,4 @@ Référence : Trade Republic. Minimaliste, chic, épuré. En cas de doute, enlev
 - `npm run dev` : Lancer le serveur de développement. Ajouter `?demo` à l'adresse ouvre une partie d'essai au niveau des hôtels, avec de quoi acheter une première auberge, enregistrée à part ; `?demo=new` la recommence.
 - `npm run test` : Lancer les tests unitaires du moteur financier.
 - `npm run build` : Compiler le projet pour vérifier qu'il n'y a aucune erreur TypeScript.
+- **Mise en ligne :** chaque push sur `main` lance les tests, puis publie le jeu sur https://s1moxi11.github.io/Interet-Compose/ (`.github/workflows/deploy.yml`). Le jeu y vit dans un sous-dossier : ne jamais écrire de chemin absolu (`/image.png`).
