@@ -13,6 +13,20 @@ export const sum = (values: number[]): number =>
 export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
+export const clampMorale = (morale: number): number => clamp(morale, 0, 100);
+
+/** Âge en années révolues : la partie commence le jour de l'anniversaire. */
+export const getAge = (month: number, startAge: number): number =>
+  startAge + Math.floor(month / 12);
+
+/** Salaire que le joueur trouverait ailleurs, aux prix du moment. */
+export const getMarketSalary = ({ marketSalary, market }: GameState): number =>
+  marketSalary * market.priceLevel;
+
+/** Écart avec le marché : 0.05 = le marché paie 5 % de plus que le salaire du joueur. */
+export const getMarketGap = (state: GameState): number =>
+  state.baseSalary > 0 ? getMarketSalary(state) / state.baseSalary - 1 : 0;
+
 export const isPositiveAmount = (amount: number): boolean => Number.isFinite(amount) && amount > 0;
 
 /** Élément des données du jeu ; son absence serait une erreur de données. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
 import { calculateMonthlyPayment } from '../src/core/finance';
+import { GAME_DATA } from '../src/core/gameData';
 import {
   forecastMonths,
   ALL_YEAR,

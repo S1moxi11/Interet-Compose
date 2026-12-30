@@ -1,35 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import { getCareerOptions, getMonthlySalary, makeCareerMove } from '../src/core/career';
+import { getMarketSalary } from '../src/core/common';
 import {
   advanceMonth,
   advanceToNextNews,
   buyProperty,
-  buySecurity,
-  chooseEventOption,
   chooseLifeGoal,
   createInitialState,
   depositToSavings,
-  GAME_DATA,
-  getAvailableChoices,
-  getEventNightValue,
-  getMonthlyExpenses,
-  getMonthlySalary,
-  getNetWorth,
-  getHistory,
-  getPlayerMetrics,
-  getSaleResult,
-  getRemainingDebt,
+  getLaunchReserve,
   isBankAlarmed,
   sellBusiness,
   sellProperty,
-  sellSecurity,
   startBusiness,
   withdrawFromSavings,
 } from '../src/core/engine';
+import { chooseEventOption, getAvailableChoices, getEventNightValue } from '../src/core/events';
 import {
   annualToMonthlyRate,
   calculateMonthlyPayment,
   calculateMonthlyTax,
 } from '../src/core/finance';
+import { GAME_DATA } from '../src/core/gameData';
 import { getHotelValue } from '../src/core/hotel';
 import {
   auditListing,
@@ -55,9 +47,27 @@ import {
   getTaxProvision,
 } from '../src/core/hotelGroup';
 import { createRandom, type RandomGenerator } from '../src/core/market';
+import {
+  buyInPea,
+  buySecurity,
+  closePea,
+  openPea,
+  sellInPea,
+  sellSecurity,
+  withdrawFromPea,
+} from '../src/core/securities';
+import {
+  getHistory,
+  getMonthlyExpenses,
+  getNetWorth,
+  getPeaValue,
+  getPlayerMetrics,
+  getRemainingDebt,
+  getSaleResult,
+} from '../src/core/wealth';
 import type {
   ActionResult,
-  BusinessAsset,
+  BusinessCommitment,
   EventEffect,
   EventOutcome,
   GameData,
@@ -79,6 +89,7 @@ import {
   quietData,
   refusal,
   unwrap,
+  withBusinessPlan,
 } from './fixtures';
 
 const SAVINGS = 'regulated-savings';
@@ -113,6 +124,7 @@ const dataWithEvent = (effects: EventEffect[], event: Partial<LifeEvent> = {}): 
       id: 'test-event',
       title: 'Test',
       description: 'Test',
+      tone: 'routine',
       weight: 1,
       cooldownMonths: null,
       choices: [
@@ -434,33 +446,35 @@ describe('cryptomonnaie', () => {
 });
 
 describe('création d’entreprise', () => {
-  const company = GAME_DATA.assets.find(({ id }) => id === COMPANY) as BusinessAsset;
-
   /** Données du jeu où l'entreprise ferme à coup sûr (1) ou jamais (0), sans autre hasard. */
   const dataWithFailureRate = (monthlyFailureRate: number): GameData => {
     const stage = { annualGrowth: 0, annualVolatility: 0, monthlyFailureRate };
-    const asset: BusinessAsset = {
-      ...company,
-      profitVolatility: 0,
-      marketSensitivity: 0,
-      earlyStage: { ...stage, durationMonths: 36 },
-      matureStage: stage,
-    };
-    return {
-      ...quietData,
-      assets: GAME_DATA.assets.map((current) => (current.id === COMPANY ? asset : current)),
-    };
+    return withBusinessPlan(
+      {
+        profitVolatility: 0,
+        launchProfitRatio: -1,
+        earlyStage: { ...stage, durationMonths: 36 },
+        matureStage: stage,
+      },
+      { marketSensitivity: 0 },
+    );
   };
   const safeData = dataWithFailureRate(0);
   const doomedData = dataWithFailureRate(1);
 
   const founder = (overrides: Partial<GameState> = {}) =>
     start({ cash: 60_000, unlockedLevel: 4, ...overrides });
-  const launched = (overrides: Partial<GameState> = {}) =>
-    unwrap(startBusiness(founder(overrides), COMPANY)).state;
+  const launched = (
+    overrides: Partial<GameState> = {},
+    commitment: BusinessCommitment = 'side',
+  ) => unwrap(startBusiness(founder(overrides), COMPANY, commitment)).state;
   /** Remplace l'entreprise par une version déjà bien établie. */
-  const established = (normalMonthlyProfit: number) => {
-    const state = launched();
+  const established = (
+    normalMonthlyProfit: number,
+    commitment: BusinessCommitment = 'side',
+    overrides: Partial<GameState> = {},
+  ) => {
+    const state = launched(overrides, commitment);
     const [business] = state.businesses;
     return { ...state, businesses: [{ ...business, monthsActive: 60, normalMonthlyProfit }] };
   };
@@ -474,31 +488,32 @@ describe('création d’entreprise', () => {
         assetId: COMPANY,
         costBasis: 40_000,
         monthsActive: 0,
-        normalMonthlyProfit: 900,
+        normalMonthlyProfit: 1_000,
+        commitment: 'side',
       },
     ]);
     const later = founder();
     later.market = { ...later.market, priceLevel: 1.25 };
-    expect(unwrap(startBusiness(later, COMPANY)).state.cash).toBe(10_000);
+    expect(unwrap(startBusiness(later, COMPANY, 'side')).state.cash).toBe(10_000);
   });
 
   it('refuse un projet verrouillé, trop cher ou en double', () => {
-    expect(startBusiness(founder({ unlockedLevel: 3 }), COMPANY)).toEqual(refusal('locked-asset'));
-    expect(startBusiness(founder({ cash: 39_999 }), COMPANY)).toEqual(
-      refusal('insufficient-funds'),
-    );
-    expect(startBusiness(founder(), 'inconnu')).toEqual(refusal('unknown-asset'));
-    expect(startBusiness({ ...launched(), cash: 90_000 }, COMPANY)).toEqual(
-      refusal('business-limit-reached'),
-    );
-    expect(startBusiness(founder({ status: 'bankrupt' }), COMPANY)).toEqual(refusal('game-over'));
+    const attempt = (state: GameState, assetId = COMPANY) =>
+      startBusiness(state, assetId, 'full-time');
+    expect(attempt(founder({ unlockedLevel: 3 }))).toEqual(refusal('locked-asset'));
+    expect(attempt(founder({ cash: 39_999 }))).toEqual(refusal('insufficient-funds'));
+    expect(attempt(founder(), 'inconnu')).toEqual(refusal('unknown-asset'));
+    expect(attempt({ ...launched(), cash: 90_000 })).toEqual(refusal('business-limit-reached'));
+    expect(attempt(founder({ status: 'bankrupt' }))).toEqual(refusal('game-over'));
   });
 
   it('fait payer ses pertes de démarrage au joueur, sans impôt', () => {
     const after = play(launched(), 1, safeData);
     const report = after.lastReport!;
-    expect(report.businessProfit).toBe(-900);
-    expect(report.tax).toBeCloseTo(calculateMonthlyTax(1_800, 0), 8);
+    expect(report.businessProfit).toBe(-1_000);
+    // Le lancement prend un jour de travail par semaine : le salaire tombe à 80 %.
+    expect(report.salary).toBeCloseTo(1_440, 8);
+    expect(report.tax).toBeCloseTo(calculateMonthlyTax(1_440, 0), 8);
     expect(after.cash).toBeCloseTo(20_000 + report.netCashFlow, 8);
   });
 
@@ -525,15 +540,14 @@ describe('création d’entreprise', () => {
     expect(getNetWorth(after)).toBe(after.cash);
     // L'échec n'est annoncé qu'une fois, et le joueur peut recommencer.
     expect(play(after, 1, doomedData).lastReport!.failedBusinesses).toEqual([]);
-    expect(unwrap(startBusiness({ ...after, cash: 50_000 }, COMPANY)).state.businesses[0].id).toBe(
-      'business-2',
-    );
+    const again = unwrap(startBusiness({ ...after, cash: 50_000 }, COMPANY, 'side')).state;
+    expect(again.businesses[0].id).toBe('business-2');
   });
 
   it('compte dans le patrimoine à sa valeur de revente', () => {
     const state = launched();
-    // 900 € × 12 mois × 4 ans × 30 % au lancement
-    expect(getNetWorth(state)).toBeCloseTo(20_000 + 12_960, 8);
+    // 1 000 € × 12 mois × 4 ans × 30 % au lancement
+    expect(getNetWorth(state)).toBeCloseTo(20_000 + 14_400, 8);
   });
 
   it('impose la plus-value d’une belle revente', () => {
@@ -546,7 +560,7 @@ describe('création d’entreprise', () => {
 
   it('revend à perte sans impôt pendant le lancement', () => {
     const sold = unwrap(sellBusiness(launched(), 'business-1')).state;
-    expect(sold.cash).toBeCloseTo(20_000 + 12_960 * 0.95, 6);
+    expect(sold.cash).toBeCloseTo(20_000 + 14_400 * 0.95, 6);
     expect(sellBusiness(sold, 'business-1')).toEqual(refusal('insufficient-holdings'));
   });
 
@@ -554,6 +568,120 @@ describe('création d’entreprise', () => {
     const passive = play(founder(), 60, safeData);
     const active = play(launched(), 60, safeData);
     expect(active.market).toEqual(passive.market);
+  });
+
+  describe('réserve à prévoir pour le lancement', () => {
+    const reserve = (state: GameState, commitment: BusinessCommitment) =>
+      getLaunchReserve(state, COMPANY, commitment, safeData);
+
+    it('annonce le creux du compte courant, au centime près sans hasard', () => {
+      for (const commitment of ['side', 'full-time'] as const) {
+        // Un salaire trop juste pour absorber les premières pertes.
+        const state = founder({ cash: 100_000, baseSalary: 1_300 });
+        let current = unwrap(startBusiness(state, COMPANY, commitment, safeData)).state;
+        const startingCash = current.cash;
+        let lowest = startingCash;
+        for (let month = 0; month < 24; month++) {
+          // Les dépenses restent au prix du départ : l'estimation ignore l'inflation à venir.
+          current = play({ ...current, baseExpenses: state.baseExpenses }, 1, safeData);
+          lowest = Math.min(lowest, current.cash);
+        }
+        expect(reserve(state, commitment)).toBeGreaterThan(1_000);
+        expect(reserve(state, commitment) / (startingCash - lowest), commitment).toBeCloseTo(1, 1);
+      }
+    });
+
+    it('est bien plus grande à plein temps, et nulle avec un bon salaire', () => {
+      const state = founder();
+      expect(reserve(state, 'full-time')).toBeGreaterThan(5 * reserve(state, 'side'));
+      expect(reserve(founder({ baseSalary: 9_000 }), 'side')).toBe(0);
+    });
+
+    it('suit les prix', () => {
+      const state = founder();
+      const { market } = state;
+      const later = {
+        ...state,
+        market: { ...market, priceLevel: 2 },
+        baseSalary: state.baseSalary * 2,
+        baseExpenses: state.baseExpenses * 2,
+      };
+      expect(reserve(later, 'full-time')).toBeCloseTo(2 * reserve(state, 'full-time'), 6);
+    });
+  });
+
+  describe('à côté de son travail', () => {
+    it('rend tout son salaire au joueur une fois lancée', () => {
+      const report = play(established(900), 1, safeData).lastReport!;
+      expect(report.salary).toBe(1_800);
+    });
+
+    it('fatigue pendant le lancement, un peu moins ensuite', () => {
+      const tired = play(launched({ morale: 60 }), 1, safeData);
+      expect(tired.morale).toBe(59.5);
+      const settle = (state: GameState) => play({ ...state, cash: 200_000 }, 90, safeData).morale;
+      expect(settle(established(900))).toBeCloseTo(56, 8);
+    });
+  });
+
+  describe('à plein temps', () => {
+    const quit = (overrides: Partial<GameState> = {}) => launched(overrides, 'full-time');
+
+    it('remplace le salaire par un projet plus ambitieux', () => {
+      const state = quit();
+      expect(state).toMatchObject({ workStatus: 'founder', cash: 20_000 });
+      expect(state.businesses[0]).toMatchObject({
+        commitment: 'full-time',
+        formerWorkStatus: 'employee',
+      });
+      expect(state.businesses[0].normalMonthlyProfit).toBeGreaterThan(2_000);
+      expect(state.journal.at(-1)).toEqual({ month: 0, kind: 'job-quit', assetId: COMPANY });
+      expect(getMonthlySalary(state)).toBe(0);
+      expect(play(state, 1, safeData).lastReport).toMatchObject({ salary: 0, tax: 0 });
+    });
+
+    it('ne donne plus droit au crédit', () => {
+      const plan = { downPayment: 15_000, durationMonths: 240 };
+      const rich = { cash: 90_000, baseSalary: 6_000 };
+      expect(buyProperty(launched(rich), FLAT, plan).ok).toBe(true);
+      expect(buyProperty(quit(rich), FLAT, plan)).toEqual(refusal('debt-ratio-exceeded'));
+    });
+
+    it('gagne moins pendant une maladie ou un congé', () => {
+      const modifiers = [{ lastMonth: 12, salaryRate: -0.25, monthlyExpenses: 0 }];
+      const slowed = { ...established(2_000, 'full-time'), modifiers };
+      expect(play(slowed, 1, safeData).lastReport!.businessProfit).toBeCloseTo(1_500, 8);
+      // À côté du travail, c'est le salaire qui baisse, pas le bénéfice.
+      const employed = play({ ...established(2_000), modifiers }, 1, safeData).lastReport!;
+      expect(employed).toMatchObject({ businessProfit: 2_000, salary: 1_350 });
+      // Une perte ne diminue pas quand on travaille moins.
+      const launching = { ...quit(), modifiers };
+      expect(play(launching, 1, safeData).lastReport!.businessProfit).toBe(
+        -launching.businesses[0].normalMonthlyProfit,
+      );
+    });
+
+    it('rend son ancien métier au joueur après un échec, un peu sous le prix du marché', () => {
+      const state = quit({ workStatus: 'freelance', cash: 90_000 });
+      const failed = play(state, 1, doomedData);
+      const { comeback } = GAME_DATA.careers;
+      expect(failed.workStatus).toBe('freelance');
+      expect(failed.baseSalary).toBeCloseTo(getMarketSalary(failed) * comeback.salaryShare, 8);
+      // Quelques mois de recherche d'abord, avec une partie seulement des revenus.
+      const search = comeback.searchIncomeShare * failed.baseSalary;
+      expect(getMonthlySalary(failed)).toBeCloseTo(search, 8);
+      const settled = play(failed, comeback.searchMonths);
+      expect(getMonthlySalary(settled)).toBe(settled.baseSalary);
+    });
+
+    it('rend aussi son métier au joueur quand il la revend', () => {
+      const sold = unwrap(sellBusiness(established(3_000, 'full-time'), 'business-1')).state;
+      expect(sold.workStatus).toBe('employee');
+      expect(getMonthlySalary(sold)).toBeGreaterThan(0);
+      const kept = unwrap(sellBusiness(established(3_000), 'business-1')).state;
+      expect(kept.modifiers).toEqual([]);
+      expect(kept.baseSalary).toBe(1_800);
+    });
   });
 });
 
@@ -625,7 +753,7 @@ describe('getSaleResult', () => {
 
   it('ne prend ni un achat ni un versement pour une vente', () => {
     const before = investor();
-    expect(getSaleResult(before, unwrap(startBusiness(before, COMPANY)).state)).toBeNull();
+    expect(getSaleResult(before, unwrap(startBusiness(before, COMPANY, 'side')).state)).toBeNull();
     expect(getSaleResult(before, unwrap(buySecurity(before, ETF, 500)).state)).toBeNull();
     expect(getSaleResult(before, unwrap(depositToSavings(before, SAVINGS, 500)).state)).toBeNull();
   });
@@ -1270,6 +1398,22 @@ function manageHotelsRandomly(state: GameState, random: RandomGenerator): GameSt
   return next;
 }
 
+const getPeaBalance = ({ pea, market }: GameState): number =>
+  pea ? getPeaValue(pea, market.prices) : 0;
+
+function tryCareerMove(state: GameState, random: RandomGenerator): ActionResult {
+  const options = getCareerOptions(state);
+  const { move } = options[Math.floor(random.next() * options.length)];
+  return makeCareerMove(state, move.id);
+}
+
+/**
+ * Argent que le joueur a mis de côté lui-même, en euros du premier mois : ce que ses placements
+ * ont rapporté ou coûté ne doit jamais le changer.
+ */
+const getOwnMoney = ({ cash, market, ledger }: GameState): number =>
+  cash / market.priceLevel - Object.values(ledger.flows).reduce((sum, flow) => sum + flow, 0);
+
 /** Joue une partie en prenant des décisions au hasard, avec les vraies données du jeu. */
 function playRandomly(seed: number, months: number, onMonth: (before: GameState, after: GameState) => void) {
   const random = createRandom(seed + 999);
@@ -1304,12 +1448,24 @@ function playRandomly(seed: number, months: number, onMonth: (before: GameState,
       () => sellProperty(state, state.properties[0]?.id ?? ''),
       () => buySecurity(state, CRYPTO, amount),
       () => sellSecurity(state, CRYPTO, state.holdings[CRYPTO]?.units ?? 0),
-      () => startBusiness(state, COMPANY),
+      () => startBusiness(state, COMPANY, random.next() < 0.5 ? 'side' : 'full-time'),
       () => sellBusiness(state, state.businesses[0]?.id ?? ''),
+      () => openPea(state),
+      () => buyInPea(state, ETF, amount),
+      () => buyInPea(state, 'single-stock', amount),
+      () => sellInPea(state, ETF, (state.pea?.holdings[ETF]?.units ?? 0) * random.next()),
+      () => withdrawFromPea(state, getPeaBalance(state) * random.next()),
+      () => (random.next() < 0.1 ? closePea(state) : openPea(state)),
+      () => tryCareerMove(state, random),
     ];
+    // Acheter ou vendre déplace l'argent du joueur, sans en créer ni en faire disparaître.
+    const ownMoney = getOwnMoney(state);
     const result = actions[Math.floor(random.next() * actions.length)]();
-    state = result.ok ? result.state : state;
-    state = manageHotelsRandomly(state, random);
+    const isInvestment = result.ok && result.state.careerHistory === state.careerHistory;
+    state = manageHotelsRandomly(result.ok ? result.state : state, random);
+    if (isInvestment) {
+      expect(getOwnMoney(state)).toBeCloseTo(ownMoney, 4);
+    }
 
     const before = state;
     state = unwrap(advanceMonth(state)).state;
@@ -1322,6 +1478,8 @@ describe('parties complètes jouées au hasard', () => {
   // Un quart des parties dirige aussi des hôtels : ce test dure plus longtemps que les autres.
   it('garde des comptes justes et des nombres valides sur 200 parties de 20 ans', () => {
     let businessMonths = 0;
+    let founderMonths = 0;
+    let peaMonths = 0;
     let failures = 0;
     let hotelMonths = 0;
     const groupEvents = new Set<string>();
@@ -1329,6 +1487,8 @@ describe('parties complètes jouées au hasard', () => {
       playRandomly(seed, 240, (before, after) => {
         const report = after.lastReport!;
         businessMonths += after.businesses.length;
+        founderMonths += after.workStatus === 'founder' ? 1 : 0;
+        peaMonths += after.pea ? 1 : 0;
         failures += report.failedBusinesses.length;
         const lines =
           report.salary +
@@ -1342,6 +1502,16 @@ describe('parties complètes jouées au hasard', () => {
           report.overdraftFees;
         expect(report.netCashFlow).toBeCloseTo(lines, 6);
         expect(after.cash - before.cash).toBeCloseTo(report.netCashFlow, 6);
+        // Le bilan de retraite ne perd pas un euro : le reste vient bien des placements.
+        const { priceLevel } = before.market;
+        const saved =
+          report.salary -
+          calculateMonthlyTax(report.salary, 0, priceLevel) -
+          report.livingExpenses;
+        expect(getOwnMoney(after) - getOwnMoney(before)).toBeCloseTo(
+          saved / priceLevel + report.eventCash / after.market.priceLevel,
+          4,
+        );
         // La trésorerie du groupe suit son bilan, sauf quand la banque vend un hôtel d'office.
         const news = after.journal.slice(before.journal.length);
         news.forEach(({ kind }) => groupEvents.add(kind));
@@ -1360,6 +1530,8 @@ describe('parties complètes jouées au hasard', () => {
     }
     // Vérifie que ces parties passent bien par les situations du niveau 4.
     expect(businessMonths).toBeGreaterThan(500);
+    expect(founderMonths).toBeGreaterThan(200);
+    expect(peaMonths).toBeGreaterThan(500);
     expect(failures).toBeGreaterThan(0);
     // … et par toutes celles des hôtels, y compris les plus rares.
     expect(hotelMonths).toBeGreaterThan(2_000);

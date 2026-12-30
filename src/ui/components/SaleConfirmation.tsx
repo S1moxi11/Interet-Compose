@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatEuros } from '../format';
 import { Button } from './Button';
 
@@ -10,8 +10,14 @@ interface SaleConfirmationProps {
   /** Explication affichée quand la vente est impossible. */
   refusal?: string;
   keepLabel: string;
+  /** Pour autre chose qu'une vente simple : bouton de départ, bouton final et sujet de la phrase. */
+  wording?: { open: string; confirm: string; subject: string };
+  /** Autre conséquence à connaître avant de confirmer. */
+  warning?: ReactNode;
   onConfirm: () => void;
 }
+
+const SALE_WORDING = { open: 'Vendre', confirm: 'Confirmer la vente', subject: 'la vente' };
 
 /** Bouton de vente en deux temps, avec le montant net reçu. */
 export function SaleConfirmation({
@@ -19,13 +25,15 @@ export function SaleConfirmation({
   deductions,
   refusal,
   keepLabel,
+  wording = SALE_WORDING,
+  warning,
   onConfirm,
 }: SaleConfirmationProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   if (!isConfirming) {
     return (
       <Button className="mt-4" onClick={() => setIsConfirming(true)}>
-        Vendre
+        {wording.open}
       </Button>
     );
   }
@@ -34,12 +42,13 @@ export function SaleConfirmation({
       <p>
         {proceeds === null
           ? refusal
-          : `Après ${deductions}, la vente ${describeProceeds(proceeds)}.`}
+          : `Après ${deductions}, ${wording.subject} ${describeProceeds(proceeds)}.`}
       </p>
+      {proceeds !== null && warning && <p>{warning}</p>}
       <div className="flex flex-wrap gap-2">
         {proceeds !== null && (
           <Button variant="danger" onClick={onConfirm}>
-            Confirmer la vente
+            {wording.confirm}
           </Button>
         )}
         <Button onClick={() => setIsConfirming(false)}>{keepLabel}</Button>

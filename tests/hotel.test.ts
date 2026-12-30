@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
+import { GAME_DATA } from '../src/core/gameData';
 import {
   advanceHotel,
   ALL_YEAR,

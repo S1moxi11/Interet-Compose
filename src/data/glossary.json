@@ -1,0 +1,38 @@
+{
+  "inflation": {
+    "title": "Inflation",
+    "text": "Les prix montent chaque année : la même somme achète un peu moins qu’avant. L’argent qui dort sur ton compte courant perd donc de sa valeur, même si le montant ne bouge pas."
+  },
+  "savings-cap": {
+    "title": "Plafond du Livret A",
+    "text": "Ce livret suit les règles du Livret A : garanti par l’État et sans impôt, mais limité à 22 950 € de versements. Seuls les intérêts peuvent faire dépasser ce plafond."
+  },
+  "flat-tax": {
+    "title": "Flat tax",
+    "text": "Quand tu vends avec un gain, l’État prend 31,4 % de ce gain, jamais de ta mise de départ. Tant que tu ne vends pas, tu ne paies rien."
+  },
+  "capital-losses": {
+    "title": "Moins-value",
+    "text": "Une perte en bourse ne compte que le jour où tu vends. Elle se déduit alors de tes gains en bourse des dix années suivantes, et allège leur impôt."
+  },
+  "pea": {
+    "title": "PEA",
+    "text": "Dans ce plan, tes gains en bourse ne paient plus que 18,6 % d’impôt après cinq ans, au lieu de 31,4 %. Le compte à rebours part de l’ouverture : mieux vaut l’ouvrir tôt, même presque vide."
+  },
+  "rental-vacancy": {
+    "title": "Vacance locative",
+    "text": "Entre deux locataires, aucun loyer n’entre, mais les charges et la mensualité continuent. Compte environ trois semaines vides par an, en moyenne."
+  },
+  "leverage": {
+    "title": "Effet de levier",
+    "text": "Avec 10 % d’apport, un logement qui prend 10 % double ta mise, hors frais : c’est l’argent de la banque qui travaille pour toi. S’il perd 10 %, ta mise entière disparaît."
+  },
+  "variable-rate": {
+    "title": "Taux variable",
+    "text": "Le taux de ces crédits suit celui du marché, mois après mois. S’il monte, ta mensualité monte aussi, sans que tu aies rien emprunté de plus."
+  },
+  "four-percent-rule": {
+    "title": "Règle des 4 %",
+    "text": "Retirer 4 % de ton patrimoine la première année, puis la même somme ajustée à l’inflation, suffit en général à tenir trente ans. C’est un repère tiré du passé, pas une promesse."
+  }
+}

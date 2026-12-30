@@ -135,7 +135,7 @@ export function PriceEditor({ hotel, context, month, onChange }: PriceEditorProp
             className="absolute inset-x-0 border-t border-dashed border-ink-soft/40"
             style={{ top: `${getVerticalPosition(0, profits)}%` }}
           >
-            <span className="absolute right-0 bottom-0.5 text-xs text-ink-soft">0 €</span>
+            <span className="absolute right-0 bottom-0.5 text-xs text-ink-soft">0&nbsp;€</span>
           </span>
         )}
         <span

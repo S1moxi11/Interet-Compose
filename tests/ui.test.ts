@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
+import { getCareerOptions } from '../src/core/career';
+import { getAge } from '../src/core/common';
+import { createInitialState } from '../src/core/engine';
+import { GAME_DATA, requireAsset } from '../src/core/gameData';
 import { getHotelValue } from '../src/core/hotel';
+import { buyInPea, closePea, openPea, sellSecurity } from '../src/core/securities';
 import { createNeutralContext, getGroupOverdraftLimit } from '../src/core/hotelGroup';
-import type { EventChoice, Hotel, HotelProject } from '../src/types';
+import { SAVE_VERSION } from '../src/store/saves';
+import type {
+  EventChoice,
+  GameState,
+  Hotel,
+  HotelProject,
+  RetirementReport,
+} from '../src/types';
+import { describeCareerGain, describeWaiting, describeWork as describeJob } from '../src/ui/careerText';
 import { describeEffect, previewChoice } from '../src/ui/eventPreview';
 import {
   floorToCents,
+  formatDuration,
   formatEuros,
   formatGameDate,
+  formatOf,
+  formatOfGameDate,
+  formatPercent,
   formatRating,
   formatRooms,
   formatShortEuros,
@@ -15,7 +31,7 @@ import {
   formatSignedPercent,
   formatSignedRating,
   formatSignedShortEuros,
-  getAge,
+  formatWholePercent,
   parseAmount,
 } from '../src/ui/format';
 import {
@@ -32,8 +48,21 @@ import {
   describeWork,
   isWornOut,
 } from '../src/ui/hotels/hotelText';
-import { describeRequirement, ERROR_MESSAGES } from '../src/ui/messages';
-import { createTestGroup, createTestHotel, createTestLoan } from './fixtures';
+import { describeSave, getSaveFileName, readSaveText } from '../src/ui/saveFile';
+import {
+  describePeaClosing,
+  describeRequirement,
+  describeSecuritySale,
+  ERROR_MESSAGES,
+} from '../src/ui/messages';
+import {
+  describeComparison,
+  describeCosts,
+  describeIndependence,
+  describeScope,
+  describeSources,
+} from '../src/ui/retirementText';
+import { createTestGroup, createTestHotel, createTestLoan, PLAYER, unwrap } from './fixtures';
 
 /** Intl utilise des espaces insécables : on les ramène à des espaces simples pour comparer. */
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -45,6 +74,9 @@ describe('format', () => {
     expect(plain(formatEuros(-0.3))).toBe('0 €');
     expect(plain(formatSignedEuros(428))).toBe('+428 €');
     expect(plain(formatSignedEuros(-0.3))).toBe('0 €');
+    expect(plain(formatPercent(-0.0002))).toBe('0 %');
+    expect(plain(formatWholePercent(-0.002))).toBe('0 %');
+    expect(plain(formatPercent(-0.314))).toBe('−31,4 %');
   });
 
   it('raccourcit les très grands montants, à partir d’un million', () => {
@@ -87,9 +119,32 @@ describe('format', () => {
     expect(floorToCents(0)).toBe(0);
   });
 
+  it('écrit une durée en années et en mois', () => {
+    expect([0, 1, 11, 12, 13, 24, 40].map((months) => plain(formatDuration(months)))).toEqual([
+      '0 mois',
+      '1 mois',
+      '11 mois',
+      '1 an',
+      '1 an et 1 mois',
+      '2 ans',
+      '3 ans et 4 mois',
+    ]);
+  });
+
   it('fait avancer la date et l’âge', () => {
     expect(formatGameDate(0)).toBe('janvier 2027');
     expect(formatGameDate(13)).toBe('février 2028');
+    // Avril, août et octobre s'élident.
+    expect(['Marc Delattre', 'Inès Carvalho'].map(formatOf)).toEqual([
+      'de Marc Delattre',
+      'd’Inès Carvalho',
+    ]);
+    expect([0, 3, 7, 9].map(formatOfGameDate)).toEqual([
+      'de janvier 2027',
+      'd’avril 2027',
+      'd’août 2027',
+      'd’octobre 2027',
+    ]);
     expect([getAge(0, 22), getAge(11, 22), getAge(12, 34)]).toEqual([22, 22, 35]);
   });
 });
@@ -127,6 +182,17 @@ describe('aperçu des choix', () => {
     ]);
   });
 
+  it('annonce ce qui change pour le travail et l’entreprise', () => {
+    const lines = (effect: Parameters<typeof describeEffect>[0]) =>
+      describeEffect(effect, prices()).map(({ text, tone }) => [plain(text), tone]);
+    expect(lines({ skillRate: 0.06, delayMonths: 8 })).toEqual([
+      ['Valeur sur le marché +6 % dans 8 mois', 'good'],
+    ]);
+    // Une hausse de revenus dit déjà tout : le marché qui la suit n'ajoute pas de ligne.
+    expect(lines({ salaryRate: 0.1, skillRate: 0.1 })).toEqual([['Revenus +10 %', 'good']]);
+    expect(lines({ businessRate: -0.1 })).toEqual([['Bénéfice de l’entreprise −10 %', 'bad']]);
+  });
+
   it('chiffre les conséquences pour le groupe selon la taille de ses hôtels', () => {
     const effect = {
       hotel: { nights: -6, rating: -0.25, condition: 0.02, demandRate: 0.1, demandMonths: 12 },
@@ -139,6 +205,234 @@ describe('aperçu des choix', () => {
       ['Clients +10 % pendant 12 mois', 'good'],
     ]);
     expect(texts(findChoice('hotel-leak', 'repair'), 1, 1e6)).toContain('Groupe −6 M€');
+  });
+});
+
+describe('textes de la carrière', () => {
+  const start = (profileId: string, overrides: Partial<GameState> = {}): GameState => ({
+    ...createInitialState(1, { ...PLAYER, profileId }),
+    ...overrides,
+  });
+
+  it('alerte dès que les revenus prennent 5 % de retard sur le marché', () => {
+    const at = (share: number, profileId = 'first-job') => {
+      const state = start(profileId);
+      const { text, isLate } = describeJob({ ...state, baseSalary: state.baseSalary * share });
+      return [plain(text), isLate];
+    };
+    expect(at(1)).toEqual(['Ton salaire suit le prix du marché.', false]);
+    expect(at(0.96)).toEqual(['Ton salaire suit le prix du marché.', false]);
+    expect(at(0.8)).toEqual([
+      'Le marché paie 25 % de plus pour ton travail. Ton salaire ne suit pas les prix : à toi de demander mieux.',
+      true,
+    ]);
+    expect(at(0.8, 'freelance')[0]).toMatch(/Tes tarifs ne suivent pas les prix : à toi de les augmenter\.$/);
+    expect(at(1.2)).toEqual([
+      'Tu gagnes mieux que le prix du marché. La prochaine hausse sera plus dure à obtenir.',
+      false,
+    ]);
+  });
+
+  it('n’alerte ni pendant les études ni à la tête d’une entreprise', () => {
+    for (const workStatus of ['student', 'founder'] as const) {
+      const state = start('first-job', { workStatus, baseSalary: 100 });
+      expect(describeJob(state).isLate).toBe(false);
+    }
+  });
+
+  it('chiffre ce que rapporte chaque démarche', () => {
+    const gains = (state: GameState) =>
+      getCareerOptions(state).map((option) => [option.move.id, plain(describeCareerGain(option))]);
+    expect(gains(start('first-job', { month: 12 }))).toEqual([
+      ['ask-raise', expect.stringMatching(/^\+[\d,]+ %$/)],
+      ['change-job', expect.stringMatching(/^\+[\d,]+ %$/)],
+      ['train', '+4 % dans 8 mois'],
+    ]);
+    expect(gains(start('student', { month: 6 }))).toEqual([
+      ['extra-shifts', '+25 % pendant 4 mois'],
+      ['tutoring', '+13 % pendant 6 mois'],
+    ]);
+  });
+
+  it('dit quand retenter une démarche', () => {
+    const options = getCareerOptions(
+      start('first-job', { month: 20, careerHistory: { 'ask-raise': 15, 'change-job': 0 } }),
+    );
+    expect(plain(describeWaiting(options))).toBe(
+      'Demander une augmentation : dans 7 mois. Changer d’entreprise : dans 1 an et 4 mois.',
+    );
+    expect(describeWaiting([])).toBe('');
+  });
+});
+
+describe('textes du bilan de retraite', () => {
+  const report = (overrides: Partial<RetirementReport> = {}): RetirementReport => ({
+    month: 507,
+    startMonth: 0,
+    netWorth: 600_000,
+    monthlyExpenses: 2_000,
+    gains: [
+      { assetId: 'world-etf', amount: 420_000 },
+      { assetId: 'checking-account', amount: -20_000 },
+    ],
+    workIncome: 900_000,
+    taxes: 60_000,
+    fees: 20_000,
+    loanInterest: 10_000,
+    passiveNetWorth: 500_000,
+    ...overrides,
+  });
+
+  it('dit si le patrimoine peut remplacer un revenu', () => {
+    expect(describeIndependence(report())).toContain('travailler devient un choix');
+    expect(plain(describeIndependence(report({ netWorth: 300_000 })))).toBe(
+      'Ton patrimoine peut payer 50 % de tes dépenses. Le reste viendrait d’une pension ou d’un travail.',
+    );
+    for (const netWorth of [0, -4_000]) {
+      expect(describeIndependence(report({ netWorth }))).toContain('ne peut pas encore');
+    }
+    expect(describeIndependence(report({ monthlyExpenses: 0 }))).toContain('devient un choix');
+  });
+
+  it('compare sans flatter ni accabler', () => {
+    const versus = (passiveNetWorth: number) => plain(describeComparison(report({ passiveNetWorth })));
+    expect(versus(500_000)).toContain('100 000 € de plus. Tu as pris plus de risques');
+    expect(versus(1_600_000)).toContain('Elle aurait donné 1 M€ de plus');
+    expect(versus(590_000)).toContain('Match nul');
+    expect(versus(-5_000)).toContain('605 000 € de plus');
+  });
+
+  it('sépare l’épargne du joueur de ce que ses placements ont ajouté', () => {
+    // 600 000 € de patrimoine, dont 400 000 € de gains.
+    expect(plain(describeSources(report()))).toContain('Sur 100 € de patrimoine, 67 €');
+    expect(describeSources(report({ netWorth: 300_000 }))).toContain('tout entier de tes placements');
+    const gains = [{ assetId: 'crypto', amount: -30_000 }];
+    expect(describeSources(report({ gains }))).toContain('coûté plus');
+    expect(describeSources(report({ gains: [], netWorth: 0 }))).toContain('coûté plus');
+  });
+
+  it('rapporte les coûts aux revenus, et signale ce qui aurait aidé', () => {
+    expect(plain(describeCosts(report()))).toBe(
+      'L’équivalent de 10 % de tes revenus du travail. Un PEA aurait allégé l’impôt sur tes gains en bourse.',
+    );
+    const gains = [
+      { assetId: 'equity-savings-plan', amount: 50_000 },
+      { assetId: 'hotel-group', amount: 10_000 },
+    ];
+    expect(describeCosts(report({ gains, workIncome: 0 }))).toBe(
+      'Ton groupe hôtelier paie ses propres impôts, frais et intérêts, à part.',
+    );
+  });
+
+  it('précise l’unité des montants et le début des comptes', () => {
+    expect(describeScope(report())).toBe(
+      'Tous les montants sont en euros d’avril 2069, inflation déduite.',
+    );
+    expect(plain(describeScope(report({ month: 516, startMonth: 6 })))).toBe(
+      'Tous les montants sont en euros de janvier 2070, inflation déduite. Les comptes commencent en juillet 2027 : ce que tu possédais alors compte comme mis de côté par toi.',
+    );
+  });
+});
+
+describe('fichier d’export', () => {
+  const start = (firstName: string, month: number): GameState => ({
+    ...createInitialState(1, { ...PLAYER, firstName, profileId: 'first-job' }),
+    month,
+  });
+
+  it('porte un nom clair, sans accent ni espace', () => {
+    expect(getSaveFileName(start('Zoé-Lou d’Été', 170))).toBe(
+      'interet-compose-zoe-lou-d-ete-2041-03.json',
+    );
+    expect(getSaveFileName(start('李', 11))).toBe('interet-compose-2027-12.json');
+    expect(getSaveFileName({ ...start('Ana', 0), player: null })).toBe(
+      'interet-compose-2027-01.json',
+    );
+  });
+
+  it('résume une partie avant de la remplacer', () => {
+    expect(plain(describeSave(start('Camille', 6)))).toBe(
+      'Camille, 23 ans, juillet 2027. Niveau 1, 1 500 € de patrimoine.',
+    );
+  });
+
+  it('relit une partie, et refuse un journal que l’interface ne sait pas raconter', () => {
+    const game = start('Camille', 0);
+    const write = (journal: unknown) =>
+      JSON.stringify({ state: { game: { ...game, journal } }, version: SAVE_VERSION });
+    expect(readSaveText(write(game.journal))).toEqual({ ok: true, game });
+    const refusal = { ok: false, error: 'damaged-save' };
+    expect(readSaveText(write([{ month: 0, kind: 'unknown' }]))).toEqual(refusal);
+    expect(readSaveText('')).toEqual({ ok: false, error: 'not-a-save' });
+  });
+});
+
+describe('vente de titres', () => {
+  const ETF = 'world-etf';
+  const CRYPTO = 'crypto';
+  const holding = (costBasis: number, assetId = ETF): GameState => {
+    const state = createInitialState(1, { ...PLAYER, profileId: 'first-job' });
+    return {
+      ...state,
+      unlockedLevel: 4,
+      holdings: { [assetId]: { units: 100, costBasis } },
+      market: { ...state.market, prices: { ...state.market.prices, [assetId]: 100 } },
+    };
+  };
+  const sell = (state: GameState, assetId = ETF) =>
+    plain(
+      describeSecuritySale(
+        state,
+        unwrap(sellSecurity(state, assetId, 100)).state,
+        requireAsset(GAME_DATA, assetId, 'security'),
+      ),
+    );
+
+  it('annonce la somme reçue, et ce que devient une perte', () => {
+    // 10 000 € vendus, 20 € de frais.
+    expect(sell(holding(9_980))).toBe('Tu recevras 9 980,00 €, frais déduits.');
+    expect(sell(holding(8_980))).toBe('Tu recevras 9 666,00 €, frais et impôt sur le gain déduits.');
+    expect(sell(holding(12_980))).toBe(
+      'Tu recevras 9 980,00 €, frais déduits. Ta perte de 3 000 € se déduira de tes prochains gains en bourse.',
+    );
+    const withLosses = { ...holding(8_980), capitalLosses: [{ month: 0, amount: 600 }] };
+    expect(sell(withLosses)).toBe(
+      'Tu recevras 9 854,40 €, frais et impôt sur le gain déduits. Tes pertes passées effacent l’impôt sur 600 € de gain.',
+    );
+    const allDeducted = { ...holding(8_980), capitalLosses: [{ month: 0, amount: 5_000 }] };
+    expect(sell(allDeducted)).toBe(
+      'Tu recevras 9 980,00 €, frais déduits. Tes pertes passées effacent l’impôt sur 1 000 € de gain.',
+    );
+  });
+
+  it('dit ce que coûte la fermeture d’un PEA, et ce que devient une perte', () => {
+    const opened = unwrap(openPea({ ...holding(10_000), cash: 10_000 })).state;
+    const state = unwrap(buyInPea(opened, ETF, 10_000)).state;
+    const close = (price: number, isMature: boolean) => {
+      const before = {
+        ...state,
+        market: { ...state.market, prices: { ...state.market.prices, [ETF]: price } },
+      };
+      return plain(describePeaClosing(before, unwrap(closePea(before)).state, isMature));
+    };
+    expect(close(150, false)).toBe(
+      'Le gain serait imposé à 31,4 %, et un nouveau plan repartirait pour cinq ans.',
+    );
+    expect(close(150, true)).toBe(
+      'Un nouveau plan repartirait pour cinq ans : un simple retrait suffit souvent.',
+    );
+    // 10 000 € versés, 99,8 parts vendues 50 €, 0,2 % de frais.
+    expect(close(50, true)).toBe(
+      'Ta perte de 5 020 € se déduira de tes prochains gains en bourse, mais un nouveau plan repartirait pour cinq ans.',
+    );
+  });
+
+  it('prévient qu’une perte en crypto ne se déduit pas', () => {
+    // 10 000 € vendus, 100 € de frais.
+    expect(sell(holding(9_900, CRYPTO), CRYPTO)).toBe('Tu recevras 9 900,00 €, frais déduits.');
+    expect(sell(holding(12_000, CRYPTO), CRYPTO)).toBe(
+      'Tu recevras 9 900,00 €, frais déduits. Cette perte ne réduira pas tes impôts : seules celles de la bourse se déduisent.',
+    );
   });
 });
 

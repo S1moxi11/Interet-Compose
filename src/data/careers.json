@@ -1,0 +1,282 @@
+{
+  "experience": {
+    "annualGrowth": 0.005,
+    "untilAge": 52
+  },
+  "chances": {
+    "perGapPoint": 0.012,
+    "perMoralePoint": 0.003,
+    "phases": {
+      "expansion": 0.03,
+      "recession": -0.15,
+      "crash": -0.2,
+      "recovery": 0
+    },
+    "min": 0.1,
+    "max": 0.9
+  },
+  "comeback": {
+    "salaryShare": 0.95,
+    "searchMonths": 4,
+    "searchIncomeShare": 0.4
+  },
+  "moves": [
+    {
+      "id": "ask-raise",
+      "workStatuses": [
+        "employee"
+      ],
+      "name": "Demander une augmentation",
+      "description": "Un rendez-vous, trois arguments et un chiffre précis. Plus tu es sous le prix du marché, plus tu as de chances.",
+      "firstMonth": 6,
+      "cooldownMonths": 12,
+      "chance": 0.55,
+      "raise": {
+        "catchUp": 0.8,
+        "bonus": 0.01,
+        "min": 0.015,
+        "max": 0.08
+      },
+      "successes": [
+        {
+          "probability": 0.5,
+          "text": "« C’est mérité. » Tu attends d’avoir tourné dans le couloir pour lever le poing.",
+          "effects": [{ "morale": 4 }]
+        },
+        {
+          "probability": 0.5,
+          "text": "Dix minutes d’entretien. Ton chiffre précis a fait la différence.",
+          "effects": [{ "morale": 4 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 0.6,
+          "text": "« Repose-moi la question l’an prochain. » Même la plante du bureau a l’air désolée.",
+          "effects": [{ "morale": -5 }]
+        },
+        {
+          "probability": 0.4,
+          "text": "Le budget est gelé. La machine à café, elle, est neuve.",
+          "effects": [{ "morale": -4 }]
+        }
+      ]
+    },
+    {
+      "id": "change-job",
+      "workStatuses": [
+        "employee"
+      ],
+      "name": "Changer d’entreprise",
+      "description": "Les plus fortes hausses se gagnent souvent en partant. Mais une période d’essai peut mal tourner.",
+      "firstMonth": 12,
+      "cooldownMonths": 36,
+      "postpones": [
+        "ask-raise"
+      ],
+      "chance": 0.65,
+      "raise": {
+        "catchUp": 1,
+        "bonus": 0.05,
+        "min": 0.03,
+        "max": 0.25
+      },
+      "successes": [
+        {
+          "probability": 0.6,
+          "text": "Deux entretiens, une poignée de main, et un badge où tu fermes les yeux.",
+          "effects": [
+            { "morale": 2, "memory": "Tu changes d’entreprise, pour un meilleur salaire." }
+          ]
+        },
+        {
+          "probability": 0.4,
+          "text": "La nouvelle équipe déjeune à midi pile et rit beaucoup. Tu as bien fait.",
+          "effects": [
+            { "morale": 5, "memory": "Tu changes d’entreprise, pour un meilleur salaire." }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 0.65,
+          "text": "Quatre entretiens, aucune offre à la hauteur. Tu gardes ton poste, et un CV à jour.",
+          "effects": [{ "morale": -4 }]
+        },
+        {
+          "probability": 0.35,
+          "text": "Le poste n’a rien à voir avec l’annonce. Ta période d’essai s’arrête au bout de deux mois.",
+          "effects": [
+            {
+              "salaryRate": -0.35,
+              "durationMonths": 3,
+              "morale": -11,
+              "memory": "Une période d’essai ratée. Trois mois pour retrouver un poste."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "raise-rates",
+      "workStatuses": [
+        "freelance"
+      ],
+      "name": "Augmenter tes tarifs",
+      "description": "Un message court, une date, un nouveau prix. Plus tu es sous le prix du marché, mieux il passe.",
+      "firstMonth": 6,
+      "cooldownMonths": 12,
+      "chance": 0.6,
+      "raise": {
+        "catchUp": 0.8,
+        "bonus": 0.01,
+        "min": 0.015,
+        "max": 0.08
+      },
+      "successes": [
+        {
+          "probability": 0.6,
+          "text": "Tes clients signent sans discuter. Tu aurais pu le faire plus tôt.",
+          "effects": [{ "morale": 4 }]
+        },
+        {
+          "probability": 0.4,
+          "text": "Un client soupire, puis signe. Les autres n’ont rien dit.",
+          "effects": [{ "morale": 3 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 0.6,
+          "text": "Deux clients négocient, et tu cèdes.",
+          "effects": [{ "morale": -4 }]
+        },
+        {
+          "probability": 0.4,
+          "text": "Un client préfère partir. Les autres attendaient de voir.",
+          "effects": [{ "salaryRate": -0.03, "morale": -6 }]
+        }
+      ]
+    },
+    {
+      "id": "bigger-clients",
+      "workStatuses": [
+        "freelance"
+      ],
+      "name": "Viser de plus gros clients",
+      "description": "Un site refait, des déplacements, beaucoup de cafés. Les gros contrats paient mieux, quand ils arrivent.",
+      "firstMonth": 12,
+      "cooldownMonths": 36,
+      "postpones": [
+        "raise-rates"
+      ],
+      "cost": 600,
+      "chance": 0.6,
+      "raise": {
+        "catchUp": 1,
+        "bonus": 0.06,
+        "min": 0.03,
+        "max": 0.25
+      },
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Le troisième rendez-vous est le bon. Leur logo rend très bien sur ton site.",
+          "effects": [{ "morale": 4 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 0.65,
+          "text": "Beaucoup de cafés, aucun contrat. Au moins, ton site est superbe.",
+          "effects": [{ "morale": -4 }]
+        },
+        {
+          "probability": 0.35,
+          "text": "Tu as négligé tes clients fidèles, et l’un d’eux s’en va.",
+          "effects": [{ "salaryRate": -0.2, "durationMonths": 4, "morale": -9 }]
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "workStatuses": [
+        "employee",
+        "freelance",
+        "founder"
+      ],
+      "name": "Te former",
+      "description": "Des cours du soir pendant huit mois. Ils augmentent ce que le marché paie pour toi : à toi, ensuite, de le demander.",
+      "firstMonth": 6,
+      "cooldownMonths": 72,
+      "cost": 1600,
+      "chance": 0.9,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Les soirées sont longues, mais tu tiens bon jusqu’au diplôme.",
+          "effects": [
+            { "morale": -6 },
+            {
+              "delayMonths": 8,
+              "skillRate": 0.04,
+              "morale": 6,
+              "memory": "Ta formation est terminée : tu vaux davantage sur le marché du travail."
+            }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "Au troisième mois, le travail reprend le dessus. Tu ne finis pas.",
+          "effects": [{ "morale": -8 }]
+        }
+      ]
+    },
+    {
+      "id": "extra-shifts",
+      "workStatuses": [
+        "student"
+      ],
+      "name": "Prendre plus d’heures",
+      "description": "Des services en plus pendant quatre mois. Ton compte respire, tes nuits un peu moins.",
+      "firstMonth": 1,
+      "cooldownMonths": 8,
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Ton responsable t’applaudit. Tes cours, eux, prennent un peu la poussière.",
+          "effects": [{ "salaryRate": 0.25, "durationMonths": 4, "morale": -10 }]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "tutoring",
+      "workStatuses": [
+        "student"
+      ],
+      "name": "Donner des cours particuliers",
+      "description": "Une annonce chez la boulangère, et peut-être quelques élèves.",
+      "firstMonth": 1,
+      "cooldownMonths": 8,
+      "chance": 0.7,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Deux élèves, une table de cuisine, et des équations à la confiture.",
+          "effects": [{ "salaryRate": 0.13, "durationMonths": 6, "morale": 2 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "L’annonce reste accrochée tout l’hiver. Quelqu’un y a dessiné une moustache.",
+          "effects": [{ "morale": -2 }]
+        }
+      ]
+    }
+  ]
+}

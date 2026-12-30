@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GAME_DATA } from '../../core/engine';
+import { GAME_DATA } from '../../core/gameData';
 import { getHotelContext } from '../../core/hotelGroup';
 import type { GameState, HotelGroup } from '../../types';
 import { AssetList } from '../components/AssetCard';

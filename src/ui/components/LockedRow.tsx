@@ -1,5 +1,5 @@
-import { getPlayerMetrics } from '../../core/engine';
 import { getUnlockProgress } from '../../core/unlocks';
+import { getPlayerMetrics } from '../../core/wealth';
 import type { GameState, UnlockLevel } from '../../types';
 import { ExpandableRow } from './AssetCard';
 import { Requirements } from './Requirements';

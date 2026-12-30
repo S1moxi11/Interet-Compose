@@ -2,25 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceMonth,
   buyProperty,
-  buySecurity,
-  chooseEventOption,
   createInitialState,
-  GAME_DATA,
   sellBusiness,
   sellProperty,
-  sellSecurity,
   startBusiness,
 } from '../src/core/engine';
+import { chooseEventOption } from '../src/core/events';
+import { buySecurity, sellSecurity } from '../src/core/securities';
 import type {
   ActionResult,
-  BusinessAsset,
-  GameData,
   GameState,
   JournalEntry,
   JournalEvent,
 } from '../src/types';
 import { describeEntry, groupByYear, isNews, listUnlockedNames } from '../src/ui/journalText';
-import { PLAYER, quietData, quietDataWith } from './fixtures';
+import { PLAYER, quietData, quietDataWith, withBusinessPlan } from './fixtures';
 
 const SAVINGS = 'regulated-savings';
 const ETF = 'world-etf';
@@ -122,24 +118,21 @@ describe('journal : achats et ventes', () => {
   });
 
   it('note la création, la vente et la fermeture d’une entreprise', () => {
-    const launched = unwrap(startBusiness(investor(), COMPANY));
+    const launched = unwrap(startBusiness(investor(), COMPANY, 'side'));
     const { costBasis, id } = launched.businesses[0];
     expect(launched.journal).toEqual([
       { month: 0, kind: 'purchase', assetId: COMPANY, amount: costBasis, borrowed: 0 },
     ]);
     expect(kinds(unwrap(sellBusiness(launched, id)))).toEqual(['purchase', 'sale']);
 
-    const doomed: GameData = {
-      ...quietData,
-      assets: GAME_DATA.assets.map((asset) =>
-        asset.kind === 'business'
-          ? ({
-              ...asset,
-              earlyStage: { ...asset.earlyStage, monthlyFailureRate: 1 },
-            } satisfies BusinessAsset)
-          : asset,
-      ),
-    };
+    const doomed = withBusinessPlan({
+      earlyStage: {
+        durationMonths: 36,
+        annualGrowth: 0,
+        annualVolatility: 0,
+        monthlyFailureRate: 1,
+      },
+    });
     expect(next(launched, doomed).journal.at(-1)).toEqual({
       month: 1,
       kind: 'business-failed',
@@ -247,7 +240,7 @@ describe('récit du journal', () => {
   });
 
   it('présente ce que chaque niveau rend possible', () => {
-    expect(listUnlockedNames(4)).toBe('Cryptomonnaie, Ton entreprise');
+    expect(listUnlockedNames(4)).toBe('PEA, Cryptomonnaie, Ton entreprise');
     expect(listUnlockedNames(5)).toBe('Groupe hôtelier');
     expect(listUnlockedNames(6)).toBe(
       'Paris, Nice, Megève, 5 étoiles, construction d’hôtels, équipe de direction',
@@ -289,6 +282,20 @@ describe('récit du journal', () => {
     ]);
     // Une vente subie reste une mauvaise nouvelle, même si l'hôtel avait pris de la valeur.
     expect(sale(20_000, true).tone).toBe('bad');
+  });
+
+  it('raconte le PEA, le départ du travail et le bilan de retraite', () => {
+    expect(tell({ kind: 'pea-opened' })).toMatchObject({ title: 'Tu ouvres un PEA', tone: 'neutral' });
+    const matured = tell({ kind: 'pea-matured' });
+    expect(matured.tone).toBe('good');
+    expect(plain(matured.detail)).toContain('ses gains ne paient plus que 18,6 %');
+    expect(tell({ kind: 'job-quit', assetId: COMPANY }).title).toBe('Tu quittes ton travail');
+    const retire = (netWorth: number) =>
+      tell({ kind: 'retirement', netWorth, passiveNetWorth: 1_200_000 });
+    expect(plain(retire(1_900_000).detail)).toBe(
+      '1,9 M€ de patrimoine. Un livret et un ETF en auraient donné 1,2 M€.',
+    );
+    expect([retire(1_900_000).tone, retire(900_000).tone]).toEqual(['good', 'neutral']);
   });
 
   it('distingue une nouvelle étoile d’un palace', () => {
@@ -360,6 +367,8 @@ describe('récit du journal', () => {
     expect(isNews({ ...sold, isForced: true })).toBe(true);
     expect(isNews({ ...sold, isForced: false })).toBe(false);
     expect(isNews({ month: 1, kind: 'group-founded', name: 'A' })).toBe(false);
+    expect(isNews({ month: 1, kind: 'pea-opened' })).toBe(false);
+    expect(isNews({ month: 1, kind: 'pea-matured' })).toBe(true);
     expect(isNews({ month: 1, kind: 'laurels', isGain: false, hotels: [] })).toBe(true);
   });
 

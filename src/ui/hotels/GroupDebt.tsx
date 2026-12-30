@@ -2,6 +2,7 @@ import type { HotelContext } from '../../core/hotel';
 import { getGroupDebt, getGroupPayments, getMaxDebtShare } from '../../core/hotelGroup';
 import type { HotelGroup } from '../../types';
 import { CARD } from '../components/BudgetCard';
+import { Label } from '../components/Explain';
 import { Meter } from '../components/Meter';
 import { Row } from '../components/Row';
 import { formatShortEuros, formatWholePercent } from '../format';
@@ -18,7 +19,9 @@ export function GroupDebt({ group, context }: { group: HotelGroup; context: Hote
   const stressed = { ...context, marketRate: context.marketRate + RATE_SHOCK };
   return (
     <section className={CARD}>
-      <h2 className="text-sm text-ink-soft">Dette du groupe, trésorerie déduite</h2>
+      <h2 className="text-sm text-ink-soft">
+        <Label text="Dette du groupe, trésorerie déduite" term="leverage" />
+      </h2>
       <p className="mt-1.5 text-3xl font-semibold tracking-tight tabular-nums">
         {formatWholePercent(share)}{' '}
         <span className="text-sm font-normal tracking-normal text-ink-soft">
@@ -45,6 +48,7 @@ export function GroupDebt({ group, context }: { group: HotelGroup; context: Hote
         />
         <Row
           label={`Si les taux montent de ${RATE_SHOCK * 100} points`}
+          term="variable-rate"
           value={formatShortEuros(getGroupPayments(group, stressed))}
         />
       </dl>

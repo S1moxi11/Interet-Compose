@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GAME_DATA } from '../../core/engine';
+import { GAME_DATA } from '../../core/gameData';
 import { MAX_NAME_LENGTH } from '../../core/hotel';
 import { foundHotelGroup, getStarterBudget } from '../../core/hotelActions';
 import { useGameStore } from '../../store/gameStore';

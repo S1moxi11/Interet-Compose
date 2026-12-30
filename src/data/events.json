@@ -1,10 +1,1672 @@
 [
   {
+    "id": "salary-review",
+    "title": "Entretien annuel",
+    "description": "Ton responsable t’attend pour faire le bilan de l’année et parler de ton salaire.",
+    "tone": "routine",
+    "weight": 3,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "employee", "minMonth": 6 },
+    "choices": [
+      {
+        "id": "negotiate",
+        "label": "Négocier une vraie augmentation",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Tes arguments ont porté : l’augmentation est accordée.",
+            "effects": [{ "salaryRate": 0.07, "morale": 6 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "« Pas de budget cette année. » Tu repars les mains vides.",
+            "effects": [{ "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "accept-standard",
+        "label": "Accepter l’augmentation proposée",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ton salaire suit à peu près la hausse des prix, sans plus.",
+            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pay-gap",
+    "title": "La feuille oubliée sur l’imprimante",
+    "description": "Une fiche de paie traîne dans le bac. Celle de la personne arrivée le mois dernier. Elle gagne plus que toi.",
+    "tone": "routine",
+    "weight": 40,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "employee", "minMarketGap": 0.12 },
+    "choices": [
+      {
+        "id": "ask-same",
+        "label": "Demander le même salaire",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "La direction tousse, relit la feuille, puis signe.",
+            "effects": [{ "salaryRate": 0.1, "morale": 5 }]
+          },
+          {
+            "probability": 0.25,
+            "text": "« Ce document est confidentiel. » L’imprimante change d’étage.",
+            "effects": [{ "morale": -5 }]
+          }
+        ]
+      },
+      {
+        "id": "show-resume",
+        "label": "Laisser dépasser ton CV du dossier",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Toute la réunion, on ne regarde que lui. Le message est passé.",
+            "effects": [{ "salaryRate": 0.13, "morale": 5 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "Personne n’a rien remarqué. Ton CV, lui, est superbe.",
+            "effects": [{ "salaryRate": 0.02, "morale": -3 }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre la prochaine hausse générale",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle arrive en janvier : un peu moins que les prix, un peu plus que rien.",
+            "effects": [{ "salaryRate": 0.04, "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "salary-calculator",
+    "title": "Le simulateur de salaire",
+    "description": "Un site te demande ton métier, ton expérience et ta ville. Le chiffre affiché dépasse nettement celui de ta fiche de paie.",
+    "tone": "routine",
+    "weight": 40,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "employee", "minMarketGap": 0.12 },
+    "choices": [
+      {
+        "id": "print",
+        "label": "Imprimer la page pour ton entretien",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "« Internet dit n’importe quoi. » Un silence. « On peut s’en approcher. »",
+            "effects": [{ "salaryRate": 0.1, "morale": 4 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "« Internet dit n’importe quoi. » Fin de l’entretien.",
+            "effects": [{ "morale": -4 }]
+          }
+        ]
+      },
+      {
+        "id": "apply",
+        "label": "Postuler chez un concurrent",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Il te propose mieux. Ton employeur s’aligne dans l’heure.",
+            "effects": [{ "salaryRate": 0.13, "morale": 4 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Le poste était déjà pris. Ton responsable, lui, est au courant.",
+            "effects": [{ "salaryRate": 0.02, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "close",
+        "label": "Fermer l’onglet",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La hausse annuelle tombe quand même, modeste comme toujours. Le chiffre te reste en tête.",
+            "effects": [{ "salaryRate": 0.03, "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "promotion",
+    "title": "Le bureau du fond",
+    "description": "Ta responsable s’en va. Elle a glissé ton nom pour la remplacer, et la direction attend ta réponse.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 180,
+    "conditions": { "workStatus": "employee", "minMonth": 30 },
+    "choices": [
+      {
+        "id": "accept",
+        "label": "Prendre le poste",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Nouvelle signature, nouveau salaire, et huit personnes qui attendent tes consignes.",
+            "effects": [
+              {
+                "salaryRate": 0.12,
+                "skillRate": 0.06,
+                "morale": -4,
+                "memory": "Tu prends la tête de ton équipe."
+              }
+            ],
+            "followUps": [{ "eventId": "team-tired", "minMonths": 12, "maxMonths": 24 }]
+          }
+        ]
+      },
+      {
+        "id": "negotiate",
+        "label": "Demander un vrai salaire de responsable",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Un silence, une calculette, puis un oui. Tu aurais presque pu demander plus.",
+            "effects": [
+              {
+                "salaryRate": 0.16,
+                "skillRate": 0.06,
+                "morale": 3,
+                "memory": "Tu prends la tête de ton équipe, et tu as bien négocié."
+              }
+            ],
+            "followUps": [{ "eventId": "team-tired", "minMonths": 12, "maxMonths": 24 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "« On a trouvé quelqu’un de plus motivé. » Le poste te passe sous le nez.",
+            "effects": [{ "morale": -9 }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Rester à ta place",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gardes ton métier, tes horaires et tes mardis soir.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "team-tired",
+    "title": "Ton équipe tire la langue",
+    "description": "Depuis que tu diriges l’équipe, les dossiers s’empilent. Deux personnes parlent de partir.",
+    "tone": "routine",
+    "conditions": { "workStatus": "employee" },
+    "choices": [
+      {
+        "id": "hire",
+        "label": "Défendre une embauche devant la direction",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Ton dossier est solide. Un renfort arrive le mois suivant.",
+            "effects": [{ "salaryRate": 0.03, "morale": 8 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "« Faites avec ce que vous avez. » L’équipe en veut à la direction, et un peu à toi.",
+            "effects": [{ "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "help",
+        "label": "Mettre la main à la pâte",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Trois mois de soirées. L’équipe tient, et la direction le remarque.",
+            "effects": [
+              {
+                "cash": 1500,
+                "morale": -12,
+                "memory": "Trois mois de soirées pour soutenir ton équipe."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "step-down",
+        "label": "Rendre ton poste",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu retrouves ton ancien bureau, un salaire plus petit et un sommeil plus long.",
+            "effects": [{ "salaryRate": -0.09, "skillRate": -0.04, "morale": 16 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "headhunter",
+    "title": "Un message un mardi à 14 heures",
+    "description": "Un cabinet de recrutement a repéré ton profil. Un concurrent cherche quelqu’un comme toi, et il paie mieux.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 108,
+    "conditions": { "workStatus": "employee", "minMonth": 18 },
+    "choices": [
+      {
+        "id": "join",
+        "label": "Accepter l’offre",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Nouvelle équipe, nouveau badge, et une fiche de paie qui fait plaisir.",
+            "effects": [
+              {
+                "salaryRate": 0.1,
+                "morale": 3,
+                "memory": "Tu changes d’entreprise, pour un meilleur salaire."
+              }
+            ]
+          },
+          {
+            "probability": 0.25,
+            "text": "Le courant ne passe pas. Ta période d’essai s’arrête au bout de trois mois.",
+            "effects": [
+              {
+                "salaryRate": -0.3,
+                "durationMonths": 4,
+                "morale": -12,
+                "memory": "Période d’essai interrompue. Quatre mois pour retrouver un poste."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "leverage",
+        "label": "T’en servir pour négocier ici",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Ton entreprise s’aligne en deux jours. Elle avait donc le budget.",
+            "effects": [{ "salaryRate": 0.07, "morale": 4 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "« Alors, bonne chance là-bas. » Il faut maintenant faire comme si de rien n’était.",
+            "effects": [{ "morale": -8 }]
+          }
+        ]
+      },
+      {
+        "id": "ignore",
+        "label": "Ne pas répondre",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu refermes le message. Tu aimes bien ton équipe.",
+            "effects": [{ "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rescue-project",
+    "title": "Le projet dont personne ne veut",
+    "description": "Un projet en retard cherche quelqu’un pour le reprendre. Autour de la table, tout le monde regarde ses chaussures.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 132,
+    "conditions": { "workStatus": "employee", "minMonth": 8 },
+    "choices": [
+      {
+        "id": "volunteer",
+        "label": "Lever la main",
+        "outcomes": [
+          {
+            "probability": 0.65,
+            "text": "Tu hérites d’un tableur de quatre mille lignes et de la reconnaissance générale.",
+            "effects": [{ "morale": -7 }],
+            "followUps": [
+              { "eventId": "rescue-project-success", "minMonths": 12, "maxMonths": 20 }
+            ]
+          },
+          {
+            "probability": 0.35,
+            "text": "Tu hérites d’un tableur de quatre mille lignes et de la reconnaissance générale.",
+            "effects": [{ "morale": -7 }],
+            "followUps": [{ "eventId": "rescue-project-flop", "minMonths": 12, "maxMonths": 20 }]
+          }
+        ]
+      },
+      {
+        "id": "hide",
+        "label": "Regarder tes chaussures",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Quelqu’un d’autre finit par se dévouer. Le café de la réunion était bon.",
+            "effects": [{ "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rescue-project-success",
+    "title": "Le projet est sauvé",
+    "description": "Le projet que tu avais repris est livré, et le client l’adore. La direction te demande ce qui te ferait plaisir.",
+    "tone": "opportunity",
+    "conditions": { "workStatus": "employee" },
+    "choices": [
+      {
+        "id": "raise",
+        "label": "Une augmentation",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Moins spectaculaire qu’une prime, mais elle reviendra tous les mois.",
+            "effects": [
+              {
+                "salaryRate": 0.07,
+                "skillRate": 0.03,
+                "morale": 5,
+                "memory": "Tu as sauvé le projet dont personne ne voulait. Ton salaire s’en souvient."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bonus",
+        "label": "Une prime tout de suite",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le virement part le soir même.",
+            "effects": [
+              {
+                "cash": 3000,
+                "morale": 4,
+                "memory": "Tu as sauvé le projet dont personne ne voulait, prime à la clé."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rest",
+        "label": "Des jours de repos",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux semaines sans réveil. Au retour, il y a de nouvelles chaussures à regarder.",
+            "effects": [{ "morale": 20 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rescue-project-flop",
+    "title": "Le projet coule",
+    "description": "Le projet que tu avais repris est abandonné. En réunion, on cherche un coupable.",
+    "tone": "routine",
+    "conditions": { "workStatus": "employee" },
+    "choices": [
+      {
+        "id": "own",
+        "label": "Assumer et tirer les leçons",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Ton bilan honnête impressionne davantage que le projet.",
+            "effects": [{ "skillRate": 0.03, "morale": 2 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Ton nom reste collé à ce projet pendant quelques mois.",
+            "effects": [{ "morale": -8 }]
+          }
+        ]
+      },
+      {
+        "id": "emails",
+        "label": "Montrer les dix-sept messages d’alerte",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gardes ta réputation. Tu perds deux collègues de déjeuner.",
+            "effects": [{ "morale": -5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "remote-work",
+    "title": "Le bureau, c’est chez toi",
+    "description": "Ton entreprise passe au télétravail quatre jours par semaine. Rien ne t’oblige plus à vivre à côté.",
+    "tone": "opportunity",
+    "weight": 2.5,
+    "cooldownMonths": null,
+    "conditions": { "workStatus": "employee", "minMonth": 12 },
+    "choices": [
+      {
+        "id": "countryside",
+        "label": "Partir vivre au vert",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Un jardin, un loyer plus léger et un coq qui ne connaît pas les week-ends.",
+            "effects": [
+              {
+                "cash": -2500,
+                "monthlyExpenses": -170,
+                "morale": 9,
+                "memory": "Tu quittes la ville pour une maison au vert."
+              }
+            ],
+            "followUps": [{ "eventId": "back-to-office", "minMonths": 18, "maxMonths": 48 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "Un jardin, un loyer plus léger et un coq qui ne connaît pas les week-ends.",
+            "effects": [
+              {
+                "cash": -2500,
+                "monthlyExpenses": -170,
+                "morale": 9,
+                "memory": "Tu quittes la ville pour une maison au vert."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "stay",
+        "label": "Rester en ville",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Fini les transports. Ton salon devient aussi ta salle de réunion.",
+            "effects": [{ "monthlyExpenses": -35, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "office",
+        "label": "Continuer à venir au bureau",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un étage entier de calme, et la machine à café pour toi.",
+            "effects": [{ "morale": 4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "back-to-office",
+    "title": "Retour au bureau",
+    "description": "La nouvelle direction rappelle tout le monde sur place. Ta maison au vert est à une heure et demie de route.",
+    "tone": "crisis",
+    "conditions": { "workStatus": "employee" },
+    "choices": [
+      {
+        "id": "commute",
+        "label": "Faire la route chaque jour",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu connais bientôt tous les animateurs radio par leur prénom.",
+            "effects": [{ "monthlyExpenses": 160, "morale": -12 }]
+          }
+        ]
+      },
+      {
+        "id": "move-back",
+        "label": "Revenir en ville",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le loyer a grimpé pendant ton absence. Le coq, lui, ne te manque pas.",
+            "effects": [
+              {
+                "cash": -2200,
+                "monthlyExpenses": 190,
+                "morale": -4,
+                "memory": "Fin du télétravail : tu laisses la maison au vert et tu reviens en ville."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "look-elsewhere",
+        "label": "Chercher un poste qui reste à distance",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Trois entretiens en visio, et c’est signé.",
+            "effects": [{ "salaryRate": 0.03, "morale": 8 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Rien de sérieux pour l’instant. En attendant, tu fais la route.",
+            "effects": [{ "monthlyExpenses": 160, "morale": -14 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "company-shares",
+    "title": "Des actions de la maison",
+    "description": "Ton entreprise vend ses propres actions aux salariés, 30 % sous leur prix. L’argent sera bloqué cinq ans.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 96,
+    "conditions": { "workStatus": "employee", "minMonth": 12, "minLevel": 2 },
+    "choices": [
+      {
+        "id": "maximum",
+        "label": "Y mettre une grosse somme",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Les titres dorment au coffre pour cinq ans. Tu n’y penses plus, ou presque.",
+            "effects": [
+              { "cash": -3000 },
+              {
+                "delayMonths": 60,
+                "cash": 5400,
+                "morale": 6,
+                "memory": "Les actions de ton entreprise sont débloquées : une belle plus-value."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Les titres dorment au coffre pour cinq ans. Tu n’y penses plus, ou presque.",
+            "effects": [
+              { "cash": -3000 },
+              {
+                "delayMonths": 60,
+                "cash": 3300,
+                "morale": 1,
+                "memory": "Les actions de ton entreprise sont débloquées. La réduction t’a sauvé la mise."
+              }
+            ]
+          },
+          {
+            "probability": 0.15,
+            "text": "Les titres dorment au coffre pour cinq ans. Tu n’y penses plus, ou presque.",
+            "effects": [
+              { "cash": -3000 },
+              {
+                "delayMonths": 60,
+                "cash": 700,
+                "morale": -8,
+                "memory": "Les actions de ton entreprise ne valent presque plus rien. Ton salaire et ton épargne dépendaient de la même maison."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "small",
+        "label": "Y mettre une petite somme",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "De quoi suivre le cours à la pause-café.",
+            "effects": [
+              { "cash": -800 },
+              {
+                "delayMonths": 60,
+                "cash": 1450,
+                "morale": 3,
+                "memory": "Tes quelques actions maison sont débloquées, avec un joli gain."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "De quoi suivre le cours à la pause-café.",
+            "effects": [{ "cash": -800 }, { "delayMonths": 60, "cash": 880, "morale": 1 }]
+          },
+          {
+            "probability": 0.15,
+            "text": "De quoi suivre le cours à la pause-café.",
+            "effects": [{ "cash": -800 }, { "delayMonths": 60, "cash": 190, "morale": -2 }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Passer ton tour",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ton salaire vient déjà de cette maison. Tu préfères placer ton épargne ailleurs.",
+            "effects": [{ "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "overtime",
+    "title": "Encore un soir à 21 heures",
+    "description": "Depuis six semaines, c’est toi qui éteins la lumière du bureau. Personne n’a parlé d’heures supplémentaires.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 84,
+    "conditions": { "workStatus": "employee", "minMonth": 5 },
+    "choices": [
+      {
+        "id": "claim",
+        "label": "Demander le paiement de tes heures",
+        "outcomes": [
+          {
+            "probability": 0.65,
+            "text": "Ton relevé est précis. Le virement arrive avec la paie suivante.",
+            "effects": [{ "cash": 1000, "morale": 4 }]
+          },
+          {
+            "probability": 0.35,
+            "text": "« Tout le monde fait des efforts. » L’ambiance se refroidit.",
+            "effects": [{ "morale": -7 }]
+          }
+        ]
+      },
+      {
+        "id": "leave",
+        "label": "Partir à 18 heures",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le monde ne s’écroule pas. Les autres commencent à partir aussi.",
+            "effects": [{ "morale": 8 }]
+          }
+        ]
+      },
+      {
+        "id": "silence",
+        "label": "Ne rien dire",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Encore deux semaines, promis. Puis deux autres.",
+            "effects": [{ "morale": -9 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bonus",
+    "title": "Une ligne de plus sur ta fiche de paie",
+    "description": "L’année a été bonne pour ton entreprise. Une prime arrive, et personne n’avait prévenu.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 84,
+    "conditions": { "workStatus": "employee", "minMonth": 10 },
+    "choices": [
+      {
+        "id": "save",
+        "label": "La mettre de côté",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu ne l’attendais pas, elle ne te manquera pas : la meilleure somme à épargner.",
+            "effects": [{ "cash": 1300, "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "bike",
+        "label": "T’offrir ce vélo",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le bus peut partir sans toi.",
+            "effects": [{ "cash": 300, "monthlyExpenses": -20, "durationMonths": 48, "morale": 8 }]
+          }
+        ]
+      },
+      {
+        "id": "family",
+        "label": "Inviter toute la famille",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Vingt-deux personnes, trois desserts, et ta tante qui chante.",
+            "effects": [{ "cash": 500, "morale": 12 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "montreal",
+    "title": "Dix-huit mois à Montréal",
+    "description": "Ton entreprise ouvre un bureau à Montréal et cherche des volontaires. Le départ est dans deux mois.",
+    "tone": "opportunity",
+    "weight": 1.5,
+    "cooldownMonths": null,
+    "conditions": { "workStatus": "employee", "minMonth": 24, "maxAge": 50 },
+    "choices": [
+      {
+        "id": "go",
+        "label": "Faire tes valises",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Moins vingt degrés, et des collègues qui te tutoient dès la première minute.",
+            "effects": [
+              {
+                "cash": -1500,
+                "salaryRate": 0.18,
+                "monthlyExpenses": 120,
+                "durationMonths": 18,
+                "morale": 10,
+                "memory": "Dix-huit mois à Montréal commencent, avec un manteau trop léger."
+              }
+            ],
+            "followUps": [{ "eventId": "montreal-return", "minMonths": 18, "maxMonths": 18 }]
+          }
+        ]
+      },
+      {
+        "id": "stay",
+        "label": "Rester ici",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Quelqu’un d’autre part. Ses photos sont magnifiques, et tu les regardes toutes.",
+            "effects": [{ "morale": -2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "montreal-return",
+    "title": "Le vol retour",
+    "description": "Ton contrat à Montréal se termine. Ton ancien bureau t’attend, et l’équipe d’ici aimerait te garder un an de plus.",
+    "tone": "opportunity",
+    "conditions": { "workStatus": "employee" },
+    "choices": [
+      {
+        "id": "return",
+        "label": "Rentrer avec ton expérience",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "À ton arrivée, ton salaire tient compte du voyage.",
+            "effects": [
+              {
+                "cash": -1000,
+                "salaryRate": 0.07,
+                "skillRate": 0.05,
+                "morale": 6,
+                "memory": "Retour de Montréal, avec de l’expérience et un léger accent."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "extend",
+        "label": "Prolonger un an",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un deuxième hiver. Cette fois, ton manteau est à la hauteur.",
+            "effects": [
+              { "salaryRate": 0.18, "monthlyExpenses": 120, "durationMonths": 12, "morale": 3 },
+              {
+                "delayMonths": 12,
+                "salaryRate": 0.05,
+                "skillRate": 0.05,
+                "morale": -3,
+                "memory": "Retour de Montréal après une année de plus."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "go-freelance",
+    "title": "Et si tu te lançais ?",
+    "description": "Deux anciens clients te demandent si tu travailles aussi à ton compte. La question ne te quitte plus.",
+    "tone": "opportunity",
+    "weight": 1.5,
+    "cooldownMonths": 144,
+    "conditions": { "workStatus": "employee", "minMonth": 36, "maxAge": 58 },
+    "choices": [
+      {
+        "id": "launch",
+        "label": "Quitter ton emploi et te lancer",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Les deux clients signent la même semaine. Ton salon devient un siège social.",
+            "effects": [
+              {
+                "cash": -1200,
+                "salaryRate": 0.16,
+                "skillRate": 0.16,
+                "morale": 8,
+                "workStatus": "freelance",
+                "memory": "Tu quittes ton emploi pour travailler à ton compte."
+              }
+            ]
+          },
+          {
+            "probability": 0.4,
+            "text": "Un client signe, l’autre « revient vers toi ». Il faut tout construire.",
+            "effects": [
+              {
+                "cash": -1200,
+                "salaryRate": 0.03,
+                "skillRate": 0.16,
+                "morale": -2,
+                "workStatus": "freelance",
+                "memory": "Tu quittes ton emploi pour travailler à ton compte. Les débuts sont calmes."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "stay",
+        "label": "Garder ton emploi",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le dimanche soir, tu regardes quand même le prix des noms de domaine.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "client-rates",
+    "title": "Revoir tes tarifs",
+    "description": "L’année se termine. C’est le moment d’annoncer à tes clients tes prix pour la suivante.",
+    "tone": "routine",
+    "weight": 3,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "freelance", "minMonth": 6 },
+    "choices": [
+      {
+        "id": "raise",
+        "label": "Augmenter franchement",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Personne ne bronche. Tu aurais presque pu demander plus.",
+            "effects": [{ "salaryRate": 0.08, "morale": 6 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Un client fidèle préfère aller voir ailleurs.",
+            "effects": [{ "salaryRate": -0.03, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "follow-prices",
+        "label": "Suivre la hausse des prix",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tes clients comprennent, et tu gardes ton pouvoir d’achat.",
+            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "old-rates",
+    "title": "Des prix d’une autre époque",
+    "description": "Un confrère découvre tes tarifs et avale son café de travers. Les siens ont suivi les prix, pas les tiens.",
+    "tone": "routine",
+    "weight": 40,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "freelance", "minMarketGap": 0.12 },
+    "choices": [
+      {
+        "id": "align",
+        "label": "T’aligner sur le marché",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Tes clients signent. L’un d’eux avoue qu’il se demandait quand tu le ferais.",
+            "effects": [{ "salaryRate": 0.11, "morale": 5 }]
+          },
+          {
+            "probability": 0.25,
+            "text": "Un gros client s’en va. Les autres acceptent le nouveau prix.",
+            "effects": [{ "salaryRate": 0.03, "morale": -4 }]
+          }
+        ]
+      },
+      {
+        "id": "newcomers",
+        "label": "N’augmenter que les nouveaux clients",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les anciens ne savent rien. Les nouveaux ne savent pas ce qu’ils ont raté.",
+            "effects": [{ "salaryRate": 0.05, "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "friendly",
+        "label": "Garder des prix d’ami",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tes clients t’adorent. Ta banque, un peu moins.",
+            "effects": [{ "morale": 4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "leaked-quote",
+    "title": "Le devis d’à côté",
+    "description": "Un client te transfère par erreur le devis d’un concurrent. Même travail, prix bien plus élevé, et il a failli le choisir.",
+    "tone": "routine",
+    "weight": 40,
+    "cooldownMonths": 48,
+    "conditions": { "workStatus": "freelance", "minMarketGap": 0.12 },
+    "choices": [
+      {
+        "id": "match",
+        "label": "Refaire ta grille de prix ce soir",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Nouvelle grille, même sourire. Presque tout le monde signe.",
+            "effects": [{ "salaryRate": 0.11, "morale": 4 }]
+          },
+          {
+            "probability": 0.25,
+            "text": "Deux habitués discutent chaque ligne. Tu ne gardes qu’une partie de la hausse.",
+            "effects": [{ "salaryRate": 0.04, "morale": -3 }]
+          }
+        ]
+      },
+      {
+        "id": "premium",
+        "label": "Ajouter une offre plus chère à côté",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Beaucoup de clients la choisissent. Tu aurais pu y penser avant.",
+            "effects": [{ "salaryRate": 0.13, "morale": 5 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Personne n’en veut. À côté d’elle, l’autre paraît raisonnable, et tu l’augmentes un peu.",
+            "effects": [{ "salaryRate": 0.05, "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "delete",
+        "label": "Supprimer le message",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Discrétion assurée. Tes prix, eux, n’ont pas bougé.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "late-invoice",
+    "title": "Facture impayée",
+    "description": "Un client te doit une grosse facture depuis trois mois. Il ne décroche plus.",
+    "tone": "routine",
+    "weight": 3,
+    "cooldownMonths": 72,
+    "conditions": { "workStatus": "freelance", "minMonth": 4 },
+    "choices": [
+      {
+        "id": "remind",
+        "label": "Relancer avec le sourire",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "« Elle était dans les indésirables. » Le virement est promis pour bientôt.",
+            "effects": [
+              { "cash": -1800, "morale": -2 },
+              { "delayMonths": 2, "cash": 1800, "morale": 4 }
+            ]
+          },
+          {
+            "probability": 0.5,
+            "text": "Tes messages restent sur « lu ». Tu finis par rayer la ligne.",
+            "effects": [{ "cash": -1800, "morale": -8 }]
+          }
+        ]
+      },
+      {
+        "id": "court",
+        "label": "Demander une injonction de payer",
+        "outcomes": [
+          {
+            "probability": 0.8,
+            "text": "Le tribunal coûte peu et impressionne beaucoup.",
+            "effects": [
+              { "cash": -1850, "morale": -3 },
+              {
+                "delayMonths": 4,
+                "cash": 1850,
+                "morale": 5,
+                "memory": "Le tribunal t’a donné raison : ta facture impayée est réglée."
+              }
+            ]
+          },
+          {
+            "probability": 0.2,
+            "text": "Son entreprise a déposé le bilan. Il n’y a plus rien à saisir.",
+            "effects": [{ "cash": -1850, "morale": -7 }]
+          }
+        ]
+      },
+      {
+        "id": "forget",
+        "label": "Tourner la page",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Désormais, tu demandes un acompte avant de commencer.",
+            "effects": [{ "cash": -1800, "salaryRate": 0.02, "skillRate": 0.01, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "big-contract",
+    "title": "Un contrat trop grand",
+    "description": "Une grande marque veut te confier huit mois de travail. Il t’en faudrait douze pour bien le faire.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 108,
+    "conditions": { "workStatus": "freelance", "minMonth": 10 },
+    "choices": [
+      {
+        "id": "alone",
+        "label": "Tout prendre",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Huit mois sans week-end, et une référence en or sur ton site.",
+            "effects": [
+              {
+                "salaryRate": 0.35,
+                "durationMonths": 8,
+                "morale": -14,
+                "memory": "Huit mois sans week-end pour une grande marque."
+              },
+              { "delayMonths": 8, "salaryRate": 0.04, "skillRate": 0.04, "morale": 6 }
+            ]
+          },
+          {
+            "probability": 0.4,
+            "text": "Tu livres en retard. La marque paie la moitié et ne rappellera pas.",
+            "effects": [{ "salaryRate": 0.08, "durationMonths": 8, "morale": -18 }]
+          }
+        ]
+      },
+      {
+        "id": "hire",
+        "label": "Trouver du renfort",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "À deux, le travail est meilleur, et les soirées existent encore.",
+            "effects": [{ "salaryRate": 0.14, "durationMonths": 8, "morale": -4 }],
+            "followUps": [{ "eventId": "associate", "minMonths": 18, "maxMonths": 36 }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Refuser poliment",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu dors très bien ce soir-là.",
+            "effects": [{ "morale": 3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "associate",
+    "title": "Et si vous étiez deux ?",
+    "description": "Tu te souviens de ton renfort sur le gros contrat ? Il te propose de vous associer, pour de bon.",
+    "tone": "opportunity",
+    "conditions": { "workStatus": "freelance" },
+    "choices": [
+      {
+        "id": "partner",
+        "label": "Monter un duo",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un nom, un logo, et enfin quelqu’un avec qui déjeuner.",
+            "effects": [
+              {
+                "cash": -1500,
+                "salaryRate": 0.11,
+                "skillRate": 0.05,
+                "morale": 6,
+                "memory": "Vous êtes deux, maintenant : ton activité change d’échelle."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "solo",
+        "label": "Rester en solo",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Vous restez en bons termes, et chacun garde son logo.",
+            "effects": [{ "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lost-client",
+    "title": "Un gros client s’en va",
+    "description": "Ton plus gros client met fin à votre collaboration. Il représentait près d’un tiers de tes revenus.",
+    "tone": "crisis",
+    "weight": 2,
+    "cooldownMonths": 84,
+    "conditions": { "workStatus": "freelance", "minMonth": 9 },
+    "choices": [
+      {
+        "id": "prospect",
+        "label": "Chercher de nouveaux clients",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Trois mois difficiles, puis le carnet de commandes se remplit à nouveau.",
+            "effects": [
+              {
+                "salaryRate": -0.3,
+                "durationMonths": 3,
+                "morale": -6,
+                "memory": "Ton plus gros client est parti. Trois mois pour remonter la pente."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Les réponses tardent. Il te faudra sept mois pour compenser.",
+            "effects": [
+              {
+                "salaryRate": -0.3,
+                "durationMonths": 7,
+                "morale": -12,
+                "memory": "Ton plus gros client est parti. Sept mois de vaches maigres."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "discount",
+        "label": "Lui proposer un rabais pour qu’il reste",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il reste, mais il sait maintenant que tes prix se discutent.",
+            "effects": [{ "salaryRate": -0.07, "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "coworking",
+    "title": "Un bureau au soleil",
+    "description": "Un espace partagé ouvre près de chez toi. Il y a des plantes, du bruit et du vrai café.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 144,
+    "conditions": { "workStatus": "freelance", "minMonth": 3 },
+    "choices": [
+      {
+        "id": "join",
+        "label": "Prendre un bureau",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu parles à des humains avant midi. C’est nouveau.",
+            "effects": [{ "monthlyExpenses": 100, "durationMonths": 36, "morale": 10 }],
+            "followUps": [{ "eventId": "coworking-lunch", "minMonths": 12, "maxMonths": 24 }]
+          }
+        ]
+      },
+      {
+        "id": "home",
+        "label": "Continuer dans ta cuisine",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le frigo reste ton collègue le plus fidèle.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "coworking-lunch",
+    "title": "La voisine de bureau",
+    "description": "À l’espace partagé, ta voisine de table cherche quelqu’un pour un projet. Vous déjeunez ensemble depuis un an.",
+    "tone": "opportunity",
+    "conditions": { "workStatus": "freelance" },
+    "choices": [
+      {
+        "id": "quote",
+        "label": "Lui proposer un devis sérieux",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Elle signe avant le dessert.",
+            "effects": [
+              {
+                "salaryRate": 0.08,
+                "skillRate": 0.03,
+                "morale": 6,
+                "memory": "Ta voisine de bureau devient ta meilleure cliente."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Son budget a été coupé la veille. Elle paie quand même les desserts.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      },
+      {
+        "id": "friendly",
+        "label": "Lui faire un prix d’ami",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle est ravie. Et elle en parle autour d’elle, prix compris.",
+            "effects": [{ "salaryRate": 0.03, "morale": 6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "income-protection",
+    "title": "Et si tu t’arrêtais ?",
+    "description": "À ton compte, un arrêt maladie ne paie presque rien. Un contrat de prévoyance le compléterait, contre une petite cotisation chaque mois.",
+    "tone": "routine",
+    "weight": 4,
+    "cooldownMonths": null,
+    "conditions": { "workStatus": "freelance", "minMonth": 5 },
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Signer le contrat",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Une cotisation de plus, une inquiétude de moins.",
+            "effects": [{ "monthlyExpenses": 45, "morale": 3 }],
+            "followUps": [{ "eventId": "accident-insured", "minMonths": 14, "maxMonths": 48 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "Une cotisation de plus, une inquiétude de moins.",
+            "effects": [{ "monthlyExpenses": 45, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "trust",
+        "label": "Faire confiance à ta bonne étoile",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Tu ranges le devis dans un tiroir. Le tiroir ferme mal.",
+            "effects": [{ "morale": -1 }],
+            "followUps": [{ "eventId": "accident-uninsured", "minMonths": 14, "maxMonths": 48 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "Tu ranges le devis dans un tiroir. Le tiroir ferme mal.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "accident-insured",
+    "title": "Une plaque de verglas",
+    "description": "Poignet cassé, trois mois d’arrêt. Tu retrouves ton contrat de prévoyance au fond d’un tiroir.",
+    "tone": "crisis",
+    "conditions": { "workStatus": "freelance" },
+    "choices": [
+      {
+        "id": "rest",
+        "label": "Te reposer pour de bon",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’assurance verse l’essentiel de tes revenus. Tu découvres la sieste.",
+            "effects": [
+              {
+                "salaryRate": -0.15,
+                "durationMonths": 3,
+                "morale": 4,
+                "memory": "Poignet cassé. Ta prévoyance a pris le relais."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "label": "Travailler d’une main",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Tu tapes lentement, mais tu gardes tous tes clients.",
+            "effects": [{ "salaryRate": -0.1, "durationMonths": 2, "morale": -6 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "Mauvaise idée : la fracture se décale, et l’arrêt double.",
+            "effects": [{ "salaryRate": -0.2, "durationMonths": 6, "morale": -12 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "accident-uninsured",
+    "title": "Une plaque de verglas",
+    "description": "Poignet cassé, trois mois d’arrêt. Le devis de prévoyance est toujours dans son tiroir.",
+    "tone": "crisis",
+    "conditions": { "workStatus": "freelance" },
+    "choices": [
+      {
+        "id": "rest",
+        "label": "Te soigner et puiser dans ton épargne",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le poignet guérit bien. Le compte courant, moins vite.",
+            "effects": [
+              {
+                "salaryRate": -0.75,
+                "durationMonths": 3,
+                "morale": -8,
+                "memory": "Poignet cassé, sans prévoyance. Trois mois presque sans revenus."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work",
+        "label": "Travailler d’une main",
+        "outcomes": [
+          {
+            "probability": 0.45,
+            "text": "Un client sur deux patiente. C’est déjà beaucoup.",
+            "effects": [{ "salaryRate": -0.35, "durationMonths": 3, "morale": -12 }]
+          },
+          {
+            "probability": 0.55,
+            "text": "La fracture se décale. L’arrêt double, les factures aussi.",
+            "effects": [
+              {
+                "salaryRate": -0.6,
+                "durationMonths": 6,
+                "morale": -18,
+                "memory": "Poignet cassé, sans prévoyance. À vouloir travailler, l’arrêt a doublé."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "social-charges",
+    "title": "Régularisation",
+    "description": "L’Urssaf a refait ses calculs sur ta meilleure année. Le montant fait mal aux yeux.",
+    "tone": "routine",
+    "weight": 2.5,
+    "cooldownMonths": 72,
+    "conditions": { "workStatus": "freelance", "minMonth": 12 },
+    "choices": [
+      {
+        "id": "pay",
+        "label": "Payer tout de suite",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "C’est réglé. Tu gardes désormais une part de chaque facture de côté.",
+            "effects": [{ "cash": -1400, "morale": -2 }]
+          }
+        ]
+      },
+      {
+        "id": "schedule",
+        "label": "Demander un échéancier",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Accordé en deux clics. Ils ont l’habitude.",
+            "effects": [{ "monthlyExpenses": 122, "durationMonths": 12, "morale": -1 }]
+          }
+        ]
+      },
+      {
+        "id": "contest",
+        "label": "Contester",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Une case mal cochée. Ils te remercient de l’avoir signalée.",
+            "effects": [{ "cash": -300, "morale": 5 }]
+          },
+          {
+            "probability": 0.65,
+            "text": "Le calcul était bon. Il y a maintenant une majoration.",
+            "effects": [{ "cash": -1600, "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "permanent-offer",
+    "title": "Un badge à ton nom",
+    "description": "Ton plus gros client te propose un CDI. Un salaire fixe, des congés payés et une chaise réglable.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 108,
+    "conditions": { "workStatus": "freelance", "minMonth": 12 },
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Signer le contrat",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le premier virement arrive le 28, comme promis. Le suivant aussi.",
+            "effects": [
+              {
+                "salaryRate": -0.07,
+                "skillRate": -0.14,
+                "morale": 4,
+                "workStatus": "employee",
+                "memory": "Tu troques ta vie d’indépendant contre un CDI."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Rester à ton compte",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Il comprend, et te confie encore plus de travail.",
+            "effects": [{ "salaryRate": 0.04, "morale": 3 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "Il embauche quelqu’un d’autre. Tes factures s’arrêtent là.",
+            "effects": [{ "salaryRate": -0.25, "durationMonths": 4, "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "erasmus",
+    "title": "Un semestre à Lisbonne",
+    "description": "Ton école envoie dix personnes à Lisbonne. Il reste une place, et la réponse est attendue ce soir.",
+    "tone": "opportunity",
+    "weight": 8,
+    "cooldownMonths": null,
+    "conditions": { "workStatus": "student", "minMonth": 3 },
+    "choices": [
+      {
+        "id": "go",
+        "label": "Partir",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu reviens avec un accent, des amis partout et une allergie au réveil.",
+            "effects": [
+              {
+                "cash": -700,
+                "skillRate": 0.06,
+                "morale": 18,
+                "memory": "Un semestre à Lisbonne, et le monde devient plus petit."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "stay",
+        "label": "Rester",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu suis le semestre des autres en photos.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "exams",
+    "title": "Deux examens et un service du soir",
+    "description": "Les partiels tombent la semaine où ton responsable te demande de remplacer tout le monde.",
+    "tone": "routine",
+    "weight": 8,
+    "cooldownMonths": null,
+    "conditions": { "workStatus": "student", "minMonth": 4 },
+    "choices": [
+      {
+        "id": "study",
+        "label": "Réviser et perdre une semaine de paie",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Mention bien. Ton responsable a survécu.",
+            "effects": [{ "cash": -250, "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "both",
+        "label": "Tout faire",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Quatre heures de sommeil, deux moyennes de justesse.",
+            "effects": [{ "cash": 150, "morale": -9 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Tu confonds les plateaux et les théorèmes. Rattrapage en septembre.",
+            "effects": [{ "cash": 150, "morale": -14 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "car-breakdown",
     "title": "Panne de voiture",
     "description": "Ta voiture refuse de démarrer un lundi matin. Le garagiste parle de l’embrayage.",
-    "weight": 3,
-    "cooldownMonths": 48,
+    "tone": "routine",
+    "weight": 2.5,
+    "cooldownMonths": 96,
     "conditions": { "minMonth": 3 },
     "choices": [
       {
@@ -56,113 +1718,903 @@
     ]
   },
   {
-    "id": "salary-review",
-    "title": "Entretien annuel",
-    "description": "Ton responsable t’attend pour faire le bilan de l’année et parler de ton salaire.",
-    "weight": 6,
-    "cooldownMonths": 12,
-    "conditions": { "workStatus": "employee", "minMonth": 6 },
+    "id": "housing-notice",
+    "title": "Ton propriétaire vend",
+    "description": "L’appartement que tu loues est mis en vente. Il faut trouver un autre logement.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 150,
+    "conditions": { "minMonth": 9 },
     "choices": [
       {
-        "id": "negotiate",
-        "label": "Négocier une vraie augmentation",
+        "id": "similar",
+        "label": "Trouver un logement équivalent",
         "outcomes": [
           {
-            "probability": 0.55,
-            "text": "Tes arguments ont porté : l’augmentation est accordée.",
-            "effects": [{ "salaryRate": 0.07, "morale": 6 }]
-          },
-          {
-            "probability": 0.45,
-            "text": "« Pas de budget cette année. » Tu repars les mains vides.",
-            "effects": [{ "morale": -6 }]
+            "probability": 1,
+            "text": "Même confort, mais les loyers ont grimpé depuis ton arrivée.",
+            "effects": [{ "cash": -1200, "monthlyExpenses": 60, "morale": -1 }]
           }
         ]
       },
       {
-        "id": "accept-standard",
-        "label": "Accepter l’augmentation proposée",
+        "id": "smaller",
+        "label": "Prendre plus petit et plus loin",
         "outcomes": [
           {
             "probability": 1,
-            "text": "Ton salaire suit à peu près la hausse des prix, sans plus.",
-            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+            "text": "Le trajet s’allonge, le loyer s’allège.",
+            "effects": [{ "cash": -900, "monthlyExpenses": -90, "morale": -8 }]
+          }
+        ]
+      },
+      {
+        "id": "flatshare",
+        "label": "Tenter la colocation",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Tes colocataires deviennent des amis, et ton budget respire.",
+            "effects": [
+              { "cash": -500, "monthlyExpenses": -140, "durationMonths": 48, "morale": 6 }
+            ]
+          },
+          {
+            "probability": 0.45,
+            "text": "Vaisselle, bruit, retards de loyer : l’ambiance est lourde.",
+            "effects": [
+              { "cash": -500, "monthlyExpenses": -140, "durationMonths": 18, "morale": -14 }
+            ]
           }
         ]
       }
     ]
   },
   {
-    "id": "training",
-    "title": "Une formation qui tombe à pic",
-    "description": "Une formation reconnue dans ton métier ouvre ses inscriptions. Elle demande du temps et de l’argent avant de rapporter.",
-    "weight": 3,
-    "cooldownMonths": 60,
-    "conditions": { "minLevel": 2 },
+    "id": "energy-bills",
+    "title": "Facture d’énergie salée",
+    "description": "Ton fournisseur annonce une forte hausse pour l’année qui vient.",
+    "tone": "routine",
+    "weight": 2.5,
+    "cooldownMonths": 108,
     "choices": [
       {
-        "id": "full-course",
-        "label": "Payer la formation complète",
-        "outcomes": [
-          {
-            "probability": 0.85,
-            "text": "Six mois intenses t’attendent, mais ce diplôme est très demandé.",
-            "effects": [
-              { "cash": -2800, "morale": -4 },
-              {
-                "delayMonths": 6,
-                "salaryRate": 0.1,
-                "morale": 8,
-                "memory": "Ta formation est validée et tes revenus grimpent nettement."
-              }
-            ]
-          },
-          {
-            "probability": 0.15,
-            "text": "Le programme est moins bon que promis. Tu tiendras jusqu’au bout quand même.",
-            "effects": [
-              { "cash": -2800, "morale": -4 },
-              {
-                "delayMonths": 6,
-                "salaryRate": 0.03,
-                "memory": "Ta formation est validée, mais elle pèse peu sur tes revenus."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "evening-classes",
-        "label": "Suivre des cours du soir financés par ton CPF",
-        "outcomes": [
-          {
-            "probability": 0.7,
-            "text": "Les soirées sont longues, mais tu vas au bout.",
-            "effects": [
-              { "cash": -150, "morale": -8 },
-              {
-                "delayMonths": 10,
-                "salaryRate": 0.05,
-                "morale": 6,
-                "memory": "Tu as tenu jusqu’au bout des cours du soir, et tes revenus suivent."
-              }
-            ]
-          },
-          {
-            "probability": 0.3,
-            "text": "La fatigue a gagné : tu abandonnes au bout de trois mois.",
-            "effects": [{ "cash": -150, "morale": -10 }]
-          }
-        ]
-      },
-      {
-        "id": "decline",
-        "label": "Passer ton tour",
+        "id": "pay",
+        "label": "Payer sans rien changer",
         "outcomes": [
           {
             "probability": 1,
-            "text": "Tu gardes tes soirées et ton argent.",
-            "effects": [{ "morale": 2 }]
+            "text": "Ton confort est intact, ton budget un peu moins.",
+            "effects": [{ "monthlyExpenses": 65, "durationMonths": 12 }]
+          }
+        ]
+      },
+      {
+        "id": "cut-heating",
+        "label": "Baisser le chauffage",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Gros pulls et plaids tout l’hiver.",
+            "effects": [{ "monthlyExpenses": 15, "durationMonths": 12, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "efficient-equipment",
+        "label": "Investir dans des équipements économes",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La dépense est immédiate, l’économie revient chaque mois.",
+            "effects": [{ "cash": -900, "monthlyExpenses": -20, "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fridge",
+    "title": "Le frigo rend l’âme",
+    "description": "Un dernier ronflement, puis le silence. Les yaourts ont deux heures devant eux.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 120,
+    "conditions": { "minMonth": 2 },
+    "choices": [
+      {
+        "id": "efficient",
+        "label": "Acheter un modèle économe",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Cher à l’achat, discret sur la facture. Et il ne ronfle pas.",
+            "effects": [{ "cash": -750, "monthlyExpenses": -9, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "cheap",
+        "label": "Prendre le moins cher",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il refroidit. Il chauffe aussi un peu la cuisine.",
+            "effects": [{ "cash": -320, "monthlyExpenses": 4 }]
+          }
+        ]
+      },
+      {
+        "id": "repair",
+        "label": "Le faire réparer",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Une petite pièce, dix minutes, et il repart pour dix ans.",
+            "effects": [{ "cash": -110, "morale": 4 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Il lâche encore le mois suivant. Tu paies la réparation, puis un frigo.",
+            "effects": [{ "cash": -450, "morale": -4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "water-damage",
+    "title": "Il pleut dans la cuisine",
+    "description": "Quelqu’un a oublié son bain au-dessus de chez toi. Ton plafond fait des vagues.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 120,
+    "conditions": { "minMonth": 3 },
+    "choices": [
+      {
+        "id": "insurance",
+        "label": "Déclarer les dégâts à ton assurance",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Une franchise, trois coups de pinceau, et c’est réglé.",
+            "effects": [{ "cash": -150, "morale": -1 }]
+          },
+          {
+            "probability": 0.25,
+            "text": "L’expert discute chaque centimètre carré. Tu finis par payer une partie.",
+            "effects": [{ "cash": -600, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "neighbour",
+        "label": "T’arranger entre voisins",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Tout est remboursé, avec une tarte en prime.",
+            "effects": [{ "cash": 80, "morale": 4 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "« Quelle fuite ? » La porte ne s’ouvre plus.",
+            "effects": [{ "cash": -900, "morale": -7 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "burglary",
+    "title": "La porte était ouverte",
+    "description": "En rentrant, tu trouves la serrure forcée et un rectangle de poussière à la place de l’ordinateur.",
+    "tone": "crisis",
+    "weight": 1.5,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 12 },
+    "choices": [
+      {
+        "id": "claim",
+        "label": "Déclarer le vol à ton assurance",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Factures, photos, formulaires : elle rembourse l’essentiel.",
+            "effects": [{ "cash": -450, "morale": -8 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "« La porte était-elle fermée à clé ? » La question te coûte cher.",
+            "effects": [
+              {
+                "cash": -2200,
+                "morale": -13,
+                "memory": "Cambriolage. L’assurance n’a presque rien remboursé."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "alarm",
+        "label": "Tout racheter et poser une alarme",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu dors mieux. L’alarme, elle, se déclenche pour chaque chat.",
+            "effects": [{ "cash": -2300, "monthlyExpenses": 20, "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "noisy-neighbour",
+    "title": "La batterie du troisième",
+    "description": "Ton voisin apprend la batterie. Il progresse lentement, et surtout le soir.",
+    "tone": "routine",
+    "weight": 1.5,
+    "cooldownMonths": 144,
+    "conditions": { "minMonth": 3 },
+    "choices": [
+      {
+        "id": "talk",
+        "label": "Aller lui parler",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Il s’excuse et joue désormais avant 19 heures. Tu reconnais même un morceau.",
+            "effects": [{ "morale": 5 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Il t’invite à son concert. Dans son salon. Demain.",
+            "effects": [{ "morale": -7 }]
+          }
+        ]
+      },
+      {
+        "id": "headphones",
+        "label": "Acheter un bon casque",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le silence a un prix, et il est rechargeable.",
+            "effects": [{ "cash": -180, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "move",
+        "label": "Déménager",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Nouveau quartier, un peu plus cher. Le voisin joue du violoncelle.",
+            "effects": [{ "cash": -1300, "monthlyExpenses": 40, "morale": 7 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "subscriptions",
+    "title": "Onze abonnements",
+    "description": "Ton relevé bancaire compte onze abonnements. Tu en reconnais six.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 96,
+    "conditions": { "minMonth": 5 },
+    "choices": [
+      {
+        "id": "clean",
+        "label": "Faire le tri",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Une heure de clics, et plusieurs semaines de courses gagnées chaque année.",
+            "effects": [{ "monthlyExpenses": -38, "durationMonths": 60, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "Les garder, « au cas où »",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu te promets d’y revenir en janvier. Tu te le promets chaque janvier.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bank-fees",
+    "title": "Frais de tenue de compte",
+    "description": "Ta banque facture la carte, le compte et même le courrier qui l’annonce.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 180,
+    "conditions": { "minMonth": 3 },
+    "choices": [
+      {
+        "id": "switch",
+        "label": "Changer de banque",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La nouvelle s’occupe de tout et offre une prime. L’ancienne retrouve soudain une promotion.",
+            "effects": [{ "cash": 120, "monthlyExpenses": -14, "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "negotiate",
+        "label": "Négocier",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "« Exceptionnellement », ta conseillère efface les frais. Elle le dit chaque année.",
+            "effects": [{ "monthlyExpenses": -8, "morale": 3 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "« C’est le système qui décide. » Le système sourit rarement.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      },
+      {
+        "id": "ignore",
+        "label": "Laisser couler",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Quelques euros par mois. Pendant toute une vie.",
+            "effects": [{ "monthlyExpenses": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tax-letter",
+    "title": "Un courrier des impôts",
+    "description": "Une enveloppe à fenêtre, du papier gris. Tu la poses sur la table et tu fais d’abord la vaisselle.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 96,
+    "conditions": { "minMonth": 14 },
+    "choices": [
+      {
+        "id": "open",
+        "label": "L’ouvrir et tout vérifier",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Une erreur en ta faveur : ils te doivent de l’argent.",
+            "effects": [{ "cash": 600, "morale": 6 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "Un oubli de ta part. Signalé à temps, il ne coûte que la différence.",
+            "effects": [{ "cash": -380, "morale": -2 }]
+          }
+        ]
+      },
+      {
+        "id": "hide",
+        "label": "La glisser sous la pile",
+        "outcomes": [
+          {
+            "probability": 0.4,
+            "text": "C’était une brochure. Elle était même assez jolie.",
+            "effects": [{ "morale": 1 }]
+          },
+          {
+            "probability": 0.6,
+            "text": "Sous la pile, le courrier attend. Les majorations, non.",
+            "effects": [
+              { "morale": -3 },
+              {
+                "delayMonths": 6,
+                "cash": -950,
+                "morale": -5,
+                "memory": "Le courrier des impôts laissé sous la pile a pris 10 % de majoration."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cousin-wedding",
+    "title": "Oui, à douze mille kilomètres",
+    "description": "Ton cousin se marie en mai, au bout du monde. L’invitation précise : « cadeaux non obligatoires ».",
+    "tone": "routine",
+    "weight": 1.5,
+    "cooldownMonths": 180,
+    "conditions": { "minMonth": 6 },
+    "choices": [
+      {
+        "id": "go",
+        "label": "Y aller",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un sable incroyable, un oncle en paréo, et des photos pour dix ans.",
+            "effects": [{ "cash": -1800, "morale": 14 }]
+          }
+        ]
+      },
+      {
+        "id": "gift",
+        "label": "Envoyer un cadeau et un long message",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il t’appelle avec la voix qui tremble. Le cadeau, lui, arrive en août.",
+            "effects": [{ "cash": -150, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "stream",
+        "label": "Suivre la cérémonie en vidéo",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La connexion coupe au moment du oui. Tu applaudis quand même.",
+            "effects": [{ "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dog",
+    "title": "Deux yeux sur le palier",
+    "description": "Un chien sans collier s’est installé devant ta porte. Il a l’air de penser que c’est réglé.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 4 },
+    "choices": [
+      {
+        "id": "adopt",
+        "label": "L’adopter",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Il choisit son fauteuil avant même que tu fermes la porte. C’était le tien.",
+            "effects": [
+              {
+                "cash": -180,
+                "monthlyExpenses": 55,
+                "durationMonths": 120,
+                "morale": 14,
+                "memory": "Un chien s’installe chez toi. Il n’a pas vraiment demandé."
+              }
+            ],
+            "followUps": [{ "eventId": "vet", "minMonths": 18, "maxMonths": 48 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "Il choisit son fauteuil avant même que tu fermes la porte. C’était le tien.",
+            "effects": [
+              {
+                "cash": -180,
+                "monthlyExpenses": 55,
+                "durationMonths": 120,
+                "morale": 14,
+                "memory": "Un chien s’installe chez toi. Il n’a pas vraiment demandé."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "shelter",
+        "label": "L’emmener au refuge",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le refuge lui trouve une famille en dix jours. Tu as quand même demandé des nouvelles.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vet",
+    "title": "Il a mangé la chaussette",
+    "description": "Ton chien a avalé une chaussette entière. Le vétérinaire montre la radio, puis le devis.",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "operate",
+        "label": "Le faire opérer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il rentre avec une collerette et aucun remords.",
+            "effects": [{ "cash": -1000, "morale": 6 }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre, comme le conseille un forum",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "La chaussette ressort toute seule. Nous n’en dirons pas plus.",
+            "effects": [{ "morale": 4 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "En pleine nuit, il faut opérer d’urgence.",
+            "effects": [{ "cash": -1900, "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gym",
+    "title": "L’abonnement de janvier",
+    "description": "« Un an de sport pour le prix de neuf mois. » La salle sent le caoutchouc et les bonnes résolutions.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 144,
+    "conditions": { "minMonth": 2 },
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Signer pour un an",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Trois fois par semaine, même en novembre. Personne n’en revient.",
+            "effects": [{ "monthlyExpenses": 35, "durationMonths": 12, "morale": 13 }]
+          },
+          {
+            "probability": 0.65,
+            "text": "Tu y vas onze fois. Cela met la séance au prix d’un bon restaurant.",
+            "effects": [{ "monthlyExpenses": 35, "durationMonths": 12, "morale": -4 }]
+          }
+        ]
+      },
+      {
+        "id": "run",
+        "label": "Courir dehors",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Le même parc, la même boucle, et un souffle qui revient.",
+            "effects": [{ "cash": -90, "morale": 9 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Les chaussures sont superbes. Elles n’ont pas une éraflure.",
+            "effects": [{ "cash": -90, "morale": -1 }]
+          }
+        ]
+      },
+      {
+        "id": "sofa",
+        "label": "Préférer le canapé",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Lui, au moins, est déjà payé.",
+            "effects": [{ "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tooth",
+    "title": "Une dent qui parle",
+    "description": "Ta dent te réveille la nuit. Le dentiste dit « couronne » et tourne l’écran vers toi.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 144,
+    "conditions": { "minMonth": 6 },
+    "choices": [
+      {
+        "id": "ceramic",
+        "label": "Choisir la belle céramique",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un sourire de magazine, et une mutuelle qui regarde ailleurs.",
+            "effects": [{ "cash": -550, "morale": 2 }]
+          }
+        ]
+      },
+      {
+        "id": "basic",
+        "label": "Prendre le panier « 100 % Santé »",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un peu moins jolie, entièrement remboursée. Personne ne la verra.",
+            "effects": [{ "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre",
+        "outcomes": [
+          {
+            "probability": 0.3,
+            "text": "La douleur s’endort. Elle garde ton numéro.",
+            "effects": [{ "morale": -3 }]
+          },
+          {
+            "probability": 0.7,
+            "text": "La douleur s’endort. Elle garde ton numéro.",
+            "effects": [
+              { "morale": -3 },
+              {
+                "delayMonths": 5,
+                "cash": -1400,
+                "morale": -6,
+                "memory": "La dent que tu laissais traîner t’a mené aux urgences."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "back-pain",
+    "title": "Le dos coincé",
+    "description": "Tu te baisses pour ramasser un stylo. Tu restes en bas un certain temps.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 180,
+    "conditions": { "minMonth": 6, "minAge": 28 },
+    "choices": [
+      {
+        "id": "physio",
+        "label": "Faire de la kiné et changer de chaise",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Douze séances et une vraie chaise. Tu ramasses le stylo.",
+            "effects": [{ "cash": -420, "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "endure",
+        "label": "Serrer les dents",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Ça finit par passer. Le stylo est toujours par terre.",
+            "effects": [{ "morale": -4 }],
+            "followUps": [{ "eventId": "herniated-disc", "minMonths": 14, "maxMonths": 40 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "Ça finit par passer. Le stylo est toujours par terre.",
+            "effects": [{ "morale": -4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "herniated-disc",
+    "title": "Le dos, deuxième épisode",
+    "description": "Ce dos que tu avais négligé ne te laisse plus te lever. Le médecin parle de hernie et d’arrêt.",
+    "tone": "crisis",
+    "choices": [
+      {
+        "id": "rest",
+        "label": "T’arrêter le temps qu’il faut",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Quatre mois lents, puis un matin sans douleur.",
+            "effects": [
+              {
+                "salaryRate": -0.25,
+                "durationMonths": 4,
+                "morale": -6,
+                "memory": "Le dos négligé t’arrête quatre mois."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "surgery",
+        "label": "Passer par l’opération",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Debout au bout de deux mois. Tu marches comme si le sol était neuf.",
+            "effects": [
+              {
+                "cash": -900,
+                "salaryRate": -0.25,
+                "durationMonths": 2,
+                "morale": 4,
+                "memory": "Ton dos est opéré. Deux mois plus tard, tu marches comme avant."
+              }
+            ]
+          },
+          {
+            "probability": 0.25,
+            "text": "La rééducation s’éternise.",
+            "effects": [
+              {
+                "cash": -900,
+                "salaryRate": -0.25,
+                "durationMonths": 6,
+                "morale": -12,
+                "memory": "Ton dos est opéré, et la rééducation dure six mois."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "health-scare",
+    "title": "Une tache sur la radio",
+    "description": "Un examen de routine, un visage moins routinier. Le médecin veut vérifier quelque chose, et vite.",
+    "tone": "crisis",
+    "weight": 1.5,
+    "cooldownMonths": 180,
+    "conditions": { "minAge": 45 },
+    "choices": [
+      {
+        "id": "private",
+        "label": "Faire les examens cette semaine, à tes frais",
+        "outcomes": [
+          {
+            "probability": 0.8,
+            "text": "Deux nuits blanches, puis un appel.",
+            "effects": [
+              { "cash": -450, "morale": -6 },
+              {
+                "delayMonths": 1,
+                "morale": 14,
+                "memory": "Fausse alerte médicale. Même les lundis ont l’air plus beaux."
+              }
+            ]
+          },
+          {
+            "probability": 0.2,
+            "text": "Deux nuits blanches, puis un appel.",
+            "effects": [
+              { "cash": -450, "morale": -8 },
+              {
+                "delayMonths": 1,
+                "salaryRate": -0.3,
+                "durationMonths": 8,
+                "morale": -8,
+                "memory": "La maladie, prise à temps, t’arrête huit mois. Tu guéris."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hospital",
+        "label": "Attendre le rendez-vous à l’hôpital",
+        "outcomes": [
+          {
+            "probability": 0.8,
+            "text": "Trois mois à regarder le téléphone.",
+            "effects": [
+              { "morale": -12 },
+              {
+                "delayMonths": 3,
+                "morale": 14,
+                "memory": "Fausse alerte médicale, après trois mois d’attente."
+              }
+            ]
+          },
+          {
+            "probability": 0.2,
+            "text": "Trois mois à regarder le téléphone.",
+            "effects": [
+              { "morale": -14 },
+              {
+                "delayMonths": 3,
+                "salaryRate": -0.3,
+                "durationMonths": 14,
+                "morale": -10,
+                "memory": "La maladie avait pris de l’avance. Quatorze mois d’arrêt, puis la guérison."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "burnout",
+    "title": "Au bord de l’épuisement",
+    "description": "Tu dors mal, tout t’agace et le dimanche soir t’angoisse. Ton médecin te conseille de lever le pied.",
+    "tone": "crisis",
+    "weight": 14,
+    "cooldownMonths": 12,
+    "conditions": { "maxMorale": 35 },
+    "choices": [
+      {
+        "id": "sick-leave",
+        "label": "Accepter l’arrêt de travail",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Trois mois de repos avec des revenus réduits. Tu respires enfin.",
+            "effects": [
+              {
+                "salaryRate": -0.2,
+                "durationMonths": 3,
+                "morale": 25,
+                "memory": "Au bord de l’épuisement, tu as pris trois mois pour souffler."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "push-through",
+        "label": "Serrer les dents",
+        "outcomes": [
+          {
+            "probability": 0.4,
+            "text": "La période difficile finit par passer.",
+            "effects": [{ "morale": 8 }]
+          },
+          {
+            "probability": 0.6,
+            "text": "Ton corps finit par dire stop, et l’arrêt sera bien plus long.",
+            "effects": [
+              { "morale": -8 },
+              {
+                "delayMonths": 2,
+                "salaryRate": -0.4,
+                "durationMonths": 6,
+                "morale": 15,
+                "memory": "Ton corps a dit stop. Six mois d’arrêt, avec des revenus réduits."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "change-job",
+        "label": "Choisir un rythme plus calme",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gagnes moins, mais tu retrouves tes soirées et ton sommeil.",
+            "effects": [
+              {
+                "salaryRate": -0.08,
+                "skillRate": -0.08,
+                "morale": 30,
+                "memory": "Tu as choisi un rythme plus calme, quitte à gagner moins."
+              }
+            ]
           }
         ]
       }
@@ -172,8 +2624,9 @@
     "id": "layoff",
     "title": "Licenciement économique",
     "description": "Ton entreprise ferme le site où tu travailles. Tu pars avec une indemnité et des droits au chômage.",
-    "weight": 1,
-    "cooldownMonths": 120,
+    "tone": "crisis",
+    "weight": 1.5,
+    "cooldownMonths": 144,
     "conditions": { "workStatus": "employee", "minMonth": 12 },
     "choices": [
       {
@@ -244,8 +2697,823 @@
               {
                 "delayMonths": 10,
                 "salaryRate": 0.12,
+                "skillRate": 0.08,
                 "morale": 10,
                 "memory": "Reconversion réussie : tu commences ton nouveau métier."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "training",
+    "title": "Une formation qui tombe à pic",
+    "description": "Une formation reconnue dans ton métier ouvre ses inscriptions. Elle demande du temps et de l’argent avant de rapporter.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": 132,
+    "conditions": { "minLevel": 2, "maxAge": 58 },
+    "choices": [
+      {
+        "id": "full-course",
+        "label": "Payer la formation complète",
+        "outcomes": [
+          {
+            "probability": 0.85,
+            "text": "Six mois intenses t’attendent, mais ce diplôme est très demandé.",
+            "effects": [
+              { "cash": -2800, "morale": -4 },
+              {
+                "delayMonths": 6,
+                "salaryRate": 0.1,
+                "skillRate": 0.06,
+                "morale": 8,
+                "memory": "Ta formation est validée et tes revenus grimpent nettement."
+              }
+            ]
+          },
+          {
+            "probability": 0.15,
+            "text": "Le programme est moins bon que promis. Tu tiendras jusqu’au bout quand même.",
+            "effects": [
+              { "cash": -2800, "morale": -4 },
+              {
+                "delayMonths": 6,
+                "salaryRate": 0.03,
+                "skillRate": 0.02,
+                "memory": "Ta formation est validée, mais elle pèse peu sur tes revenus."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "evening-classes",
+        "label": "Suivre des cours du soir financés par ton CPF",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Les soirées sont longues, mais tu vas au bout.",
+            "effects": [
+              { "cash": -150, "morale": -8 },
+              {
+                "delayMonths": 10,
+                "salaryRate": 0.05,
+                "skillRate": 0.03,
+                "morale": 6,
+                "memory": "Tu as tenu jusqu’au bout des cours du soir, et tes revenus suivent."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "La fatigue a gagné : tu abandonnes au bout de trois mois.",
+            "effects": [{ "cash": -150, "morale": -10 }]
+          }
+        ]
+      },
+      {
+        "id": "decline",
+        "label": "Passer ton tour",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu gardes tes soirées et ton argent.",
+            "effects": [{ "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "moving-in",
+    "title": "Deux brosses à dents",
+    "description": "Vous passez déjà toutes vos soirées ensemble. Payer deux loyers commence à ressembler à une erreur de calcul.",
+    "tone": "opportunity",
+    "weight": 5,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 8, "minAge": 21, "maxAge": 60 },
+    "choices": [
+      {
+        "id": "together",
+        "label": "Prendre un appartement à deux",
+        "outcomes": [
+          {
+            "probability": 0.65,
+            "text": "Les cartons sont montés. Les débats sur l’étagère peuvent commencer.",
+            "effects": [
+              {
+                "cash": -900,
+                "monthlyExpenses": -180,
+                "morale": 12,
+                "memory": "Vous emménagez à deux."
+              }
+            ],
+            "followUps": [{ "eventId": "wedding", "minMonths": 18, "maxMonths": 42 }]
+          },
+          {
+            "probability": 0.35,
+            "text": "Les cartons sont montés. Les débats sur l’étagère peuvent commencer.",
+            "effects": [
+              {
+                "cash": -900,
+                "monthlyExpenses": -180,
+                "morale": 12,
+                "memory": "Vous emménagez à deux."
+              }
+            ],
+            "followUps": [{ "eventId": "separation", "minMonths": 14, "maxMonths": 42 }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre encore un peu",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Rien ne presse. La question reviendra d’elle-même.",
+            "effects": [{ "morale": -2 }],
+            "followUps": [{ "eventId": "moving-in", "minMonths": 10, "maxMonths": 20 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Attendre quoi ? La question reste sans réponse, et l’histoire s’arrête là.",
+            "effects": [{ "morale": -12 }],
+            "followUps": [{ "eventId": "moving-in", "minMonths": 24, "maxMonths": 60 }]
+          }
+        ]
+      },
+      {
+        "id": "apart",
+        "label": "Garder chacun son chez-soi",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux adresses, un seul agenda. Cela vous va très bien.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wedding",
+    "title": "Entre deux étagères",
+    "description": "La question est posée un dimanche, entre le café et la vaisselle. C’est oui. Reste à choisir la fête.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "big",
+        "label": "Inviter tout le monde",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Cent vingt invités, un orchestre et un gâteau penché. Personne n’oubliera.",
+            "effects": [
+              {
+                "cash": -9000,
+                "morale": 22,
+                "memory": "Mariage sous les guirlandes, avec cent vingt invités."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "simple",
+        "label": "Faire simple",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La mairie, puis le bistrot d’en face. Le patron pleure plus que ta mère.",
+            "effects": [
+              {
+                "cash": -1800,
+                "morale": 17,
+                "memory": "Mariage à la mairie, puis au bistrot d’en face."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "later",
+        "label": "Rester comme ça",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Vous gardez l’argent, l’étagère et les surnoms ridicules.",
+            "effects": [{ "morale": 4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "separation",
+    "title": "Un carton de trop",
+    "description": "Vous vous étiez promis d’en parler. Ce soir, vous en parlez, et c’est fini.",
+    "tone": "crisis",
+    "choices": [
+      {
+        "id": "keep",
+        "label": "Garder l’appartement",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Le loyer entier est pour toi. L’étagère aussi.",
+            "effects": [
+              {
+                "monthlyExpenses": 320,
+                "morale": -14,
+                "memory": "Séparation. Tu gardes l’appartement, et le loyer entier."
+              }
+            ],
+            "followUps": [{ "eventId": "moving-in", "minMonths": 24, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Le loyer entier est pour toi. L’étagère aussi.",
+            "effects": [
+              {
+                "monthlyExpenses": 320,
+                "morale": -14,
+                "memory": "Séparation. Tu gardes l’appartement, et le loyer entier."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "studio",
+        "label": "Prendre un studio",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Vingt mètres carrés, une plante et beaucoup de silence.",
+            "effects": [
+              {
+                "cash": -1100,
+                "monthlyExpenses": 170,
+                "morale": -17,
+                "memory": "Séparation. Tu repars avec un studio et la moitié des assiettes."
+              }
+            ],
+            "followUps": [{ "eventId": "moving-in", "minMonths": 24, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Vingt mètres carrés, une plante et beaucoup de silence.",
+            "effects": [
+              {
+                "cash": -1100,
+                "monthlyExpenses": 170,
+                "morale": -17,
+                "memory": "Séparation. Tu repars avec un studio et la moitié des assiettes."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "first-child",
+    "title": "Et si la famille s’agrandissait ?",
+    "description": "L’idée revient à chaque dîner : et si un enfant venait tout bousculer ?",
+    "tone": "opportunity",
+    "weight": 5,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 12, "minAge": 26, "maxAge": 41 },
+    "choices": [
+      {
+        "id": "yes",
+        "label": "Se lancer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Neuf mois plus tard, tes nuits durent trois heures, et c’est très bien comme ça.",
+            "effects": [
+              {
+                "cash": -1200,
+                "monthlyExpenses": 230,
+                "durationMonths": 216,
+                "morale": 22,
+                "memory": "Un enfant arrive, et plus rien n’est pareil."
+              }
+            ],
+            "followUps": [
+              { "eventId": "childcare", "minMonths": 14, "maxMonths": 18 },
+              { "eventId": "school-start", "minMonths": 48, "maxMonths": 56 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "later",
+        "label": "Attendre le bon moment",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Rien ne presse. Sauf pour les grands-parents.",
+            "effects": [{ "morale": 1 }],
+            "followUps": [{ "eventId": "first-child", "minMonths": 24, "maxMonths": 40 }]
+          }
+        ]
+      },
+      {
+        "id": "no",
+        "label": "Ne pas avoir d’enfant",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Une longue discussion, puis un sujet refermé en paix. C’est ta vie.",
+            "effects": [{ "morale": 4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "childcare",
+    "title": "Une place en crèche",
+    "description": "La crèche vient d’appeler : une place se libère lundi. Il faut répondre avant midi.",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "nursery",
+        "label": "Accepter la place",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le premier matin est terrible. Surtout pour toi.",
+            "effects": [{ "monthlyExpenses": 115, "durationMonths": 26, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "nanny",
+        "label": "Préférer une garde à la maison",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Plus cher, plus souple, et quelqu’un sait enfin où est le doudou.",
+            "effects": [{ "monthlyExpenses": 280, "durationMonths": 26, "morale": 8 }]
+          }
+        ]
+      },
+      {
+        "id": "part-time",
+        "label": "Travailler à temps partiel",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Moins de réunions, plus de purée au plafond.",
+            "effects": [
+              {
+                "salaryRate": -0.2,
+                "durationMonths": 26,
+                "morale": 14,
+                "memory": "Deux ans à temps partiel, pour voir grandir ton enfant."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "school-start",
+    "title": "Un cartable plus grand que le dos",
+    "description": "Première rentrée. Devant la grille, d’autres parents parlent déjà du prix des études.",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "monthly",
+        "label": "Mettre un peu de côté chaque mois",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un virement automatique, le 5 du mois. Tu l’oublies aussitôt : c’est le but.",
+            "effects": [
+              {
+                "monthlyExpenses": 60,
+                "durationMonths": 156,
+                "morale": 3,
+                "memory": "Le jour de sa première rentrée, tu ouvres un livret pour les études de ton enfant."
+              }
+            ],
+            "followUps": [
+              { "eventId": "pocket-money", "minMonths": 48, "maxMonths": 60 },
+              { "eventId": "studies-ready", "minMonths": 160, "maxMonths": 172 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lump-sum",
+        "label": "Verser une belle somme en une fois",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Treize ans devant elle : la somme a tout le temps de grandir.",
+            "effects": [
+              {
+                "cash": -5500,
+                "morale": 3,
+                "memory": "Le jour de sa première rentrée, tu ouvres un livret pour les études de ton enfant."
+              }
+            ],
+            "followUps": [
+              { "eventId": "pocket-money", "minMonths": 48, "maxMonths": 60 },
+              { "eventId": "studies-ready", "minMonths": 160, "maxMonths": 172 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "later",
+        "label": "Y penser plus tard",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu as bien le temps. La sonnerie retentit déjà.",
+            "effects": [{ "morale": 1 }],
+            "followUps": [
+              { "eventId": "pocket-money", "minMonths": 48, "maxMonths": 60 },
+              { "eventId": "studies-rush", "minMonths": 160, "maxMonths": 172 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pocket-money",
+    "title": "L’argent de poche",
+    "description": "Ton enfant réclame de l’argent de poche. À l’école, quelqu’un touche, paraît-il, « au moins cent euros ».",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "notebook",
+        "label": "Donner un peu, avec un carnet de comptes",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Au bout de six mois, le carnet affiche des économies. Tu le montres à tout l’immeuble.",
+            "effects": [
+              {
+                "monthlyExpenses": 15,
+                "durationMonths": 60,
+                "morale": 8,
+                "memory": "Ton enfant tient son premier carnet de comptes."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "chores",
+        "label": "Payer des petits services",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La voiture n’a jamais été aussi propre. Le tarif augmente chaque mois.",
+            "effects": [{ "monthlyExpenses": 20, "durationMonths": 60, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "wait",
+        "label": "Attendre encore",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La négociation reprend au dîner, avec un graphique.",
+            "effects": [{ "morale": -2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "studies-ready",
+    "title": "La lettre d’admission",
+    "description": "Ton enfant est accepté dans l’école de ses rêves, loin et chère. Tu ouvres le livret commencé à sa première rentrée.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "pay",
+        "label": "Tout financer avec le livret",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Treize ans de petits versements, et leurs intérêts, tiennent dans un seul chèque.",
+            "effects": [
+              {
+                "cash": 1200,
+                "morale": 17,
+                "memory": "Le livret ouvert à sa première rentrée paie les études de ton enfant."
+              }
+            ],
+            "followUps": [{ "eventId": "grandchild", "minMonths": 84, "maxMonths": 144 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Treize ans de petits versements, et leurs intérêts, tiennent dans un seul chèque.",
+            "effects": [
+              {
+                "cash": 1200,
+                "morale": 17,
+                "memory": "Le livret ouvert à sa première rentrée paie les études de ton enfant."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "share",
+        "label": "Partager l’effort avec un petit boulot",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Ton enfant paie son loyer tout seul, et te l’annonce trois fois.",
+            "effects": [
+              {
+                "cash": 5500,
+                "morale": 8,
+                "memory": "Ton enfant part étudier, entre le livret familial et un petit boulot."
+              }
+            ],
+            "followUps": [{ "eventId": "grandchild", "minMonths": 84, "maxMonths": 144 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Ton enfant paie son loyer tout seul, et te l’annonce trois fois.",
+            "effects": [
+              {
+                "cash": 5500,
+                "morale": 8,
+                "memory": "Ton enfant part étudier, entre le livret familial et un petit boulot."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "studies-rush",
+    "title": "La lettre d’admission",
+    "description": "Ton enfant est accepté dans l’école de ses rêves, loin et chère. Tu refais le calcul trois fois, il ne change pas.",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "pay",
+        "label": "Tout payer",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Le chèque part. Tu relis le montant une dernière fois.",
+            "effects": [
+              {
+                "cash": -11000,
+                "morale": 13,
+                "memory": "Tu paies les études de ton enfant, d’un seul coup."
+              }
+            ],
+            "followUps": [{ "eventId": "grandchild", "minMonths": 84, "maxMonths": 144 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Le chèque part. Tu relis le montant une dernière fois.",
+            "effects": [
+              {
+                "cash": -11000,
+                "morale": 13,
+                "memory": "Tu paies les études de ton enfant, d’un seul coup."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "loan",
+        "label": "Prendre un crédit à ton nom",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Quatre ans de mensualités. Les intérêts travaillent, mais pour la banque.",
+            "effects": [
+              {
+                "monthlyExpenses": 265,
+                "durationMonths": 48,
+                "morale": 8,
+                "memory": "Tu empruntes pour les études de ton enfant."
+              }
+            ],
+            "followUps": [{ "eventId": "grandchild", "minMonths": 84, "maxMonths": 144 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Quatre ans de mensualités. Les intérêts travaillent, mais pour la banque.",
+            "effects": [
+              {
+                "monthlyExpenses": 265,
+                "durationMonths": 48,
+                "morale": 8,
+                "memory": "Tu empruntes pour les études de ton enfant."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "share",
+        "label": "Partager l’effort avec un petit boulot",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Ton enfant sert des cafés le soir et révise dans le bus.",
+            "effects": [{ "cash": -4500, "morale": -3 }],
+            "followUps": [{ "eventId": "grandchild", "minMonths": 84, "maxMonths": 144 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Ton enfant sert des cafés le soir et révise dans le bus.",
+            "effects": [{ "cash": -4500, "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grandchild",
+    "title": "Quelqu’un a tes yeux",
+    "description": "Ton enfant a un enfant. La photo est floue, et c’est la plus belle du monde.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "savings",
+        "label": "Ouvrir un livret à son nom",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Une petite somme et dix-huit ans devant elle. Tu connais la force du temps.",
+            "effects": [
+              {
+                "cash": -1500,
+                "morale": 16,
+                "memory": "Tu ouvres un livret pour ton premier petit-enfant."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wednesdays",
+        "label": "Proposer de le garder le mercredi",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Parc, compote, sieste. La sienne et la tienne.",
+            "effects": [
+              {
+                "monthlyExpenses": 25,
+                "durationMonths": 96,
+                "morale": 20,
+                "memory": "Les mercredis sont réservés à ton premier petit-enfant."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "parents-care",
+    "title": "Le téléphone à minuit",
+    "description": "Ton père est tombé dans l’escalier. Rien de cassé, mais il ne peut plus vivre seul comme avant.",
+    "tone": "crisis",
+    "weight": 4,
+    "cooldownMonths": null,
+    "conditions": { "minAge": 44, "maxAge": 66 },
+    "choices": [
+      {
+        "id": "helper",
+        "label": "Payer une aide à domicile",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle vient le matin. Il lui raconte tout ce qu’il te cache.",
+            "effects": [
+              {
+                "monthlyExpenses": 240,
+                "durationMonths": 48,
+                "morale": -2,
+                "memory": "Une aide à domicile veille sur ton père."
+              }
+            ],
+            "followUps": [{ "eventId": "family-house", "minMonths": 36, "maxMonths": 60 }]
+          }
+        ]
+      },
+      {
+        "id": "home",
+        "label": "Installer ton père chez toi",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il arrive avec sa radio, ses histoires et une opinion sur ta cuisine.",
+            "effects": [
+              {
+                "monthlyExpenses": 90,
+                "durationMonths": 48,
+                "morale": -10,
+                "memory": "Ton père s’installe chez toi, avec sa radio et ses histoires."
+              }
+            ],
+            "followUps": [{ "eventId": "family-house", "minMonths": 36, "maxMonths": 60 }]
+          }
+        ]
+      },
+      {
+        "id": "family",
+        "label": "Te relayer avec la famille",
+        "outcomes": [
+          {
+            "probability": 0.5,
+            "text": "Le planning tient. Vous ne vous étiez pas vus autant depuis des années.",
+            "effects": [{ "monthlyExpenses": 60, "durationMonths": 48, "morale": 4 }],
+            "followUps": [{ "eventId": "family-house", "minMonths": 36, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.5,
+            "text": "Au bout d’un mois, le planning, c’est toi.",
+            "effects": [{ "salaryRate": -0.1, "durationMonths": 24, "morale": -14 }],
+            "followUps": [{ "eventId": "family-house", "minMonths": 36, "maxMonths": 60 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "family-house",
+    "title": "La maison aux volets bleus",
+    "description": "Ton père s’est éteint au printemps. Il reste la maison aux volets bleus, trois clés et trop de souvenirs.",
+    "tone": "routine",
+    "choices": [
+      {
+        "id": "sell",
+        "label": "La vendre et partager",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Les volets changent de couleur le mois suivant. Tu préfères ne plus passer par là.",
+            "effects": [
+              {
+                "cash": 30000,
+                "morale": -8,
+                "memory": "La maison aux volets bleus est vendue. Ton père te laisse une somme et ses outils."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "La garder pour les étés",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le toit fuit, le jardin déborde, et tout le monde veut venir.",
+            "effects": [
+              {
+                "cash": -3000,
+                "monthlyExpenses": 130,
+                "morale": 16,
+                "memory": "Vous gardez la maison aux volets bleus, pour les étés en famille."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rent",
+        "label": "La louer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Une jeune famille s’installe. Elle a promis de ne pas toucher aux volets.",
+            "effects": [
+              {
+                "cash": -6000,
+                "monthlyExpenses": -110,
+                "morale": 3,
+                "memory": "La maison aux volets bleus est louée à une jeune famille."
               }
             ]
           }
@@ -257,6 +3525,7 @@
     "id": "inheritance",
     "title": "Un petit héritage",
     "description": "Ta grand-tante t’a laissé une somme d’argent, avec un mot : « Fais-en bon usage. »",
+    "tone": "opportunity",
     "weight": 1,
     "cooldownMonths": null,
     "conditions": { "minMonth": 18 },
@@ -309,171 +3578,12 @@
     ]
   },
   {
-    "id": "burnout",
-    "title": "Au bord de l’épuisement",
-    "description": "Tu dors mal, tout t’agace et le dimanche soir t’angoisse. Ton médecin te conseille de lever le pied.",
-    "weight": 10,
-    "cooldownMonths": 12,
-    "conditions": { "maxMorale": 35 },
-    "choices": [
-      {
-        "id": "sick-leave",
-        "label": "Accepter l’arrêt de travail",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Trois mois de repos avec des revenus réduits. Tu respires enfin.",
-            "effects": [
-              {
-                "salaryRate": -0.2,
-                "durationMonths": 3,
-                "morale": 25,
-                "memory": "Au bord de l’épuisement, tu as pris trois mois pour souffler."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "push-through",
-        "label": "Serrer les dents",
-        "outcomes": [
-          {
-            "probability": 0.4,
-            "text": "La période difficile finit par passer.",
-            "effects": [{ "morale": 8 }]
-          },
-          {
-            "probability": 0.6,
-            "text": "Ton corps finit par dire stop, et l’arrêt sera bien plus long.",
-            "effects": [
-              { "morale": -8 },
-              {
-                "delayMonths": 2,
-                "salaryRate": -0.4,
-                "durationMonths": 6,
-                "morale": 15,
-                "memory": "Ton corps a dit stop. Six mois d’arrêt, avec des revenus réduits."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "change-job",
-        "label": "Choisir un rythme plus calme",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Tu gagnes moins, mais tu retrouves tes soirées et ton sommeil.",
-            "effects": [
-              {
-                "salaryRate": -0.08,
-                "morale": 30,
-                "memory": "Tu as choisi un rythme plus calme, quitte à gagner moins."
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "housing-notice",
-    "title": "Ton propriétaire vend",
-    "description": "L’appartement que tu loues est mis en vente. Il faut trouver un autre logement.",
-    "weight": 2,
-    "cooldownMonths": 120,
-    "conditions": { "minMonth": 9 },
-    "choices": [
-      {
-        "id": "similar",
-        "label": "Trouver un logement équivalent",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Même confort, mais les loyers ont grimpé depuis ton arrivée.",
-            "effects": [{ "cash": -1200, "monthlyExpenses": 60, "morale": -1 }]
-          }
-        ]
-      },
-      {
-        "id": "smaller",
-        "label": "Prendre plus petit et plus loin",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Le trajet s’allonge, le loyer s’allège.",
-            "effects": [{ "cash": -900, "monthlyExpenses": -90, "morale": -8 }]
-          }
-        ]
-      },
-      {
-        "id": "flatshare",
-        "label": "Tenter la colocation",
-        "outcomes": [
-          {
-            "probability": 0.55,
-            "text": "Tes colocataires deviennent des amis, et ton budget respire.",
-            "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": 6 }]
-          },
-          {
-            "probability": 0.45,
-            "text": "Vaisselle, bruit, retards de loyer : l’ambiance est lourde.",
-            "effects": [{ "cash": -500, "monthlyExpenses": -140, "morale": -14 }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "energy-bills",
-    "title": "Facture d’énergie salée",
-    "description": "Ton fournisseur annonce une forte hausse pour l’année qui vient.",
-    "weight": 3,
-    "cooldownMonths": 60,
-    "choices": [
-      {
-        "id": "pay",
-        "label": "Payer sans rien changer",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Ton confort est intact, ton budget un peu moins.",
-            "effects": [{ "monthlyExpenses": 65, "durationMonths": 12 }]
-          }
-        ]
-      },
-      {
-        "id": "cut-heating",
-        "label": "Baisser le chauffage",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Gros pulls et plaids tout l’hiver.",
-            "effects": [{ "monthlyExpenses": 15, "durationMonths": 12, "morale": -6 }]
-          }
-        ]
-      },
-      {
-        "id": "efficient-equipment",
-        "label": "Investir dans des équipements économes",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "La dépense est immédiate, l’économie revient chaque mois.",
-            "effects": [{ "cash": -900, "monthlyExpenses": -20, "morale": 1 }]
-          }
-        ]
-      }
-    ]
-  },
-  {
     "id": "friend-loan",
     "title": "Un ami dans le besoin",
     "description": "Un ami proche traverse une mauvaise passe. Il te demande de lui prêter de l’argent pendant un an.",
+    "tone": "routine",
     "weight": 2,
-    "cooldownMonths": 60,
+    "cooldownMonths": 144,
     "conditions": { "minMonth": 4 },
     "choices": [
       {
@@ -494,7 +3604,20 @@
             ]
           },
           {
-            "probability": 0.35,
+            "probability": 0.2,
+            "text": "Il te remercie et promet de tout te rendre dans un an.",
+            "effects": [
+              { "cash": -1000, "morale": 4 },
+              {
+                "delayMonths": 12,
+                "morale": -10,
+                "memory": "Un an a passé, et ton ami ne t’a jamais remboursé."
+              }
+            ],
+            "followUps": [{ "eventId": "friend-returns", "minMonths": 30, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.15,
             "text": "Il te remercie et promet de tout te rendre dans un an.",
             "effects": [
               { "cash": -1000, "morale": 4 },
@@ -532,11 +3655,340 @@
     ]
   },
   {
+    "id": "friend-returns",
+    "title": "Une enveloppe sous la porte",
+    "description": "Des années de silence, puis une enveloppe sous ta porte. À l’intérieur, des billets et trois mots : « Pardon. Voilà. Merci. »",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "dinner",
+        "label": "L’inviter à dîner",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La soirée dure jusqu’à trois heures. La dette, elle, n’aura pas tenu l’entrée.",
+            "effects": [
+              {
+                "cash": 1250,
+                "morale": 14,
+                "memory": "Ton ami a fini par tout te rendre, avec des excuses et une tarte."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "distance",
+        "label": "Garder l’argent et tes distances",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu ranges les billets. Tu gardes aussi le mot.",
+            "effects": [{ "cash": 1250, "morale": 2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "guarantee",
+    "title": "Une simple signature",
+    "description": "Une amie a trouvé l’appartement parfait. Il lui manque un garant, et elle a pensé à toi.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 10 },
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Signer sans limite",
+        "outcomes": [
+          {
+            "probability": 0.4,
+            "text": "Elle te saute au cou. Tu parcours le contrat en diagonale.",
+            "effects": [{ "morale": 6 }],
+            "followUps": [{ "eventId": "guarantee-called", "minMonths": 12, "maxMonths": 36 }]
+          },
+          {
+            "probability": 0.6,
+            "text": "Elle te saute au cou. Tu parcours le contrat en diagonale.",
+            "effects": [{ "morale": 6 }]
+          }
+        ]
+      },
+      {
+        "id": "limited",
+        "label": "Signer pour un an, avec un plafond",
+        "outcomes": [
+          {
+            "probability": 0.3,
+            "text": "Elle comprend très bien. Le propriétaire aussi.",
+            "effects": [
+              { "morale": 5 },
+              {
+                "delayMonths": 9,
+                "cash": -700,
+                "morale": -3,
+                "memory": "Ton amie n’a pas pu payer deux loyers. Ton engagement s’arrêtait là."
+              }
+            ]
+          },
+          {
+            "probability": 0.7,
+            "text": "Elle comprend très bien. Le propriétaire aussi.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "refuse",
+        "label": "Refuser",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle trouve un autre garant. Elle trouve aussi d’autres amis.",
+            "effects": [{ "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "guarantee-called",
+    "title": "Le loyer de quelqu’un d’autre",
+    "description": "Ton amie ne paie plus son loyer depuis quatre mois. Le propriétaire a retrouvé ta signature.",
+    "tone": "crisis",
+    "choices": [
+      {
+        "id": "help",
+        "label": "Payer et l’aider à remonter la pente",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle te rembourse un peu chaque mois, puis moins, puis plus.",
+            "effects": [
+              {
+                "cash": -3000,
+                "morale": -2,
+                "memory": "Ta signature de garant t’a coûté quatre mois de loyer."
+              },
+              { "delayMonths": 20, "cash": 1300, "morale": 5 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cut",
+        "label": "Payer et couper les ponts",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le virement part. Son numéro aussi.",
+            "effects": [
+              {
+                "cash": -3000,
+                "morale": -12,
+                "memory": "Ta signature de garant t’a coûté quatre mois de loyer et une amie."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "schedule",
+        "label": "Négocier un échéancier",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux ans de petites mensualités pour un appartement où tu n’as jamais dormi.",
+            "effects": [{ "monthlyExpenses": 140, "durationMonths": 24, "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "volunteering",
+    "title": "Le samedi matin",
+    "description": "L’association du quartier cherche quelqu’un pour aider des ados à faire leurs devoirs, le samedi matin.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 180,
+    "conditions": { "minMonth": 6 },
+    "choices": [
+      {
+        "id": "time",
+        "label": "Donner tes samedis",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Tu réapprends les fractions. Elles n’ont pas changé.",
+            "effects": [{ "morale": 9 }],
+            "followUps": [{ "eventId": "volunteering-thanks", "minMonths": 36, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.45,
+            "text": "Tu réapprends les fractions. Elles n’ont pas changé.",
+            "effects": [{ "morale": 9 }]
+          }
+        ]
+      },
+      {
+        "id": "money",
+        "label": "Faire un don",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Trente manuels neufs, avec une étiquette à ton nom.",
+            "effects": [{ "cash": -200, "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "pass",
+        "label": "Passer ton chemin",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’affiche reste là tout l’hiver.",
+            "effects": [{ "morale": -2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "volunteering-thanks",
+    "title": "Tu te souviens de moi ?",
+    "description": "Une jeune ingénieure t’arrête dans la rue. Tu l’aidais en maths, un samedi sur deux.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "coffee",
+        "label": "Prendre un café avec elle",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Son entreprise cherche quelqu’un comme toi pour une mission. Elle a déjà donné ton nom.",
+            "effects": [
+              {
+                "cash": 1200,
+                "skillRate": 0.02,
+                "morale": 14,
+                "memory": "Une ancienne élève du samedi t’ouvre une belle porte."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "smile",
+        "label": "La féliciter et filer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu souris jusqu’au coin de la rue. Et même après.",
+            "effects": [{ "morale": 10 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "old-band",
+    "title": "Le groupe se reforme",
+    "description": "Le groupe de rock de ton adolescence se reforme pour un soir. Quelqu’un a gardé la batterie.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": null,
+    "conditions": { "minAge": 40 },
+    "choices": [
+      {
+        "id": "play",
+        "label": "Remonter sur scène",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Trois accords, deux rappels, une nuit de vingt ans.",
+            "effects": [{ "cash": -250, "morale": 16 }]
+          },
+          {
+            "probability": 0.3,
+            "text": "Le dos proteste avant le public.",
+            "effects": [{ "cash": -250, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "film",
+        "label": "Filmer depuis le premier rang",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La vidéo tremble. Tu chantais plus fort que le groupe.",
+            "effects": [{ "morale": 6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "will",
+    "title": "Rendez-vous chez le notaire",
+    "description": "Le notaire demande ce que tu souhaites transmettre, et à qui. Tu regardes longtemps le stylo.",
+    "tone": "routine",
+    "weight": 3,
+    "cooldownMonths": null,
+    "conditions": { "minAge": 60 },
+    "choices": [
+      {
+        "id": "give-now",
+        "label": "Donner une partie de ton vivant",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu vois la somme servir. C’est tout l’intérêt de ne pas attendre.",
+            "effects": [
+              {
+                "cash": -15000,
+                "morale": 18,
+                "memory": "Tu transmets une partie de ton patrimoine de ton vivant."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "write",
+        "label": "Rédiger un testament",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux pages, une signature, et une drôle de légèreté en sortant.",
+            "effects": [{ "cash": -250, "morale": 6 }]
+          }
+        ]
+      },
+      {
+        "id": "later",
+        "label": "Remettre à plus tard",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le notaire referme son dossier. Il a l’habitude.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "miracle-investment",
     "title": "Le placement miracle",
     "description": "Sur les réseaux sociaux, un « expert » te promet 15 % par mois, garantis et sans risque.",
+    "tone": "routine",
     "weight": 2,
-    "cooldownMonths": 120,
+    "cooldownMonths": 240,
     "conditions": { "minMonth": 6 },
     "choices": [
       {
@@ -584,119 +4036,903 @@
     ]
   },
   {
-    "id": "client-rates",
-    "title": "Revoir tes tarifs",
-    "description": "L’année se termine. C’est le moment d’annoncer à tes clients tes prix pour la suivante.",
-    "weight": 6,
-    "cooldownMonths": 12,
-    "conditions": { "workStatus": "freelance", "minMonth": 6 },
+    "id": "parcel-text",
+    "title": "Votre colis est en attente",
+    "description": "Un SMS te réclame 1,99 € pour livrer un colis. Tu attends justement un colis, comme tout le monde.",
+    "tone": "routine",
+    "weight": 2.5,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 1 },
     "choices": [
       {
-        "id": "raise",
-        "label": "Augmenter franchement",
+        "id": "pay",
+        "label": "Payer les 1,99 €",
         "outcomes": [
           {
             "probability": 0.6,
-            "text": "Personne ne bronche. Tu aurais presque pu demander plus.",
-            "effects": [{ "salaryRate": 0.08, "morale": 6 }]
+            "text": "La page était très bien imitée. Ton numéro de carte est parti en voyage sans toi.",
+            "effects": [{ "cash": -600, "morale": -8 }],
+            "followUps": [{ "eventId": "fake-banker", "minMonths": 1, "maxMonths": 3 }]
           },
           {
             "probability": 0.4,
-            "text": "Un client fidèle préfère aller voir ailleurs.",
-            "effects": [{ "salaryRate": -0.03, "morale": -6 }]
+            "text": "Ta banque bloque le paiement et t’envoie une nouvelle carte.",
+            "effects": [{ "cash": -15, "morale": -3 }]
           }
         ]
       },
       {
-        "id": "follow-prices",
-        "label": "Suivre la hausse des prix",
+        "id": "report",
+        "label": "Transférer le message au 33700",
         "outcomes": [
           {
             "probability": 1,
-            "text": "Tes clients comprennent, et tu gardes ton pouvoir d’achat.",
-            "effects": [{ "salaryRate": 0.035, "morale": 1 }]
+            "text": "Un numéro de moins pour les escrocs. Le vrai colis arrive le lendemain, sans rien réclamer.",
+            "effects": [{ "morale": 3 }]
           }
         ]
       }
     ]
   },
   {
-    "id": "lost-client",
-    "title": "Un gros client s’en va",
-    "description": "Ton plus gros client met fin à votre collaboration. Il représentait près d’un tiers de tes revenus.",
-    "weight": 2,
-    "cooldownMonths": 60,
-    "conditions": { "workStatus": "freelance", "minMonth": 9 },
+    "id": "fake-banker",
+    "title": "Bonjour, c’est votre banque",
+    "description": "« Service des fraudes, restez en ligne. » La voix est calme et connaît ta dernière dépense. Elle a juste besoin d’un code.",
+    "tone": "routine",
+    "weight": 1.5,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 12 },
     "choices": [
       {
-        "id": "prospect",
-        "label": "Chercher de nouveaux clients",
+        "id": "give-code",
+        "label": "Donner le code",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "La voix raccroche. Ton compte aussi, d’une certaine façon.",
+            "effects": [
+              {
+                "cash": -2400,
+                "morale": -14,
+                "memory": "Un faux conseiller bancaire a vidé une partie de ton compte."
+              }
+            ]
+          },
+          {
+            "probability": 0.4,
+            "text": "La voix raccroche. Ton compte aussi, d’une certaine façon.",
+            "effects": [
+              { "cash": -2400, "morale": -12 },
+              {
+                "delayMonths": 5,
+                "cash": 2400,
+                "morale": 8,
+                "memory": "Après cinq mois de courriers, ta banque rembourse la fraude."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hang-up",
+        "label": "Raccrocher et rappeler ta banque",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Ta vraie conseillère confirme : une banque ne demande jamais un code par téléphone.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trading-course",
+    "title": "Libre en trente jours",
+    "description": "Une vidéo tournée dans une voiture de location vend une méthode pour « vivre de la bourse ». Il reste trois places, depuis deux ans.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 4 },
+    "choices": [
+      {
+        "id": "buy",
+        "label": "Acheter la formation",
+        "outcomes": [
+          {
+            "probability": 0.8,
+            "text": "Quarante vidéos pour apprendre qu’il faut acheter bas et vendre haut.",
+            "effects": [{ "cash": -1300, "morale": -7 }]
+          },
+          {
+            "probability": 0.2,
+            "text": "Pris d’un doute, tu te rétractes dans les quatorze jours. La loi est de ton côté.",
+            "effects": [
+              { "cash": -1300, "morale": -2 },
+              { "delayMonths": 1, "cash": 1300, "morale": 3 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "library",
+        "label": "Emprunter un livre à la bibliothèque",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Des frais bas, de la patience, plusieurs milliers d’entreprises. Personne n’est en voiture de location.",
+            "effects": [{ "morale": 4 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "betting",
+    "title": "Cent euros offerts",
+    "description": "Une application de paris t’offre un premier bonus. Ton collègue a gagné samedi. Il ne parle jamais des autres jours.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 2 },
+    "choices": [
+      {
+        "id": "play",
+        "label": "Tenter le coup",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Trois buts, un penalty, et ton solde qui grimpe. C’est facile, en fait.",
+            "effects": [{ "cash": 350, "morale": 8 }],
+            "followUps": [{ "eventId": "betting-spiral", "minMonths": 3, "maxMonths": 9 }]
+          },
+          {
+            "probability": 0.65,
+            "text": "Le bonus a fondu en deux matchs, et tes propres billets avec.",
+            "effects": [{ "cash": -300, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "uninstall",
+        "label": "Désinstaller l’application",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Presque tous les parieurs réguliers finissent perdants. La publicité, elle, montre toujours les autres.",
+            "effects": [{ "morale": 3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "betting-spiral",
+    "title": "Se refaire",
+    "description": "Depuis ton premier gain, tu paries chaque semaine. Le total perdu, tu évites de le regarder.",
+    "tone": "crisis",
+    "choices": [
+      {
+        "id": "stop",
+        "label": "Tout arrêter et te faire interdire de jeu",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un formulaire, trois minutes, et trois ans de tranquillité.",
+            "effects": [
+              {
+                "cash": -500,
+                "morale": 5,
+                "memory": "Tu arrêtes les paris avant qu’ils ne coûtent trop cher."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "last-bet",
+        "label": "Jouer une dernière fois",
+        "outcomes": [
+          {
+            "probability": 0.12,
+            "text": "Le ballon rentre à la dernière minute. Tu fermes ton compte en tremblant.",
+            "effects": [{ "cash": 1800, "morale": 6 }]
+          },
+          {
+            "probability": 0.88,
+            "text": "Poteau.",
+            "effects": [
+              {
+                "cash": -2600,
+                "morale": -17,
+                "memory": "Les paris t’ont coûté cher. Tu as tout arrêté."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "store-card",
+    "title": "Payez en dix fois",
+    "description": "Le canapé de tes rêves coûte presque un mois de salaire. Le vendeur propose une carte de crédit renouvelable, « juste pour lisser ».",
+    "tone": "routine",
+    "weight": 2.5,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 3 },
+    "choices": [
+      {
+        "id": "card",
+        "label": "Signer la carte",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le canapé est parfait. Le taux dépasse 20 % par an, et la carte reste dans ton portefeuille.",
+            "effects": [{ "monthlyExpenses": 74, "durationMonths": 30, "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "cash",
+        "label": "Payer comptant",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Un beau trou dans le compte, et rien de plus à payer.",
+            "effects": [{ "cash": -1500, "morale": 4 }]
+          }
+        ]
+      },
+      {
+        "id": "second-hand",
+        "label": "Chercher d’occasion",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il sent un peu le chien. On s’y endort très bien.",
+            "effects": [{ "cash": -190, "morale": -1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "car-lease",
+    "title": "Une voiture neuve pour le prix d’un forfait",
+    "description": "« Un petit loyer, sans apport », dit l’affiche. Les petites lignes, elles, sont vraiment petites.",
+    "tone": "routine",
+    "weight": 2,
+    "cooldownMonths": 240,
+    "conditions": { "minMonth": 8 },
+    "choices": [
+      {
+        "id": "sign",
+        "label": "Signer la location",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’odeur du neuf est comprise. Les kilomètres, beaucoup moins.",
+            "effects": [{ "monthlyExpenses": 225, "durationMonths": 48, "morale": 9 }],
+            "followUps": [{ "eventId": "lease-return", "minMonths": 48, "maxMonths": 48 }]
+          }
+        ]
+      },
+      {
+        "id": "used",
+        "label": "Acheter une occasion récente",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle a déjà perdu la moitié de son prix, et c’est le précédent propriétaire qui l’a payée.",
+            "effects": [{ "cash": -5500, "monthlyExpenses": -20, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "Garder la tienne",
         "outcomes": [
           {
             "probability": 0.7,
-            "text": "Trois mois difficiles, puis le carnet de commandes se remplit à nouveau.",
-            "effects": [
-              {
-                "salaryRate": -0.3,
-                "durationMonths": 3,
-                "morale": -6,
-                "memory": "Ton plus gros client est parti. Trois mois pour remonter la pente."
-              }
-            ]
+            "text": "Elle tousse en côte, mais elle est à toi.",
+            "effects": [{ "morale": 1 }]
           },
           {
             "probability": 0.3,
-            "text": "Les réponses tardent. Il te faudra sept mois pour compenser.",
-            "effects": [
-              {
-                "salaryRate": -0.3,
-                "durationMonths": 7,
-                "morale": -12,
-                "memory": "Ton plus gros client est parti. Sept mois de vaches maigres."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "discount",
-        "label": "Lui proposer un rabais pour qu’il reste",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Il reste, mais il sait maintenant que tes prix se discutent.",
-            "effects": [{ "salaryRate": -0.07, "morale": -3 }]
+            "text": "Elle réclame deux pneus et une courroie pour fêter ça.",
+            "effects": [{ "cash": -600, "morale": -2 }]
           }
         ]
       }
     ]
   },
   {
-    "id": "hotel-influencer",
-    "title": "Trois nuits contre une vidéo",
-    "description": "Une influenceuse aux 800 000 abonnés te propose un échange : trois nuits gratuites à {hotel} contre une vidéo.",
-    "weight": 2,
-    "cooldownMonths": 60,
-    "scope": "hotel",
+    "id": "lease-return",
+    "title": "Restitution",
+    "description": "Quatre ans ont passé. Un homme en gilet fait le tour de ta voiture de location avec une lampe et un carnet.",
+    "tone": "routine",
     "choices": [
       {
-        "id": "accept",
-        "label": "Lui offrir le séjour",
+        "id": "return",
+        "label": "Payer les frais et rendre les clés",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Une rayure, un siège, des kilomètres en trop. Après quatre ans de loyers, tu repars à pied.",
+            "effects": [
+              {
+                "cash": -1400,
+                "morale": -6,
+                "memory": "Fin de la location : quatre ans de loyers, des frais, et plus de voiture."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "buy",
+        "label": "Racheter la voiture",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Avec les loyers, elle t’aura coûté bien plus cher que neuve.",
+            "effects": [{ "cash": -7000, "monthlyExpenses": -15, "morale": 1 }]
+          }
+        ]
+      },
+      {
+        "id": "renew",
+        "label": "En louer une autre",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "L’odeur du neuf revient. Les petites lignes aussi.",
+            "effects": [{ "monthlyExpenses": 235, "durationMonths": 48, "morale": 5 }],
+            "followUps": [{ "eventId": "lease-return", "minMonths": 48, "maxMonths": 48 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "friend-startup",
+    "title": "L’idée de Karim",
+    "description": "Karim quitte tout pour lancer son entreprise. Il te montre des courbes qui montent et te propose d’entrer au capital.",
+    "tone": "opportunity",
+    "weight": 1.5,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 20, "minLevel": 2 },
+    "choices": [
+      {
+        "id": "big",
+        "label": "Investir une grosse somme",
+        "outcomes": [
+          {
+            "probability": 0.2,
+            "text": "Tu signes sur un coin de table. Karim a déjà commandé les tee-shirts.",
+            "effects": [
+              { "cash": -4000, "morale": 4, "memory": "Tu mises sur l’entreprise de Karim." }
+            ],
+            "followUps": [{ "eventId": "startup-exit", "minMonths": 36, "maxMonths": 60 }]
+          },
+          {
+            "probability": 0.8,
+            "text": "Tu signes sur un coin de table. Karim a déjà commandé les tee-shirts.",
+            "effects": [
+              { "cash": -4000, "morale": 4, "memory": "Tu mises sur l’entreprise de Karim." },
+              {
+                "delayMonths": 30,
+                "morale": -6,
+                "memory": "L’entreprise de Karim a fermé. Ta mise est perdue, pas votre amitié."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "small",
+        "label": "Mettre une petite somme",
+        "outcomes": [
+          {
+            "probability": 0.2,
+            "text": "Tu reçois un tee-shirt et 0,3 % du futur.",
+            "effects": [
+              { "cash": -800, "morale": 3 },
+              {
+                "delayMonths": 48,
+                "cash": 6000,
+                "morale": 10,
+                "memory": "L’entreprise de Karim est rachetée. Ta petite mise a été multipliée par sept."
+              }
+            ]
+          },
+          {
+            "probability": 0.8,
+            "text": "Tu reçois un tee-shirt et 0,3 % du futur.",
+            "effects": [
+              { "cash": -800, "morale": 3 },
+              {
+                "delayMonths": 30,
+                "morale": -3,
+                "memory": "L’entreprise de Karim a fermé. Il te reste le tee-shirt."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "luck",
+        "label": "Lui souhaiter bonne chance",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il comprend. Il te garde quand même un tee-shirt.",
+            "effects": [{ "morale": 1 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "startup-exit",
+    "title": "Un appel de Karim",
+    "description": "Un grand groupe rachète l’entreprise de Karim. Tes parts valent soudain sept fois ta mise.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "sell",
+        "label": "Vendre tes parts",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le virement a tellement de chiffres que tu relis l’expéditeur.",
+            "effects": [
+              {
+                "cash": 28000,
+                "morale": 15,
+                "memory": "L’entreprise de Karim est rachetée. Tes parts valent sept fois ta mise."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "swap",
+        "label": "Les échanger contre des actions du groupe",
+        "outcomes": [
+          {
+            "probability": 0.45,
+            "text": "Des titres bloqués deux ans. Karim, lui, a pris l’argent.",
+            "effects": [
+              { "morale": 3 },
+              {
+                "delayMonths": 24,
+                "cash": 50000,
+                "morale": 14,
+                "memory": "Les actions reçues contre les parts de Karim ont presque doublé."
+              }
+            ]
+          },
+          {
+            "probability": 0.55,
+            "text": "Des titres bloqués deux ans. Karim, lui, a pris l’argent.",
+            "effects": [
+              { "morale": 3 },
+              {
+                "delayMonths": 24,
+                "cash": 13000,
+                "morale": -10,
+                "memory": "Les actions reçues contre les parts de Karim ont perdu la moitié de leur valeur."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "old-painting",
+    "title": "Le tableau du vide-grenier",
+    "description": "Tu avais acheté ce tableau pour son cadre. Une amie antiquaire fronce les sourcils, puis sourit.",
+    "tone": "opportunity",
+    "weight": 1,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 14 },
+    "choices": [
+      {
+        "id": "expert",
+        "label": "Le faire expertiser",
+        "outcomes": [
+          {
+            "probability": 0.18,
+            "text": "La salle des ventes s’emballe. Le commissaire-priseur aussi.",
+            "effects": [
+              {
+                "cash": 6500,
+                "morale": 14,
+                "memory": "Le tableau du vide-grenier était une vraie trouvaille."
+              }
+            ]
+          },
+          {
+            "probability": 0.82,
+            "text": "« Charmant », dit l’expert. C’est le mot qu’il emploie pour zéro.",
+            "effects": [{ "cash": -120, "morale": -1 }]
+          }
+        ]
+      },
+      {
+        "id": "friend",
+        "label": "Le vendre à ton amie",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle l’emporte sous le bras, un peu trop vite.",
+            "effects": [{ "cash": 350, "morale": -1 }]
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "Le laisser au-dessus du canapé",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu le regardes mieux, maintenant.",
+            "effects": [{ "morale": 5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sabbatical",
+    "title": "Une épingle sur la carte",
+    "description": "Une carte du monde est accrochée dans ton entrée depuis des années. Ce matin, tu y as planté une épingle.",
+    "tone": "opportunity",
+    "weight": 2,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 60, "minAge": 32, "maxAge": 64 },
+    "choices": [
+      {
+        "id": "six-months",
+        "label": "Prendre six mois sans solde",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Onze pays, un carnet plein et une seule paire de chaussures.",
+            "effects": [
+              {
+                "cash": -3500,
+                "salaryRate": -1,
+                "durationMonths": 6,
+                "morale": 35,
+                "memory": "Six mois de voyage. La carte de l’entrée a des trous partout."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "three-weeks",
+        "label": "Partir trois semaines",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Assez pour bronzer, trop peu pour oublier tes mots de passe.",
+            "effects": [{ "cash": -2300, "morale": 16 }]
+          }
+        ]
+      },
+      {
+        "id": "remove",
+        "label": "Retirer l’épingle",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le petit trou, lui, reste.",
+            "effects": [{ "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "novel",
+    "title": "Le manuscrit du tiroir",
+    "description": "Tu écris une page chaque soir depuis l’hiver. Le mot « fin » est arrivé sans prévenir.",
+    "tone": "routine",
+    "weight": 1.5,
+    "cooldownMonths": null,
+    "conditions": { "minMonth": 18 },
+    "choices": [
+      {
+        "id": "publishers",
+        "label": "L’envoyer à des éditeurs",
+        "outcomes": [
+          {
+            "probability": 0.3,
+            "text": "Douze enveloppes, douze prières.",
+            "effects": [{ "cash": -60, "morale": 2 }],
+            "followUps": [{ "eventId": "novel-published", "minMonths": 8, "maxMonths": 18 }]
+          },
+          {
+            "probability": 0.7,
+            "text": "Douze enveloppes, douze prières.",
+            "effects": [
+              { "cash": -60, "morale": 2 },
+              { "delayMonths": 8, "morale": -4, "memory": "Douze refus polis pour ton roman." }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "self-publish",
+        "label": "L’imprimer toi-même",
         "outcomes": [
           {
             "probability": 0.6,
-            "text": "Sa vidéo tourne partout. Le téléphone de la réception n’arrête plus de sonner.",
+            "text": "Tu en vends quarante. Trente-huit à des gens que tu connais.",
+            "effects": [{ "cash": -450, "morale": 9 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Une libraire l’aime, puis une autre. Ton stock tient bientôt dans un sac.",
+            "effects": [
+              { "cash": -450, "morale": 9 },
+              {
+                "delayMonths": 10,
+                "cash": 1600,
+                "morale": 8,
+                "memory": "Ton roman imprimé à compte d’auteur trouve ses lecteurs."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "drawer",
+        "label": "Le remettre dans le tiroir",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Le tiroir est le premier à l’avoir lu.",
+            "effects": [{ "morale": -2 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "novel-published",
+    "title": "Dans la vitrine",
+    "description": "Une maison d’édition a dit oui. Ton roman est en librairie, entre un prix littéraire et un livre de régimes.",
+    "tone": "opportunity",
+    "choices": [
+      {
+        "id": "tour",
+        "label": "Partir en tournée de dédicaces",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Douze villes, un stylo usé, et quelqu’un qui pleure à la page 200.",
             "effects": [
               {
-                "hotel": { "demandRate": 0.15, "demandMonths": 5 },
-                "memory": "Une vidéo tournée à {hotel} a fait le tour des réseaux."
+                "cash": 3200,
+                "morale": 15,
+                "memory": "Ton roman est publié. Quelqu’un le lisait dans le train."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sequel",
+        "label": "Écrire la suite",
+        "outcomes": [
+          {
+            "probability": 0.35,
+            "text": "Tu signes pour un deuxième livre, avec une avance.",
+            "effects": [
+              {
+                "cash": 1800,
+                "morale": 8,
+                "memory": "Ton roman est publié, et l’éditeur en veut un autre."
+              },
+              {
+                "delayMonths": 20,
+                "cash": 8000,
+                "morale": 12,
+                "memory": "Ton deuxième roman dépasse toutes les attentes."
+              }
+            ]
+          },
+          {
+            "probability": 0.65,
+            "text": "Tu signes pour un deuxième livre, avec une avance.",
+            "effects": [
+              {
+                "cash": 1800,
+                "morale": 8,
+                "memory": "Ton roman est publié, et l’éditeur en veut un autre."
+              },
+              {
+                "delayMonths": 20,
+                "cash": 600,
+                "morale": -2,
+                "memory": "Ton deuxième roman passe inaperçu. Le premier se vend encore."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "first-hire",
+    "title": "La deuxième chaise",
+    "description": "Tu réponds aux clients la nuit et tu refuses des commandes. Maud, à l’essai depuis un mois, demande si elle peut rester.",
+    "tone": "opportunity",
+    "weight": 5,
+    "cooldownMonths": null,
+    "conditions": { "ownsBusiness": true },
+    "choices": [
+      {
+        "id": "hire",
+        "label": "L’embaucher",
+        "outcomes": [
+          {
+            "probability": 0.75,
+            "text": "Elle range tes dossiers, trouve deux erreurs et change la musique. Tout va plus vite.",
+            "effects": [
+              {
+                "cash": -2600,
+                "businessRate": 0.12,
+                "morale": 8,
+                "memory": "Première embauche. Il a fallu acheter une deuxième chaise."
+              }
+            ],
+            "followUps": [{ "eventId": "partner-offer", "minMonths": 30, "maxMonths": 54 }]
+          },
+          {
+            "probability": 0.25,
+            "text": "Elle reçoit une offre bien meilleure et part au bout de six semaines.",
+            "effects": [{ "cash": -3800, "morale": -7 }]
+          }
+        ]
+      },
+      {
+        "id": "part-time",
+        "label": "Lui proposer deux jours par semaine",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Deux jours, c’est peu. C’est déjà deux soirées de retrouvées.",
+            "effects": [{ "cash": -900, "businessRate": 0.04, "morale": 5 }]
+          }
+        ]
+      },
+      {
+        "id": "alone",
+        "label": "Continuer en solo",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Tu connais tout par cœur, surtout le plafond, à trois heures du matin.",
+            "effects": [{ "morale": -5 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "partner-offer",
+    "title": "L’associée",
+    "description": "Maud connaît l’entreprise mieux que toi. Elle a mis de l’argent de côté, et voudrait en acheter une part.",
+    "tone": "opportunity",
+    "conditions": { "ownsBusiness": true },
+    "choices": [
+      {
+        "id": "sell-share",
+        "label": "Lui céder une part",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle signe, puis change le mot de passe du wifi. Elle a raison : c’était « 1234 ».",
+            "effects": [
+              {
+                "cash": 9000,
+                "businessRate": -0.05,
+                "morale": 10,
+                "memory": "Maud entre au capital de ton entreprise."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "raise",
+        "label": "L’augmenter plutôt",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Elle accepte, avec un demi-sourire.",
+            "effects": [{ "businessRate": -0.03, "morale": 3 }]
+          }
+        ]
+      },
+      {
+        "id": "refuse",
+        "label": "Refuser",
+        "outcomes": [
+          {
+            "probability": 0.55,
+            "text": "Elle ouvre sa propre affaire, trois rues plus loin. Elle est très bonne.",
+            "effects": [
+              {
+                "businessRate": -0.12,
+                "morale": -9,
+                "memory": "Maud s’en va et ouvre sa propre affaire, trois rues plus loin."
+              }
+            ]
+          },
+          {
+            "probability": 0.45,
+            "text": "Elle reste, et n’en reparle jamais.",
+            "effects": [{ "morale": -3 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "big-order",
+    "title": "Une commande trop grande",
+    "description": "Un client commande en une fois ce que tu vends en quatre mois. Livraison dans six semaines, sinon rien.",
+    "tone": "opportunity",
+    "weight": 4,
+    "cooldownMonths": 96,
+    "conditions": { "ownsBusiness": true },
+    "choices": [
+      {
+        "id": "accept",
+        "label": "Tout accepter",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Six semaines de folie, une livraison à 23 h 50, et un client qui revient.",
+            "effects": [
+              {
+                "cash": 2500,
+                "businessRate": 0.14,
+                "morale": -4,
+                "memory": "La commande impossible est livrée, dix minutes avant minuit."
               }
             ]
           },
           {
             "probability": 0.4,
-            "text": "Elle a surtout filmé la seule ampoule grillée du couloir. Les commentaires sont cruels.",
-            "effects": [{ "hotel": { "rating": -0.15, "demandRate": -0.05, "demandMonths": 2 } }]
+            "text": "Livrée en retard, payée en retard. Les pénalités, elles, sont arrivées à l’heure.",
+            "effects": [
+              {
+                "cash": -4500,
+                "businessRate": -0.04,
+                "morale": -12,
+                "memory": "Une commande trop grande, livrée trop tard."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "half",
+        "label": "N’en prendre que la moitié",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Livrée à l’heure, proprement. Le client apprécie les gens qui savent compter.",
+            "effects": [{ "cash": 900, "businessRate": 0.05, "morale": 3 }]
           }
         ]
       },
@@ -706,556 +4942,7 @@
         "outcomes": [
           {
             "probability": 1,
-            "text": "Elle publie ton message de refus. Tes habitués le trouvent très bien écrit.",
-            "effects": [{ "morale": 2 }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-heatwave",
-    "title": "38 °C dans les chambres",
-    "description": "La canicule s’installe. À {hotel}, les clients dorment mal et le font savoir à la réception.",
-    "weight": 2,
-    "cooldownMonths": 72,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "install",
-        "label": "Installer la climatisation",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Les travaux sont bouclés en dix jours. L’été prochain, tu seras l’un des seuls du quartier à pouvoir l’annoncer.",
-            "effects": [
-              { "hotel": { "nights": -9, "rating": 0.2, "demandRate": 0.06, "demandMonths": 24 } }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "fans",
-        "label": "Acheter des ventilateurs",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Ils brassent de l’air chaud, mais le geste est apprécié.",
-            "effects": [{ "hotel": { "nights": -0.8, "rating": -0.1 } }]
-          }
-        ]
-      },
-      {
-        "id": "wait",
-        "label": "Attendre que ça passe",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "« Un four avec vue. » L’avis est devenu le plus lu de l’hôtel.",
-            "effects": [{ "hotel": { "rating": -0.35 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-strike",
-    "title": "Grève à la réception",
-    "description": "L’équipe de {hotel} réclame une prime. Dans le hall, les valises s’entassent.",
-    "weight": 2,
-    "cooldownMonths": 60,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "pay",
-        "label": "Accorder la prime",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Le travail reprend le soir même, avec le sourire.",
-            "effects": [{ "hotel": { "nights": -5, "rating": 0.1 } }]
-          }
-        ]
-      },
-      {
-        "id": "negotiate",
-        "label": "Négocier autour d’un café",
-        "outcomes": [
-          {
-            "probability": 0.55,
-            "text": "Vous trouvez un accord à mi-chemin. Tout le monde sauve la face.",
-            "effects": [{ "hotel": { "nights": -2 } }]
-          },
-          {
-            "probability": 0.45,
-            "text": "La discussion tourne court et la grève dure trois semaines.",
-            "effects": [{ "hotel": { "rating": -0.25, "demandRate": -0.4, "demandMonths": 1 } }]
-          }
-        ]
-      },
-      {
-        "id": "hold",
-        "label": "Tenir bon",
-        "outcomes": [
-          {
-            "probability": 0.35,
-            "text": "Le mouvement s’essouffle au bout de deux jours. L’ambiance, elle, reste froide.",
-            "effects": [{ "hotel": { "rating": -0.1 } }]
-          },
-          {
-            "probability": 0.65,
-            "text": "La presse locale s’en mêle. Les clients annulent les uns après les autres.",
-            "effects": [{ "hotel": { "rating": -0.35, "demandRate": -0.45, "demandMonths": 2 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-film",
-    "title": "Moteur, action !",
-    "description": "Une équipe de cinéma veut tourner un mois à {hotel}. Elle paie bien, mais elle prend toute la place.",
-    "weight": 1.5,
-    "cooldownMonths": 120,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "accept",
-        "label": "Ouvrir les portes au tournage",
-        "outcomes": [
-          {
-            "probability": 0.5,
-            "text": "Un mois de câbles et de projecteurs, bien payé. Reste à attendre la sortie du film.",
-            "effects": [
-              { "hotel": { "nights": 12, "demandRate": -0.35, "demandMonths": 1 } },
-              {
-                "delayMonths": 10,
-                "hotel": { "demandRate": 0.12, "demandMonths": 9 },
-                "memory": "Le film tourné à {hotel} a rempli les salles, et l’hôtel avec."
-              }
-            ]
-          },
-          {
-            "probability": 0.5,
-            "text": "Un mois de câbles et de projecteurs, bien payé. Le film, lui, ne sortira jamais.",
-            "effects": [{ "hotel": { "nights": 12, "demandRate": -0.35, "demandMonths": 1 } }]
-          }
-        ]
-      },
-      {
-        "id": "decline",
-        "label": "Protéger la tranquillité des clients",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Tes habitués te remercient. Ils ne sauront jamais à quoi ils ont échappé.",
-            "effects": [{ "hotel": { "rating": 0.08 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-overbooking",
-    "title": "Complet, et même plus",
-    "description": "Un bug a vendu deux fois les mêmes chambres. Ce soir, à {hotel}, il manque des lits.",
-    "weight": 2.5,
-    "cooldownMonths": 48,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "neighbour",
-        "label": "Reloger les clients chez un voisin",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Le taxi est pour toi, l’hôtel aussi. L’incident est vite oublié.",
-            "effects": [{ "hotel": { "nights": -1.2, "rating": -0.05 } }]
-          }
-        ]
-      },
-      {
-        "id": "upgrade",
-        "label": "Leur offrir mieux ailleurs, avec un mot d’excuse",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Ils racontent partout la meilleure mésaventure de leurs vacances.",
-            "effects": [{ "hotel": { "nights": -2.5, "rating": 0.12 } }]
-          }
-        ]
-      },
-      {
-        "id": "refund",
-        "label": "Les rembourser et s’excuser",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "À 23 heures, un remboursement ne remplace pas un lit.",
-            "effects": [{ "hotel": { "nights": -0.3, "rating": -0.3 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-leak",
-    "title": "Une canalisation cède",
-    "description": "L’eau coule du plafond au deuxième étage de {hotel}.",
-    "weight": 2.5,
-    "cooldownMonths": 48,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "repair",
-        "label": "Tout refaire proprement",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Les murs sont secs, les tuyaux sont neufs. Tu dors mieux.",
-            "effects": [{ "hotel": { "nights": -6, "condition": 0.02 } }]
-          }
-        ]
-      },
-      {
-        "id": "patch",
-        "label": "Colmater et repeindre",
-        "outcomes": [
-          {
-            "probability": 0.55,
-            "text": "On n’y voit que du feu.",
-            "effects": [{ "hotel": { "nights": -1.2, "condition": -0.06 } }]
-          },
-          {
-            "probability": 0.45,
-            "text": "On n’y voit que du feu. Pour l’instant.",
-            "effects": [
-              { "hotel": { "nights": -1.2, "condition": -0.06 } },
-              {
-                "delayMonths": 7,
-                "hotel": { "nights": -8, "condition": -0.06 },
-                "memory": "À {hotel}, la fuite rebouchée à la va-vite est revenue en plein week-end."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "insurance",
-        "label": "Se battre avec l’assurance",
-        "outcomes": [
-          {
-            "probability": 0.5,
-            "text": "Trois mois de courriers plus tard, elle rembourse tout.",
-            "effects": [{ "hotel": { "condition": -0.02 } }]
-          },
-          {
-            "probability": 0.5,
-            "text": "« Défaut d’entretien », répond l’expert. Tout est à ta charge.",
-            "effects": [{ "hotel": { "nights": -7, "condition": -0.04 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-inspector",
-    "title": "L’homme au carnet",
-    "description": "Un client dîne seul à {hotel}. Il goûte à tout et prend des notes. Et si c’était un inspecteur du guide ?",
-    "weight": 2,
-    "cooldownMonths": 60,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "pamper",
-        "label": "Le traiter comme un roi",
-        "outcomes": [
-          {
-            "probability": 0.5,
-            "text": "C’était bien lui. Son article parle d’un accueil « presque trop parfait ».",
-            "effects": [
-              {
-                "hotel": { "nights": -0.4, "rating": 0.25 },
-                "memory": "Un inspecteur du guide a dormi à {hotel}, et il a aimé."
-              }
-            ]
-          },
-          {
-            "probability": 0.5,
-            "text": "C’était un comptable en déplacement. Il reviendra avec sa famille.",
-            "effects": [{ "morale": 2, "hotel": { "nights": -0.4, "rating": 0.05 } }]
-          }
-        ]
-      },
-      {
-        "id": "ignore",
-        "label": "Ne rien changer",
-        "outcomes": [
-          {
-            "probability": 0.5,
-            "text": "C’était bien lui. Il écrit qu’ici, chaque client est reçu de la même façon.",
-            "effects": [{ "hotel": { "rating": 0.15 } }]
-          },
-          {
-            "probability": 0.5,
-            "text": "C’était bien lui, et il a attendu son café vingt minutes.",
-            "effects": [{ "hotel": { "rating": -0.12 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-festival",
-    "title": "Un festival au coin de la rue",
-    "description": "Un grand festival s’installe à deux pas de {hotel}. Les chambres vont s’arracher.",
-    "weight": 2,
-    "cooldownMonths": 60,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "double",
-        "label": "Doubler les prix",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Tout est vendu en une heure. Les avis parlent davantage de la facture que de la chambre.",
-            "effects": [{ "hotel": { "nights": 6, "rating": -0.25 } }]
-          }
-        ]
-      },
-      {
-        "id": "keep",
-        "label": "Garder tes prix habituels",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Complet tous les soirs, et des clients ravis de leur bonne affaire.",
-            "effects": [{ "hotel": { "nights": 2, "rating": 0.12 } }]
-          }
-        ]
-      },
-      {
-        "id": "partner",
-        "label": "Devenir l’hôtel officiel du festival",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Les artistes dorment chez toi. Leurs fans voudront la même chambre.",
-            "effects": [{ "hotel": { "nights": -2, "demandRate": 0.1, "demandMonths": 12 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-bedbugs",
-    "title": "Une photo très nette",
-    "description": "Une cliente de {hotel} a trouvé une punaise de lit. Elle a surtout pris le temps de la photographier.",
-    "weight": 1.5,
-    "cooldownMonths": 84,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "treat",
-        "label": "Fermer l’étage et tout traiter",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Deux semaines de travaux, une réponse honnête en ligne : l’affaire est close.",
-            "effects": [{ "hotel": { "nights": -5, "rating": -0.05 } }]
-          }
-        ]
-      },
-      {
-        "id": "quiet",
-        "label": "Traiter la chambre en silence",
-        "outcomes": [
-          {
-            "probability": 0.45,
-            "text": "Personne n’en parle plus.",
-            "effects": [{ "hotel": { "nights": -0.6 } }]
-          },
-          {
-            "probability": 0.55,
-            "text": "Trois autres clients publient leurs photos. Cette fois, tout l’étage y passe.",
-            "effects": [
-              { "hotel": { "nights": -5, "rating": -0.45, "demandRate": -0.2, "demandMonths": 4 } }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-idea",
-    "title": "L’idée du veilleur de nuit",
-    "description": "Malik, veilleur de nuit à {hotel}, connaît chaque ruelle. Il propose de faire visiter le quartier aux clients.",
-    "weight": 2,
-    "cooldownMonths": 96,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "fund",
-        "label": "Lui donner un budget",
-        "outcomes": [
-          {
-            "probability": 0.7,
-            "text": "Ses balades affichent complet. Certains réservent la chambre pour avoir la visite.",
-            "effects": [
-              {
-                "hotel": { "nights": -1.5, "rating": 0.1, "demandRate": 0.07, "demandMonths": 24 },
-                "memory": "Les balades nocturnes de Malik sont devenues la signature de {hotel}."
-              }
-            ]
-          },
-          {
-            "probability": 0.3,
-            "text": "Trois inscrits en deux mois. Malik est déçu, mais il a d’autres idées.",
-            "effects": [{ "hotel": { "nights": -1.5 } }]
-          }
-        ]
-      },
-      {
-        "id": "later",
-        "label": "Remettre à plus tard",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Il hausse les épaules. Il n’en reparlera pas.",
-            "effects": [{ "morale": -1, "hotel": { "rating": -0.05 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-review",
-    "title": "« La pire nuit de ma vie »",
-    "description": "Un avis assassin est arrivé en tête des résultats de {hotel}. Tout y est faux, jusqu’à la couleur des rideaux.",
-    "weight": 2.5,
-    "cooldownMonths": 36,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "humour",
-        "label": "Répondre avec humour",
-        "outcomes": [
-          {
-            "probability": 0.6,
-            "text": "Ta réponse est partagée dix mille fois. L’avis est devenu ta meilleure publicité.",
-            "effects": [{ "hotel": { "rating": 0.1, "demandRate": 0.06, "demandMonths": 3 } }]
-          },
-          {
-            "probability": 0.4,
-            "text": "Ton ironie est mal passée. Trois autres avis suivent.",
-            "effects": [{ "hotel": { "rating": -0.15 } }]
-          }
-        ]
-      },
-      {
-        "id": "report",
-        "label": "Demander sa suppression",
-        "outcomes": [
-          {
-            "probability": 0.5,
-            "text": "La plateforme le retire au bout d’une semaine.",
-            "effects": [{ "morale": 1 }]
-          },
-          {
-            "probability": 0.5,
-            "text": "« Cet avis respecte nos règles. » Il restera en ligne.",
-            "effects": [{ "hotel": { "rating": -0.1 } }]
-          }
-        ]
-      },
-      {
-        "id": "invite",
-        "label": "Inviter l’auteur à revenir",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Il revient, il s’excuse, il corrige sa note.",
-            "effects": [{ "hotel": { "nights": -0.4, "rating": 0.05 } }]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-boiler",
-    "title": "Une chaudière de trente ans",
-    "description": "La chaudière de {hotel} consomme comme un paquebot. Le chauffagiste te tend deux devis.",
-    "weight": 2,
-    "cooldownMonths": 96,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "replace",
-        "label": "Poser une pompe à chaleur",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "C’est cher aujourd’hui. La facture d’énergie, elle, va fondre pendant des années.",
-            "effects": [
-              { "hotel": { "nights": -7 } },
-              { "delayMonths": 12, "hotel": { "nights": 3.5 } },
-              { "delayMonths": 24, "hotel": { "nights": 3.5 } },
-              { "delayMonths": 36, "hotel": { "nights": 3.5 } }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "fix",
-        "label": "Réparer l’ancienne",
-        "outcomes": [
-          {
-            "probability": 0.6,
-            "text": "Elle repart en toussant.",
-            "effects": [{ "hotel": { "nights": -1.5 } }]
-          },
-          {
-            "probability": 0.4,
-            "text": "Elle repart en toussant, puis s’arrête en plein mois de janvier.",
-            "effects": [
-              { "hotel": { "nights": -1.5 } },
-              { "delayMonths": 8, "hotel": { "nights": -4, "rating": -0.2 } }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hotel-apprentices",
-    "title": "Six apprentis",
-    "description": "Une école hôtelière cherche des stages. À {hotel}, il faudrait quelqu’un pour les former.",
-    "weight": 2,
-    "cooldownMonths": 72,
-    "scope": "hotel",
-    "choices": [
-      {
-        "id": "welcome",
-        "label": "Les accueillir et prendre le temps",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Au début, tout va moins vite. Deux d’entre eux ont déjà l’œil des grands.",
-            "effects": [
-              { "hotel": { "rating": -0.08 } },
-              { "delayMonths": 6, "hotel": { "nights": 1.5, "rating": 0.2 } }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "decline",
-        "label": "Refuser pour cette année",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "L’école trouvera ailleurs. Tes concurrents aussi cherchent du monde.",
+            "text": "Tu dors bien. Ton concurrent aussi, maintenant.",
             "effects": [{ "morale": -1 }]
           }
         ]
@@ -1263,98 +4950,158 @@
     ]
   },
   {
-    "id": "hotel-regular",
-    "title": "Quarante étés",
-    "description": "Monsieur Albert passe tous ses étés à {hotel} depuis quarante ans. Ce soir, il en a quatre-vingt-dix.",
-    "weight": 1.5,
-    "cooldownMonths": null,
-    "scope": "hotel",
+    "id": "copycat",
+    "title": "Un air de déjà-vu",
+    "description": "Un concurrent a copié ton site, tes prix et même ta faute d’orthographe.",
+    "tone": "crisis",
+    "weight": 3,
+    "cooldownMonths": 120,
+    "conditions": { "ownsBusiness": true },
     "choices": [
       {
-        "id": "party",
-        "label": "Organiser une fête avec toute l’équipe",
+        "id": "lawyer",
+        "label": "Lui envoyer une mise en demeure",
         "outcomes": [
           {
-            "probability": 1,
-            "text": "Il raconte l’hôtel d’avant, celui de ses trente ans. Personne ne regarde l’heure.",
-            "effects": [
-              {
-                "morale": 8,
-                "hotel": { "nights": -0.4, "rating": 0.1 },
-                "memory": "Toute l’équipe de {hotel} a fêté les 90 ans de Monsieur Albert, client depuis quarante étés."
-              }
-            ]
+            "probability": 0.65,
+            "text": "Le site disparaît en deux jours. La faute aussi, dommage.",
+            "effects": [{ "cash": -1300, "morale": 6 }]
+          },
+          {
+            "probability": 0.35,
+            "text": "Il change trois couleurs et continue.",
+            "effects": [{ "cash": -1300, "businessRate": -0.06, "morale": -6 }]
           }
         ]
       },
       {
-        "id": "bottle",
-        "label": "Lui faire porter une bonne bouteille",
+        "id": "better",
+        "label": "Faire mieux que lui",
+        "outcomes": [
+          {
+            "probability": 0.6,
+            "text": "Tu améliores tout ce qu’il ne sait pas copier. Tes clients le remarquent.",
+            "effects": [{ "cash": -2200, "businessRate": 0.06, "morale": 4 }]
+          },
+          {
+            "probability": 0.4,
+            "text": "Tu améliores tout. Il copie aussi.",
+            "effects": [{ "cash": -2200, "businessRate": -0.03, "morale": -6 }]
+          }
+        ]
+      },
+      {
+        "id": "cut-prices",
+        "label": "Baisser tes prix",
         "outcomes": [
           {
             "probability": 1,
-            "text": "Il l’ouvre au bar et en offre un verre à chaque client.",
-            "effects": [{ "morale": 4, "hotel": { "rating": 0.03 } }]
+            "text": "Il baisse les siens le lendemain. Vous voilà bien avancés.",
+            "effects": [{ "businessRate": -0.09, "morale": -5 }]
           }
         ]
       }
     ]
   },
   {
-    "id": "hotel-shutdown",
-    "title": "Les avions restent au sol",
-    "description": "Une crise sanitaire ferme les frontières. En une semaine, les trois quarts des réservations de ton groupe sont annulées.",
-    "weight": 1,
-    "cooldownMonths": 240,
-    "scope": "group",
-    "conditions": { "minLevel": 6 },
+    "id": "unpaid-client",
+    "title": "La facture fantôme",
+    "description": "Ton plus gros client ne répond plus depuis trois mois. Sa facture non plus.",
+    "tone": "crisis",
+    "weight": 4,
+    "cooldownMonths": 84,
+    "conditions": { "ownsBusiness": true },
     "choices": [
       {
-        "id": "open",
-        "label": "Rester ouvert pour les clients d’ici",
+        "id": "formal",
+        "label": "Lancer un recouvrement",
         "outcomes": [
           {
-            "probability": 1,
-            "text": "Les couloirs sonnent creux, mais la lumière reste allumée.",
+            "probability": 0.65,
+            "text": "Un courrier, puis un juge, puis un virement. Dans cet ordre.",
             "effects": [
+              { "cash": -4200, "morale": -5 },
               {
-                "hotel": { "demandRate": -0.55, "demandMonths": 7 },
-                "memory": "Les frontières ont fermé. Tu as laissé tes hôtels ouverts, coûte que coûte."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "aid",
-        "label": "Réduire l’activité et demander les aides",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "L’État couvre une partie des salaires. Il n’y a plus qu’à attendre.",
-            "effects": [
-              {
-                "hotel": { "nights": 8, "demandRate": -0.8, "demandMonths": 7 },
-                "memory": "Les frontières ont fermé. Tes hôtels ont tourné au ralenti pendant des mois."
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "carers",
-        "label": "Loger les soignants à prix coûtant",
-        "outcomes": [
-          {
-            "probability": 1,
-            "text": "Chaque soir à vingt heures, la rue applaudit tes clients.",
-            "effects": [
-              {
+                "delayMonths": 8,
+                "cash": 3700,
                 "morale": 6,
-                "hotel": { "nights": -2, "rating": 0.25, "demandRate": -0.5, "demandMonths": 7 },
-                "memory": "Quand les frontières ont fermé, tu as ouvert tes chambres aux soignants."
+                "memory": "La facture fantôme est enfin payée."
               }
             ]
+          },
+          {
+            "probability": 0.35,
+            "text": "Un courrier, puis un juge, puis une liquidation. Il ne reste rien à saisir.",
+            "effects": [{ "cash": -4600, "morale": -10 }]
+          }
+        ]
+      },
+      {
+        "id": "schedule",
+        "label": "Proposer un paiement en dix fois",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il paie chaque mois, un peu en retard, toujours en s’excusant.",
+            "effects": [
+              { "cash": -4000, "monthlyExpenses": -340, "durationMonths": 10, "morale": -2 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "forget",
+        "label": "Tourner la page",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "La leçon coûte cher. Tu demandes maintenant un acompte.",
+            "effects": [{ "cash": -4000, "businessRate": 0.02, "morale": -6 }]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "press-article",
+    "title": "Une demi-page dans le journal",
+    "description": "Un article raconte ton entreprise. Tout est exact, sauf ton prénom.",
+    "tone": "opportunity",
+    "weight": 3,
+    "cooldownMonths": 150,
+    "conditions": { "ownsBusiness": true },
+    "choices": [
+      {
+        "id": "push",
+        "label": "Profiter de l’élan",
+        "outcomes": [
+          {
+            "probability": 0.7,
+            "text": "Tu imprimes l’article en grand et tu ouvres le samedi. La file va jusqu’au coin de la rue.",
+            "effects": [
+              {
+                "cash": -1900,
+                "businessRate": 0.12,
+                "morale": 7,
+                "memory": "Un article sur ton entreprise, avec une faute dans ton prénom."
+              }
+            ]
+          },
+          {
+            "probability": 0.3,
+            "text": "Tout le monde l’a lu. Personne ne s’est levé.",
+            "effects": [{ "cash": -1900, "businessRate": 0.02, "morale": -2 }]
+          }
+        ]
+      },
+      {
+        "id": "frame",
+        "label": "L’encadrer",
+        "outcomes": [
+          {
+            "probability": 1,
+            "text": "Il est au-dessus de la machine à café. Tu as corrigé ton prénom au feutre.",
+            "effects": [{ "businessRate": 0.04, "morale": 8 }]
           }
         ]
       }

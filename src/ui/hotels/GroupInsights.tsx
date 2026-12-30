@@ -2,6 +2,7 @@ import type { HotelContext } from '../../core/hotel';
 import { countRooms, getOpenedHotels, getRanking } from '../../core/hotelGroup';
 import type { GameState, HotelGroup } from '../../types';
 import { CARD } from '../components/BudgetCard';
+import { Label } from '../components/Explain';
 import { Meter } from '../components/Meter';
 import { SignedValue } from '../components/SignedValue';
 import {
@@ -92,7 +93,9 @@ export function Climate({ game, group, context }: InsightProps) {
       <h2 className="text-sm text-ink-soft">Conjoncture du tourisme</h2>
       <p className="mt-1 font-medium">{tourism}</p>
       <p className="mt-0.5 text-sm text-pretty text-ink-soft">{TOURISM_ADVICE[tourism]}</p>
-      <h3 className="mt-5 text-sm text-ink-soft">Taux du marché</h3>
+      <h3 className="mt-5 text-sm text-ink-soft">
+        <Label text="Taux du marché" term="variable-rate" />
+      </h3>
       <p className="mt-1 font-medium tabular-nums">{formatPercent(context.marketRate)}</p>
       <p className="mt-0.5 text-sm text-pretty text-ink-soft">{describeMarketRate(context)}</p>
       <ul className="mt-5 space-y-2 border-t border-line pt-5 text-sm">

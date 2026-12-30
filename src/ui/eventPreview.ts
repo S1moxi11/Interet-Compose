@@ -24,6 +24,7 @@ export function describeEffect(
   { priceLevel, nightValue }: EventPrices,
 ): EffectLine[] {
   const { delayMonths, durationMonths, cash, salaryRate, monthlyExpenses, morale } = effect;
+  const { skillRate, businessRate } = effect;
   const { nights, rating, condition, demandRate, demandMonths = 1 } = effect.hotel ?? {};
   const delay = delayMonths ? ` dans ${delayMonths} mois` : '';
   const duration = durationMonths ? ` pendant ${durationMonths} mois` : '';
@@ -41,6 +42,9 @@ export function describeEffect(
   add(cash, (v) => formatSignedEuros(v * priceLevel));
   add(nights, (v) => `Groupe ${formatSignedShortEuros(v * nightValue)}`);
   add(salaryRate, (v) => `Revenus ${formatSignedPercent(v)}${duration}`);
+  // Un changement de revenus dit déjà l'essentiel : le marché du travail le suit en silence.
+  add(salaryRate ? 0 : skillRate, (v) => `Valeur sur le marché ${formatSignedPercent(v)}`);
+  add(businessRate, (v) => `Bénéfice de l’entreprise ${formatSignedPercent(v)}`);
   add(
     monthlyExpenses,
     (v) => `Dépenses ${formatSignedEuros(v * priceLevel)}/mois${duration}`,

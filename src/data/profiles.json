@@ -15,6 +15,7 @@
       {
         "delayMonths": 24,
         "salaryRate": 1.05,
+        "skillRate": 1.05,
         "monthlyExpenses": 520,
         "morale": 10,
         "workStatus": "employee",

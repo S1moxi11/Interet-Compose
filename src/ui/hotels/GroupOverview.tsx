@@ -18,7 +18,7 @@ import { MonthNews } from '../components/MonthNews';
 import { Notice } from '../components/Notice';
 import { TradePanel } from '../components/TradePanel';
 import {
-  formatGameDate,
+  formatOfGameDate,
   formatRating,
   formatShortEuros,
   formatSignedShortEuros,
@@ -147,7 +147,7 @@ function describeWithdrawal(group: HotelGroup, amount: number): string {
 export function GroupMonth({ month, report }: { month: number; report: HotelGroupReport }) {
   return (
     <BudgetCard
-      title={`Bilan de ${formatGameDate(month)}`}
+      title={`Bilan ${formatOfGameDate(month)}`}
       net={report.netCashFlow}
       netLabel="dans la trésorerie"
       income={nonZero([

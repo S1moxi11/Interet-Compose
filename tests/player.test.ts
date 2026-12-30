@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { getMonthlySalary } from '../src/core/career';
 import {
   advanceMonth,
   buyProperty,
   createInitialState,
-  GAME_DATA,
   getLifeGoal,
-  getMonthlyExpenses,
-  getMonthlySalary,
-  getNetWorth,
-  getPlayerMetrics,
   MAX_FIRST_NAME_LENGTH,
   normalizeFirstName,
 } from '../src/core/engine';
 import { calculateMonthlyTax } from '../src/core/finance';
+import { GAME_DATA } from '../src/core/gameData';
+import { getMonthlyExpenses, getNetWorth, getPlayerMetrics } from '../src/core/wealth';
 import type { ActionResult, GameData, GameState, StartingProfile } from '../src/types';
 import { PLAYER, quietDataWith } from './fixtures';
 

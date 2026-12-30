@@ -57,6 +57,7 @@ export function FinancingPicker({
       {maxLoan > 0 ? (
         <Choices
           legend={`Crédit, jusqu’à ${formatShortEuros(maxLoan)}`}
+          term="leverage"
           options={SHARES}
           selected={choice.share}
           onSelect={(share) => onChange({ ...choice, share })}
@@ -96,7 +97,11 @@ function LoanTerms({
     <>
       <dl className="space-y-1.5 text-sm">
         <Row label="Montant emprunté" value={formatShortEuros(loan.balance)} />
-        <Row label="Taux variable" value={formatPercent(context.marketRate + loan.margin)} />
+        <Row
+          label="Taux variable"
+          term="variable-rate"
+          value={formatPercent(context.marketRate + loan.margin)}
+        />
         <Row label="Mensualité" value={formatShortEuros(payment)} isStrong />
         <Row
           label={`Si les taux montent de ${RATE_SHOCK * 100} points`}

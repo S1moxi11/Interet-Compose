@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { GAME_DATA, getHistory, getNetWorth, isBankAlarmed } from '../core/engine';
+import { getAge } from '../core/common';
+import { isBankAlarmed } from '../core/engine';
+import { GAME_DATA } from '../core/gameData';
 import { isAssetUnlocked } from '../core/unlocks';
+import { getHistory, getNetWorth } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';
 import type { GameState } from '../types';
 import { Button } from './components/Button';
@@ -8,11 +11,13 @@ import { Dialog } from './components/Dialog';
 import { PillTabs } from './components/PillTabs';
 import { Dashboard } from './Dashboard';
 import { EventModal, OutcomeModal } from './EventModal';
-import { formatEuros, getAge } from './format';
+import { formatEuros } from './format';
 import { Header } from './Header';
 import { HotelsView } from './hotels/HotelsView';
 import { LifeLog } from './LifeLog';
 import { Portfolio } from './Portfolio';
+import { RetirementNotice, RetirementReport } from './RetirementReport';
+import { Settings } from './Settings';
 
 type Tab = 'dashboard' | 'portfolio' | 'hotels';
 
@@ -29,6 +34,9 @@ const getTabs = ({ unlockedLevel }: GameState) =>
   )
     ? [...FINANCE_TABS, HOTELS_TAB]
     : FINANCE_TABS;
+
+/** Le bilan de retraite est proposé pendant un an ; ensuite, il reste dans le journal de vie. */
+const REPORT_NEWS_MONTHS = 12;
 
 /** Vrai si un moment marquant vient d'arriver, ou si la banque du groupe s'inquiète. */
 const needsAttention = (before: GameState, after: GameState): boolean =>
@@ -47,13 +55,22 @@ export function Game({ game, onRestart }: GameProps) {
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [isEventPostponed, setIsEventPostponed] = useState(false);
-  const [isJournalOpen, setIsJournalOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState<'journal' | 'report' | 'settings' | null>(null);
+  const [hasReadReport, setHasReadReport] = useState(false);
 
   const history = useMemo(() => getHistory(game), [game]);
+  const report = game.retirementReport;
   const isBankrupt = game.status === 'bankrupt';
   const isEventPending = game.pendingEventId !== null;
   const tabs = getTabs(game);
   const tabIndex = tabs.findIndex(({ id }) => id === tab);
+
+  const openJournal = () => setOpenPanel('journal');
+  const closePanel = () => setOpenPanel(null);
+  const openReport = () => {
+    setOpenPanel('report');
+    setHasReadReport(true);
+  };
 
   const selectTab = (next: Tab) => {
     setTab(next);
@@ -87,8 +104,8 @@ export function Game({ game, onRestart }: GameProps) {
     <div className="min-h-dvh">
       <Header
         game={game}
-        onOpenJournal={() => setIsJournalOpen(true)}
-        onRestart={onRestart}
+        onOpenJournal={openJournal}
+        onOpenSettings={() => setOpenPanel('settings')}
         navigation={
           tabs.length > FINANCE_TABS.length && (
             <PillTabs
@@ -106,6 +123,11 @@ export function Game({ game, onRestart }: GameProps) {
       />
 
       <main className="mx-auto max-w-6xl px-5 pt-3 pb-48 lg:px-8 lg:pt-6 lg:pb-16">
+        {report && !hasReadReport && game.month - report.month < REPORT_NEWS_MONTHS && (
+          <div className="mb-6">
+            <RetirementNotice game={game} report={report} onOpen={openReport} />
+          </div>
+        )}
         {tab === 'hotels' ? (
           <div className="animate-rise">
             <HotelsView game={game} />
@@ -160,10 +182,14 @@ export function Game({ game, onRestart }: GameProps) {
         ))}
       </nav>
 
-      {isJournalOpen ? (
-        <LifeLog game={game} onClose={() => setIsJournalOpen(false)} />
+      {openPanel === 'journal' ? (
+        <LifeLog game={game} onOpenReport={openReport} onClose={closePanel} />
+      ) : openPanel === 'report' && report ? (
+        <RetirementReport game={game} report={report} onClose={closePanel} />
+      ) : openPanel === 'settings' ? (
+        <Settings game={game} onRestart={onRestart} onClose={closePanel} />
       ) : isBankrupt ? (
-        <BankruptDialog game={game} onRestart={onRestart} onOpenJournal={() => setIsJournalOpen(true)} />
+        <BankruptDialog game={game} onRestart={onRestart} onOpenJournal={openJournal} />
       ) : resolvedEvent ? (
         <OutcomeModal key="outcome" resolved={resolvedEvent} />
       ) : game.pendingEventId && !isEventPostponed ? (
@@ -216,7 +242,7 @@ function BankruptDialog({ game, onRestart, onOpenJournal }: BankruptDialogProps)
         {game.month} mois, jusqu’à {getAge(game.month, game.startAge)} ans.
       </p>
       <p className="mt-3">
-        Patrimoine net :{' '}
+        Patrimoine net&nbsp;:{' '}
         <span className="font-medium text-loss tabular-nums">
           {formatEuros(getNetWorth(game))}
         </span>

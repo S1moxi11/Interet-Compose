@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { GAME_DATA, MAX_FIRST_NAME_LENGTH, normalizeFirstName } from '../core/engine';
+import { MAX_FIRST_NAME_LENGTH, normalizeFirstName } from '../core/engine';
+import { GAME_DATA } from '../core/gameData';
 import type { LifeGoal, Player, StartingProfile } from '../types';
 import { Avatar, AVATARS } from './components/Avatar';
 import { Button } from './components/Button';
+import { SaveImport } from './components/SaveImport';
 import { formatEuros, formatGameDate } from './format';
 
 const STEPS = [
@@ -72,6 +74,14 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
             onNameChange={setFirstName}
             onAvatarChange={setAvatarId}
           />
+        )}
+        {step === 0 && !current && (
+          <div className="mt-12 max-w-md border-t border-line pt-6">
+            <p className="mb-4 text-sm text-pretty text-ink-soft">
+              Tu as déjà commencé ailleurs&nbsp;? Reprends ta partie avec son fichier d’export.
+            </p>
+            <SaveImport current={null} />
+          </div>
         )}
         {step === 1 && (
           <CardGroup label={STEPS[1].title} className="lg:grid-cols-3 lg:gap-y-0">

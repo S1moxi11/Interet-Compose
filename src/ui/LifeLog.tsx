@@ -1,18 +1,30 @@
-import { GAME_DATA } from '../core/engine';
+import { GAME_DATA } from '../core/gameData';
 import type { GameState, JournalEntry, Player } from '../types';
 import { Avatar } from './components/Avatar';
+import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
 import { formatMonthName, getYear } from './format';
 import { describeEntry, groupByYear } from './journalText';
 
 const DOT_COLORS = { neutral: 'bg-ink-soft', good: 'bg-gain', bad: 'bg-loss' };
 
+interface LifeLogProps {
+  game: GameState;
+  onOpenReport: () => void;
+  onClose: () => void;
+}
+
 /** Tiroir discret qui raconte le parcours, du plus récent au plus ancien. */
-export function LifeLog({ game, onClose }: { game: GameState; onClose: () => void }) {
-  const { player, journal } = game;
+export function LifeLog({ game, onOpenReport, onClose }: LifeLogProps) {
+  const { player, journal, retirementReport } = game;
   return (
     <Dialog title="Journal de vie" onClose={onClose} isDrawer>
       {player && <Identity player={player} startAge={game.startAge} />}
+      {retirementReport && (
+        <Button className="mt-6 w-full" onClick={onOpenReport}>
+          Lire mon bilan de retraite
+        </Button>
+      )}
       {journal.length === 0 ? (
         <p className="mt-6 text-pretty text-ink-soft">
           Ton histoire s’écrit à partir d’aujourd’hui. Les moments marquants apparaîtront ici.

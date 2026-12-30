@@ -1,5 +1,5 @@
 import { nameHotel } from '../../core/common';
-import { GAME_DATA } from '../../core/engine';
+import { GAME_DATA } from '../../core/gameData';
 import {
   getDeadMonths,
   getDestination,

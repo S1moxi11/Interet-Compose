@@ -1,16 +1,11 @@
 import { useState } from 'react';
-import {
-  chooseLifeGoal,
-  GAME_DATA,
-  getLifeGoal,
-  getMonthlyExpenses,
-  getMonthlySalary,
-  getPlayerMetrics,
-  hasReachedGoal,
-} from '../core/engine';
+import { getMonthlySalary } from '../core/career';
+import { chooseLifeGoal, getLifeGoal, hasReachedGoal } from '../core/engine';
 import { calculateMonthlyTax } from '../core/finance';
+import { GAME_DATA } from '../core/gameData';
 import { getHotelContext } from '../core/hotelGroup';
 import { getProgress, getUnlockProgress, MAX_LEVEL } from '../core/unlocks';
+import { getMonthlyExpenses, getPlayerMetrics } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';
 import type {
   CheckingAsset,
@@ -23,14 +18,15 @@ import { getNetWorthPoints } from './chart';
 import { BudgetCard, CARD, nonZero } from './components/BudgetCard';
 import { Button } from './components/Button';
 import { HistoryChart } from './components/Chart';
-import { Meter } from './components/Meter';
 import { MonthNews } from './components/MonthNews';
 import { Notice } from './components/Notice';
 import { OptionList } from './components/OptionList';
 import { Requirements } from './components/Requirements';
+import { SituationCard } from './components/SituationCard';
 import {
   formatEuros,
   formatGameDate,
+  formatOfGameDate,
   formatPercent,
   formatShortEuros,
   formatSignedShortEuros,
@@ -80,7 +76,10 @@ export function Dashboard({ game, history, onOpenHotels }: DashboardProps) {
       {game.lastReport?.failedBusinesses.map((business) => (
         <Notice key={business.id} title="Ton entreprise a fermé" tone="bad">
           Les clients n’ont pas suivi. Tu perds les {formatEuros(business.costBasis)} investis au
-          départ, et ton moral en prend un coup. Rien ne t’empêche de retenter ta chance.
+          départ, et ton moral en prend un coup.{' '}
+          {business.formerWorkStatus
+            ? 'Tu cherches un poste dans ton ancien métier\u00a0: compte quelques mois avec des revenus réduits.'
+            : 'Rien ne t’empêche de retenter ta chance.'}
         </Notice>
       ))}
       <MonthNews game={game} />
@@ -89,7 +88,7 @@ export function Dashboard({ game, history, onOpenHotels }: DashboardProps) {
       ) : (
         <StartingBudget game={game} />
       )}
-      <Situation game={game} />
+      <SituationCard game={game} />
       {game.unlockedLevel < MAX_LEVEL && <NextLevel game={game} />}
       <LifeGoalCard game={game} />
     </div>
@@ -131,7 +130,7 @@ function MonthSummary({ game, report }: { game: GameState; report: MonthlyReport
 
   return (
     <BudgetCard
-      title={`Bilan de ${formatGameDate(game.month)}`}
+      title={`Bilan ${formatOfGameDate(game.month)}`}
       net={report.netCashFlow}
       netLabel="sur ton compte courant"
       income={income}
@@ -149,7 +148,7 @@ function MonthSummary({ game, report }: { game: GameState; report: MonthlyReport
 }
 
 const formatEurosOrLess = (amount: number): string =>
-  amount < 1 ? 'moins de 1 €' : formatEuros(amount);
+  amount < 1 ? 'moins de 1\u00a0€' : formatEuros(amount);
 
 /** Avant le premier mois, montre ce que le joueur doit s'attendre à gagner et à dépenser. */
 function StartingBudget({ game }: { game: GameState }) {
@@ -170,46 +169,6 @@ function StartingBudget({ game }: { game: GameState }) {
       ]}
       footnote={'Commence par mettre de côté sur ton livret\u00a0: trois mois de dépenses ouvrent l’accès à la bourse.'}
     />
-  );
-}
-
-function Situation({ game }: { game: GameState }) {
-  const morale = Math.round(game.morale);
-  const isLow = morale <= 35;
-  return (
-    <section className={CARD}>
-      <h2 className="sr-only">Ta situation</h2>
-      <div className="mb-2.5 flex justify-between text-sm">
-        <span className="font-medium">Moral</span>
-        <span className="tabular-nums">{morale} sur 100</span>
-      </div>
-      <Meter
-        label="Moral"
-        ratio={morale / 100}
-        valueText={`${morale} sur 100`}
-        tone={isLow ? 'bad' : 'default'}
-      />
-      {isLow && (
-        <p className="mt-2 text-sm text-loss">Ton moral est bas&nbsp;: l’épuisement te guette.</p>
-      )}
-      <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-5">
-        <Fact
-          label={game.workStatus === 'freelance' ? 'Revenu moyen' : 'Revenu'}
-          value={formatEuros(getMonthlySalary(game))}
-        />
-        <Fact label="Coût de la vie" value={formatEuros(getMonthlyExpenses(game))} />
-        <Fact label="Inflation" value={`${formatPercent(game.market.annualInflation)}/an`} />
-      </dl>
-    </section>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-ink-soft">{label}</dt>
-      <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
-    </div>
   );
 }
 

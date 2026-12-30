@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { getNetWorth } from '../core/engine';
+import { getAge } from '../core/common';
 import { MAX_LEVEL } from '../core/unlocks';
+import { getNetWorth } from '../core/wealth';
 import { useSettingsStore } from '../store/settingsStore';
 import type { GameState } from '../types';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { Avatar } from './components/Avatar';
-import { formatEuros, formatGameDate, formatShortEuros, getAge } from './format';
+import { formatEuros, formatGameDate, formatShortEuros } from './format';
 import { playSounds } from './sound';
 
 const LEVELS = Array.from({ length: MAX_LEVEL }, (_, index) => index + 1);
@@ -18,13 +19,13 @@ const formatHeadline = (amount: number): string =>
 interface HeaderProps {
   game: GameState;
   onOpenJournal: () => void;
-  onRestart: () => void;
+  onOpenSettings: () => void;
   /** Choix de la vue et boutons du temps, affichés ici sur ordinateur seulement. */
   navigation: ReactNode;
   action: ReactNode;
 }
 
-export function Header({ game, onOpenJournal, onRestart, navigation, action }: HeaderProps) {
+export function Header({ game, onOpenJournal, onOpenSettings, navigation, action }: HeaderProps) {
   const { player } = game;
   return (
     <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -48,8 +49,10 @@ export function Header({ game, onOpenJournal, onRestart, navigation, action }: H
               <path d="M10 5.5C8.5 4.3 6.3 4 3.5 4v11c2.8 0 5 .3 6.5 1.5 1.5-1.2 3.7-1.5 6.5-1.5V4c-2.8 0-5 .3-6.5 1.5v11" />
             </IconButton>
             <SoundButton />
-            <IconButton label="Recommencer une partie" onClick={onRestart}>
-              <path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1M4.2 3.5v3h3" />
+            <IconButton label="Ouvrir les réglages" onClick={onOpenSettings}>
+              <path d="M3.5 6.5h7m4 0h2m-13 7h2m4 0h7" />
+              <circle cx="12.5" cy="6.5" r="2" />
+              <circle cx="7.5" cy="13.5" r="2" />
             </IconButton>
           </div>
         </div>
@@ -100,7 +103,7 @@ function SoundButton() {
       onClick={() => {
         toggleMuted();
         // Un aperçu quand le son revient ; rien ne sort s'il vient d'être coupé.
-        playSounds(['salary']);
+        playSounds(['coin']);
       }}
     >
       <path d="M3.5 8v4h2.5l3.5 3V5L6 8z" />

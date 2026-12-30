@@ -1,34 +1,54 @@
-import type { Business, BusinessAsset, BusinessStage, MarketPhase } from '../types';
+import type {
+  Business,
+  BusinessAsset,
+  BusinessPlan,
+  BusinessStage,
+  MarketPhase,
+} from '../types';
 import { monthlyAssetReturn, nextGaussian, type RandomGenerator } from './market';
 
 const interpolate = (start: number, end: number, ratio: number): number =>
   start + (end - start) * ratio;
 
-/** Avancement du lancement : 0 à la création, 1 quand l'activité tourne normalement. */
-const getMaturity = (business: Business, asset: BusinessAsset): number =>
-  Math.min(1, business.monthsActive / asset.rampUpMonths);
+/** Règles de l'entreprise selon le temps que le joueur y consacre. */
+export const getPlan = ({ commitment }: Business, asset: BusinessAsset): BusinessPlan =>
+  asset.commitments[commitment];
 
-const getStage = (business: Business, asset: BusinessAsset): BusinessStage =>
-  business.monthsActive < asset.earlyStage.durationMonths ? asset.earlyStage : asset.matureStage;
+/** Avancement du lancement : 0 à la création, 1 quand l'activité tourne normalement. */
+const getMaturity = ({ monthsActive }: Business, { rampUpMonths }: BusinessPlan): number =>
+  Math.min(1, monthsActive / rampUpMonths);
+
+export const isLaunching = (business: Business, asset: BusinessAsset): boolean =>
+  getMaturity(business, getPlan(business, asset)) < 1;
+
+const getStage = (
+  { monthsActive }: Business,
+  { earlyStage, matureStage }: BusinessPlan,
+): BusinessStage => (monthsActive < earlyStage.durationMonths ? earlyStage : matureStage);
 
 /** Bénéfice moyen à attendre ce mois-ci, avant les bonnes et mauvaises surprises. */
 export function getExpectedProfit(business: Business, asset: BusinessAsset): number {
-  const ratio = interpolate(asset.launchProfitRatio, 1, getMaturity(business, asset));
+  const plan = getPlan(business, asset);
+  const ratio = interpolate(plan.launchProfitRatio, 1, getMaturity(business, plan));
   return business.normalMonthlyProfit * ratio;
 }
 
 /** Prix de vente avant frais et impôt : un multiple du bénéfice annuel, réduit au lancement. */
 export function getBusinessValue(business: Business, asset: BusinessAsset): number {
-  const ratio = interpolate(asset.launchValueRatio, 1, getMaturity(business, asset));
-  return business.normalMonthlyProfit * 12 * asset.valuationMultiple * ratio;
+  const plan = getPlan(business, asset);
+  const ratio = interpolate(plan.launchValueRatio, 1, getMaturity(business, plan));
+  return business.normalMonthlyProfit * 12 * plan.valuationMultiple * ratio;
 }
 
 /** Probabilité qu'une entreprise ferme dans les `months` mois qui suivent sa création. */
-export function getFailureRisk(asset: BusinessAsset, months: number): number {
-  const earlyMonths = Math.min(months, asset.earlyStage.durationMonths);
+export function getFailureRisk(
+  { earlyStage, matureStage }: Pick<BusinessPlan, 'earlyStage' | 'matureStage'>,
+  months: number,
+): number {
+  const earlyMonths = Math.min(months, earlyStage.durationMonths);
   const survival =
-    (1 - asset.earlyStage.monthlyFailureRate) ** earlyMonths *
-    (1 - asset.matureStage.monthlyFailureRate) ** (months - earlyMonths);
+    (1 - earlyStage.monthlyFailureRate) ** earlyMonths *
+    (1 - matureStage.monthlyFailureRate) ** (months - earlyMonths);
   return 1 - survival;
 }
 
@@ -39,13 +59,14 @@ export function advanceBusiness(
   phase: MarketPhase,
   random: RandomGenerator,
 ): { business: Business | null; profit: number } {
-  const stage = getStage(business, asset);
+  const plan = getPlan(business, asset);
+  const stage = getStage(business, plan);
   if (random.next() < stage.monthlyFailureRate) {
     // Responsabilité limitée : le joueur perd sa mise, pas davantage.
     return { business: null, profit: 0 };
   }
 
-  const surprise = business.normalMonthlyProfit * asset.profitVolatility * nextGaussian(random);
+  const surprise = business.normalMonthlyProfit * plan.profitVolatility * nextGaussian(random);
   const growth = monthlyAssetReturn(
     {
       annualReturn: stage.annualGrowth,

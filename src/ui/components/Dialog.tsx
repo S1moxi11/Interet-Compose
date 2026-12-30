@@ -5,7 +5,10 @@ const TAP_GUARD_MS = 350;
 
 interface DialogProps {
   title: string;
-  eyebrow?: string;
+  /** Ligne discrète au-dessus du titre. */
+  eyebrow?: ReactNode;
+  /** Filet coloré en haut de la fenêtre : bonne occasion ou coup dur. */
+  accent?: keyof typeof ACCENTS;
   /** Appelé avec Échap ou le geste retour. */
   onClose: () => void;
   /** Panneau à lire plutôt qu'à répondre : collé à droite sur ordinateur, avec un bouton Fermer. */
@@ -22,10 +25,13 @@ const LAYOUTS = {
     'h-[90dvh] max-h-none sm:my-0 sm:mr-0 sm:ml-auto sm:h-dvh sm:animate-drawer sm:rounded-none sm:border-t-0 sm:border-l sm:p-8',
 };
 
+const ACCENTS = { neutral: 'border-line', good: 'border-gain/50', bad: 'border-loss/50' };
+
 /** Fenêtre modale native : panneau en bas de l'écran sur mobile, centrée sur ordinateur. */
 export function Dialog({
   title,
   eyebrow,
+  accent = 'neutral',
   onClose,
   isDrawer = false,
   isWide = false,
@@ -62,7 +68,7 @@ export function Dialog({
           onClose();
         }
       }}
-      className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t border-line bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${LAYOUTS[isDrawer ? 'drawer' : 'modal']} ${isDrawer ? (isWide ? 'sm:max-w-xl' : 'sm:max-w-md') : ''}`}
+      className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${ACCENTS[accent]} ${LAYOUTS[isDrawer ? 'drawer' : 'modal']} ${isDrawer ? (isWide ? 'sm:max-w-xl' : 'sm:max-w-md') : ''}`}
     >
       {/* L'en-tête d'un tiroir reste visible : son bouton Fermer sert à tout moment. */}
       <header
@@ -81,7 +87,11 @@ export function Dialog({
             Fermer
           </button>
         )}
-        {eyebrow && <p className="text-sm text-ink-soft">{eyebrow}</p>}
+        {eyebrow && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-soft">
+            {eyebrow}
+          </p>
+        )}
         <h2
           id={titleId}
           ref={titleRef}

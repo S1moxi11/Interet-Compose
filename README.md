@@ -4,28 +4,30 @@ Un jeu de gestion de patrimoine et de choix de vie, au tour par tour. Tu pars d'
 
 ## [▶ Jouer dans le navigateur](https://s1moxi11.github.io/Interet-Compose/)
 
-Gratuit, sans compte ni installation, sur ordinateur comme sur téléphone. Ta partie est enregistrée dans ton navigateur, et nulle part ailleurs : effacer les données du site l'efface aussi.
+Gratuit, sans compte ni installation, sur ordinateur comme sur téléphone. Ta partie est enregistrée dans ton navigateur, et nulle part ailleurs : effacer les données du site l'efface aussi. Dans les réglages, tu peux l'exporter dans un fichier, pour la mettre à l'abri ou la continuer sur un autre appareil.
 
 ## Comment jouer
 
 1. **Crée ton personnage.** Études avec bourse, premier CDI ou reconversion en freelance : chaque départ a ses forces et ses pièges.
 2. **Choisis un objectif.** Sécurité, indépendance financière, empire immobilier ou empire hôtelier.
-3. **Avance mois par mois.** Les prix augmentent, les marchés montent ou s'effondrent, et la vie s'en mêle : une panne de voiture, un licenciement, un petit héritage.
-4. **Débloque de nouveaux placements** à mesure que ton patrimoine grandit.
+3. **Avance mois par mois.** Les prix augmentent, les marchés montent ou s'effondrent, et la vie s'en mêle : une panne de voiture, un licenciement, un petit héritage. Certains choix se rappellent à toi des années plus tard.
+4. **Fais avancer ta carrière.** Ton salaire ne suit pas les prix tout seul : demande une augmentation, change d'entreprise ou forme-toi.
+5. **Débloque de nouveaux placements** à mesure que ton patrimoine grandit.
+6. **Fais le bilan à 65 ans.** Ce qui a rapporté, ce que tu as payé, et ce qu'aurait donné la stratégie la plus simple. Puis continue aussi longtemps que tu veux.
 
 | Niveau | Ce qui se débloque |
 | :---: | --- |
 | 1 | Compte courant et livret réglementé |
 | 2 | ETF Monde et action d'une entreprise |
 | 3 | Studio à louer, acheté à crédit |
-| 4 | Cryptomonnaie et création d'entreprise |
+| 4 | PEA, cryptomonnaie et création d'entreprise |
 | 5 | Groupe hôtelier, à commencer par une petite auberge |
 | 6 | Hôtels 5 étoiles, construction et équipe de direction |
 | 7 | Palaces et hôtels à l'étranger |
 
 ## Ce que tu y apprends
 
-Les vrais mécanismes de l'argent, en les vivant : intérêts composés, inflation, diversification, effet de levier, impôts, et le lien entre risque et rendement. Les règles s'inspirent de la réalité française, en plus simple. C'est un jeu, pas un conseil en investissement.
+Les vrais mécanismes de l'argent, en les vivant : intérêts composés, inflation, diversification, effet de levier, impôts, et le lien entre risque et rendement. Un petit « ? » explique les notions clés en deux phrases. Les règles s'inspirent de la réalité française, en plus simple. C'est un jeu, pas un conseil en investissement.
 
 ## Lancer le jeu sur ton ordinateur
 
@@ -44,6 +46,6 @@ Ouvre ensuite <http://localhost:5173>. Pour essayer les hôtels sans attendre, o
 
 ## Technique
 
-React, TypeScript, Vite, Tailwind CSS et Zustand. Le moteur de simulation (`src/core/`) est séparé de l'interface et vérifié par plus de 600 tests. Chaque changement poussé sur `main` est testé, puis mis en ligne automatiquement.
+React, TypeScript, Vite, Tailwind CSS et Zustand. Le moteur de simulation (`src/core/`) est séparé de l'interface et vérifié par plus de 850 tests. Chaque changement poussé sur `main` est testé, puis mis en ligne automatiquement.
 
 L'architecture et toutes les règles du jeu sont dans [`CLAUDE.md`](CLAUDE.md).

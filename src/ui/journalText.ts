@@ -1,7 +1,9 @@
 import { nameHotel } from '../core/common';
-import { GAME_DATA, getLifeGoal } from '../core/engine';
+import { getLifeGoal } from '../core/engine';
+import { MATURE_PEA_TAX_RATE } from '../core/finance';
+import { GAME_DATA } from '../core/gameData';
 import type { AssetDefinition, HotelStars, JournalEntry, Player } from '../types';
-import { formatEuros, formatRooms, formatShortEuros } from './format';
+import { formatEuros, formatPercent, formatRooms, formatShortEuros } from './format';
 
 export interface JournalText {
   title: string;
@@ -39,6 +41,7 @@ export const isNews = (entry: JournalEntry): boolean => {
     case 'consequence':
     case 'level-up':
     case 'goal-reached':
+    case 'pea-matured':
     case 'hotel-upgraded':
     case 'laurels':
     case 'group-rank':
@@ -87,6 +90,30 @@ export function describeEntry(entry: JournalEntry, player: Player | null): Journ
       return {
         title: describeSale(entry.assetId),
         ...describeGain(entry.gain, 'frais et impôt déduits'),
+      };
+    case 'pea-opened':
+      return {
+        title: 'Tu ouvres un PEA',
+        detail: 'Ses cinq ans commencent aujourd’hui.',
+        tone: 'neutral',
+      };
+    case 'pea-matured':
+      return {
+        title: 'Ton PEA a cinq ans',
+        detail: `Tu peux en retirer de l’argent, et ses gains ne paient plus que ${formatPercent(MATURE_PEA_TAX_RATE)}.`,
+        tone: 'good',
+      };
+    case 'job-quit':
+      return {
+        title: 'Tu quittes ton travail',
+        detail: 'Ton entreprise devient ton métier.',
+        tone: 'neutral',
+      };
+    case 'retirement':
+      return {
+        title: 'Ton bilan de retraite',
+        detail: `${formatShortEuros(entry.netWorth)} de patrimoine. Un livret et un ETF en auraient donné ${formatShortEuros(entry.passiveNetWorth)}.`,
+        tone: entry.netWorth >= entry.passiveNetWorth ? 'good' : 'neutral',
       };
     case 'business-failed':
       return {

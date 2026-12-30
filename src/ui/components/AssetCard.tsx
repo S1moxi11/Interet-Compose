@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { formatShortEuros } from '../format';
 import { AnimatedNumber } from './AnimatedNumber';
 import { Sparkline } from './Chart';
+import { Label, type Term } from './Explain';
 
 /** Liste d'actifs dans une seule carte, séparés par un filet. */
 export function AssetList({ children }: { children: ReactNode }) {
@@ -124,13 +125,22 @@ export function AssetCard({
   );
 }
 
+interface Fact {
+  label: string;
+  /** Notion à expliquer à côté du libellé. */
+  term?: Term;
+  value: ReactNode;
+}
+
 /** Caractéristiques d'un actif, sur deux ou trois colonnes. */
-export function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
+export function Facts({ items }: { items: Fact[] }) {
   return (
     <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-      {items.map(({ label, value }) => (
+      {items.map(({ label, term, value }) => (
         <div key={label}>
-          <dt className="text-xs text-ink-soft">{label}</dt>
+          <dt className="text-xs text-ink-soft">
+            <Label text={label} term={term} />
+          </dt>
           <dd className="mt-0.5 font-medium tabular-nums">{value}</dd>
         </div>
       ))}

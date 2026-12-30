@@ -1,6 +1,8 @@
+import { FLAT_TAX_RATE } from '../core/finance';
 import type { RequirementProgress } from '../core/unlocks';
-import type { ActionError } from '../types';
-import { formatEuros, formatRating } from './format';
+import { getDeductibleLosses } from '../core/wealth';
+import type { ActionError, GameState, SecurityAsset } from '../types';
+import { formatCents, formatEuros, formatPercent, formatRating } from './format';
 
 export const ERROR_MESSAGES: Record<ActionError, string> = {
   'game-over': 'La partie est terminée.',
@@ -12,7 +14,7 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'invalid-amount': 'Saisis un montant supérieur à 0.',
   'insufficient-funds': 'Il n’y a pas assez d’argent sur ton compte courant.',
   'insufficient-holdings': 'Tu ne possèdes pas autant.',
-  'deposit-cap-exceeded': 'Ce versement dépasserait le plafond du livret.',
+  'deposit-cap-exceeded': 'Ce versement dépasserait le plafond autorisé.',
   'invalid-loan-duration': 'La banque n’accepte pas cette durée.',
   'down-payment-too-low': 'La banque demande un apport plus élevé.',
   'debt-ratio-exceeded':
@@ -35,7 +37,55 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'missing-amenities': 'Il manque des équipements pour ce classement.',
   'rating-too-low': 'La note des clients est encore trop basse pour ce classement.',
   'already-hired': 'Cette personne travaille déjà pour toi.',
+  'pea-exists': 'Tu as déjà un PEA ouvert.',
+  'no-pea': 'Ouvre d’abord un PEA.',
+  'pea-too-young': 'Avant ses cinq ans, un retrait fermerait ton PEA.',
+  'not-listed': 'Un PEA n’accepte que des titres cotés en bourse.',
+  'too-soon': 'Il est encore trop tôt pour retenter ta chance.',
 };
+
+/** Ce qu'une vente retire du prix : sans gain, il n'y a pas d'impôt. */
+export const describeDeductions = (before: GameState, after: GameState): string =>
+  after.ledger.taxes > before.ledger.taxes ? 'frais et impôt sur le gain' : 'frais';
+
+/** Perte que cette opération permettra de déduire ; négative si elle en utilise. */
+const getNewLoss = (before: GameState, after: GameState): number =>
+  getDeductibleLosses(after) - getDeductibleLosses(before);
+
+const getCostBasis = (state: GameState, assetId: string): number =>
+  state.holdings[assetId]?.costBasis ?? 0;
+
+/** Ce que donnerait une vente de titres, et son effet sur les pertes reportées. */
+export function describeSecuritySale(
+  before: GameState,
+  after: GameState,
+  asset: SecurityAsset,
+): string {
+  const received = after.cash - before.cash;
+  const sale = `Tu recevras ${formatCents(received)}, ${describeDeductions(before, after)} déduits.`;
+  const newLoss = getNewLoss(before, after);
+  if (newLoss >= 1) {
+    return `${sale} Ta perte de ${formatEuros(newLoss)} se déduira de tes prochains gains en bourse.`;
+  }
+  if (newLoss <= -1) {
+    return `${sale} Tes pertes passées effacent l’impôt sur ${formatEuros(-newLoss)} de gain.`;
+  }
+  const soldCostBasis = getCostBasis(before, asset.id) - getCostBasis(after, asset.id);
+  return !asset.isListed && soldCostBasis - received >= 1
+    ? `${sale} Cette perte ne réduira pas tes impôts\u00a0: seules celles de la bourse se déduisent.`
+    : sale;
+}
+
+/** Ce qu'il faut savoir avant de fermer un PEA. */
+export function describePeaClosing(before: GameState, after: GameState, isMature: boolean): string {
+  const newLoss = getNewLoss(before, after);
+  if (newLoss >= 1) {
+    return `Ta perte de ${formatEuros(newLoss)} se déduira de tes prochains gains en bourse, mais un nouveau plan repartirait pour cinq ans.`;
+  }
+  return isMature
+    ? 'Un nouveau plan repartirait pour cinq ans\u00a0: un simple retrait suffit souvent.'
+    : `Le gain serait imposé à ${formatPercent(FLAT_TAX_RATE)}, et un nouveau plan repartirait pour cinq ans.`;
+}
 
 /** Arrondi vers le bas : « 3 sur 3 » n'apparaît que si la condition est remplie. */
 const formatProgress = (value: number): string =>

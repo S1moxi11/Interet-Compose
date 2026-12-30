@@ -181,12 +181,64 @@ const VERSION_5_GAME = {
   },
 };
 
+/**
+ * Une partie de la version 6 : crédits d'hôtel à taux variable, une entreprise, et deux hausses de
+ * revenus encore attendues, l'une pour toujours, l'autre pour six mois. Figée.
+ */
+const VERSION_6_GAME = {
+  ...VERSION_5_GAME,
+  scheduledEffects: [
+    { dueMonth: 150, effect: { cash: 0, monthlyExpenses: 0, salaryRate: 0.2, morale: 4 } },
+    {
+      dueMonth: 151,
+      effect: { cash: 0, monthlyExpenses: 0, salaryRate: 0.1, durationMonths: 6 },
+      hotelIds: ['hotel-4'],
+    },
+  ],
+  businesses: [
+    {
+      id: 'business-1',
+      assetId: 'own-company',
+      costBasis: 21_000,
+      monthsActive: 40,
+      normalMonthlyProfit: 820,
+    },
+  ],
+  nextBusinessNumber: 2,
+  hotelGroup: {
+    ...VERSION_5_GAME.hotelGroup,
+    marketRate: 0.034,
+    hotels: [
+      { ...VERSION_5_HOTEL, loan: { balance: 380_000, monthsLeft: 210, margin: 0.012 } },
+      VERSION_5_GAME.hotelGroup.hotels[1],
+    ],
+  },
+};
+
 /** Ce que la version 5 ajoute : aucun hôtel, et une suite de hasard qui leur est réservée. */
 const WITHOUT_HOTELS = {
   randomStates: { ...VERSION_3_GAME.randomStates, hotels: expect.any(Number) },
   hotelGroup: null,
   pendingEventHotelIds: [],
 };
+
+/** Ce que la version 7 ajoute : le salaire suit le marché, et les comptes partent d'aujourd'hui. */
+const startLongGame = (ledger: object) => ({
+  scheduledEvents: [],
+  marketSalary: 1_900 / 1.05,
+  careerHistory: {},
+  pea: null,
+  capitalLosses: [],
+  retirementReport: null,
+  ledger: { workIncome: 0, taxes: 0, fees: 0, loanInterest: 0, ...ledger },
+});
+
+/** Sans hôtel ni entreprise : 4 000 € sur le compte, 5 000 € de livret et 6 000 € d'ETF. */
+const LONG_GAME = startLongGame({
+  startMonth: 30,
+  flows: { 'regulated-savings': -5_000 / 1.05, 'world-etf': -6_000 / 1.05 },
+  passive: { savings: 15_000, security: { units: 0, costBasis: 0 } },
+});
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', createMemoryStorage());
@@ -255,6 +307,22 @@ describe('gameStore', () => {
     expect(getGame().pendingEventId).toBeNull();
     store.getState().dismissResolvedEvent();
     expect(store.getState().resolvedEvent).toBeNull();
+  });
+
+  it('raconte une démarche professionnelle, et refuse de la retenter aussitôt', async () => {
+    const { store, getGame, readSave } = await openNewGame();
+    expect(store.getState().pursueCareer('raise-rates')).toBe('too-soon');
+    expect(store.getState().pursueCareer('conquer-the-world')).toBe('unknown-option');
+    expect(store.getState().resolvedEvent).toBeNull();
+
+    store.setState({ game: { ...getGame(), month: 6 } });
+    expect(store.getState().pursueCareer('raise-rates')).toBeNull();
+    const { resolvedEvent } = store.getState();
+    expect(resolvedEvent?.title).toBe('Augmenter tes tarifs');
+    expect(resolvedEvent?.outcome.text).not.toBe('');
+    expect(getGame().careerHistory).toEqual({ 'raise-rates': 6 });
+    expect(readSave()).toEqual(getGame());
+    expect(store.getState().pursueCareer('raise-rates')).toBe('too-soon');
   });
 });
 
@@ -341,7 +409,7 @@ describe('hôtels dans la sauvegarde', () => {
     ] as const) {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ state: { game: withHotel(change) }, version: 6 }),
+        JSON.stringify({ state: { game: withHotel(change) }, version: 7 }),
       );
       expect((await openGame()).store.getState().game !== null, JSON.stringify(change)).toBe(
         isUsable,
@@ -350,13 +418,120 @@ describe('hôtels dans la sauvegarde', () => {
   });
 });
 
+describe('export et import', () => {
+  const openSaves = async () => ({
+    ...(await openNewGame()),
+    ...(await import('../src/store/saves')),
+  });
+
+  it('rend exactement la même partie, puis la garde au rechargement', async () => {
+    const { store, getGame, serializeSave, parseSave } = await openSaves();
+    store.getState().skipMonths();
+    const exported = getGame();
+    const file = serializeSave(exported);
+    const { sessionNumber } = store.getState();
+    store.getState().startGame({ ...PLAYER, firstName: 'Alix' });
+
+    const result = parseSave(file);
+    expect(result).toEqual({ ok: true, game: exported });
+    if (result.ok) store.getState().importGame(result.game);
+    expect(getGame()).toEqual(exported);
+    // Chaque partie ouverte compte : l'écran repart de zéro, sans un son.
+    expect(store.getState().sessionNumber).toBe(sessionNumber + 2);
+    store.getState().nextMonth();
+    expect(store.getState().sessionNumber).toBe(sessionNumber + 2);
+    store.getState().importGame(exported);
+    expect((await openGame()).getGame()).toEqual(exported);
+  });
+
+  it('convertit le fichier d’une ancienne version', async () => {
+    const { parseSave } = await openSaves();
+    const read = (game: unknown, version: number) =>
+      parseSave(JSON.stringify({ state: { game }, version }));
+    expect(read(VERSION_3_GAME, 3)).toMatchObject({ ok: true, game: { month: 30, pea: null } });
+    expect(read(VERSION_6_GAME, 6)).toMatchObject({ ok: true, game: { capitalLosses: [] } });
+  });
+
+  it('explique pourquoi un fichier est refusé', async () => {
+    const { getGame, parseSave, SAVE_VERSION } = await openSaves();
+    const game = getGame();
+    const read = (changes: object, version = SAVE_VERSION) => {
+      const result = parseSave(JSON.stringify({ state: { game: { ...game, ...changes } }, version }));
+      return result.ok ? null : result.error;
+    };
+    for (const text of ['', 'bonjour', 'null', '[]', '{}', '{"version":7}', '{"state":{}}']) {
+      expect(parseSave(text), text).toEqual({ ok: false, error: 'not-a-save' });
+    }
+    expect(read({})).toBeNull();
+    expect(read({}, SAVE_VERSION + 1)).toBe('newer-version');
+    expect(read({}, 0)).toBe('damaged-save');
+    expect(read({ cash: null })).toBe('damaged-save');
+    expect(read({ modifiers: 'aucun' })).toBe('damaged-save');
+    expect(read({ savings: { 'regulated-savings': 'beaucoup' } })).toBe('damaged-save');
+    expect(read({ pendingEventId: 'unknown-event' })).toBe('damaged-save');
+  });
+
+  it('accepte une partie qui attend une réponse, ou déjà perdue', async () => {
+    const { getGame, parseSave, serializeSave } = await openSaves();
+    const waiting = { ...getGame(), pendingEventId: 'car-breakdown' };
+    expect(parseSave(serializeSave(waiting))).toEqual({ ok: true, game: waiting });
+    const lost: GameState = { ...getGame(), status: 'bankrupt', cash: -5_000 };
+    expect(parseSave(serializeSave(lost))).toEqual({ ok: true, game: lost });
+  });
+});
+
 describe('anciennes sauvegardes', () => {
+  it('reprend une partie de la version 6 : comptes, marché du travail et entreprise', async () => {
+    storeSave(VERSION_6_GAME, 6);
+    const { getGame } = await openGame();
+    const [lasting, temporary] = VERSION_6_GAME.scheduledEffects;
+    expect(getGame()).toEqual({
+      ...VERSION_6_GAME,
+      ...startLongGame({
+        startMonth: 148,
+        flows: expect.any(Object),
+        passive: { savings: expect.any(Number), security: { units: 0, costBasis: 0 } },
+      }),
+      // Seule la hausse définitive change ce que vaut le travail du joueur.
+      scheduledEffects: [
+        { ...lasting, effect: { ...lasting.effect, skillRate: 0.2 } },
+        temporary,
+      ],
+      businesses: [{ ...VERSION_6_GAME.businesses[0], commitment: 'side' }],
+    });
+
+    // Le témoin part avec tout ce que possède le joueur, et chaque bien compte à sa valeur du jour.
+    const { getNetWorth } = await import('../src/core/wealth');
+    const { ledger, cash } = getGame();
+    expect(ledger.passive.savings).toBeCloseTo(getNetWorth(getGame()), 6);
+    const invested = -Object.values(ledger.flows).reduce((total, flow) => total + flow, 0);
+    expect(invested * 1.05).toBeCloseTo(getNetWorth(getGame()) - cash, 6);
+    expect(Object.keys(ledger.flows).sort()).toEqual([
+      'hotel-group',
+      'own-company',
+      'regulated-savings',
+      'world-etf',
+    ]);
+  });
+
+  it('continue une partie de la version 6 avec son entreprise et ses hôtels', async () => {
+    storeSave(VERSION_6_GAME, 6);
+    const { store, getGame, readSave } = await openGame();
+    expect(store.getState().nextMonth()).toBeNull();
+    const { month, businesses, hotelGroup, workStatus } = getGame();
+    expect({ month, workStatus }).toEqual({ month: 149, workStatus: 'freelance' });
+    expect(businesses[0]).toMatchObject({ monthsActive: 41, commitment: 'side' });
+    expect(hotelGroup?.hotels[0].loan?.monthsLeft).toBe(209);
+    expect(readSave()).toEqual(getGame());
+    expect((await openGame()).getGame()).toEqual(getGame());
+  });
+
   it('reprend une partie de la version 5 : ses crédits deviennent variables, sans surcoût', async () => {
     storeSave(VERSION_5_GAME, 5);
     const { getGame } = await openGame();
     const { hotelGroup } = VERSION_5_GAME;
     const [hotel, unencumbered] = hotelGroup.hotels;
-    expect(getGame()).toEqual({
+    expect(getGame()).toMatchObject({
       ...VERSION_5_GAME,
       hotelGroup: {
         ...hotelGroup,
@@ -370,7 +545,7 @@ describe('anciennes sauvegardes', () => {
 
     const { calculateMonthlyPayment, getRemainingBalance } = await import('../src/core/finance');
     const { createNeutralContext, getLoanPayment } = await import('../src/core/hotelGroup');
-    const { GAME_DATA } = await import('../src/core/engine');
+    const { GAME_DATA } = await import('../src/core/gameData');
     const { terms, monthsPaid } = VERSION_5_HOTEL.loan;
     expect(loan?.balance).toBeCloseTo(getRemainingBalance(terms, monthsPaid), 6);
     expect(getLoanPayment(loan!, createNeutralContext(1, GAME_DATA.hotels))).toBeCloseTo(
@@ -394,7 +569,7 @@ describe('anciennes sauvegardes', () => {
   it('reprend une partie de la version 4 telle quelle, sans hôtel', async () => {
     storeSave(VERSION_4_GAME, 4);
     const { getGame } = await openGame();
-    expect(getGame()).toEqual({ ...VERSION_4_GAME, ...WITHOUT_HOTELS });
+    expect(getGame()).toEqual({ ...VERSION_4_GAME, ...WITHOUT_HOTELS, ...LONG_GAME });
     // La même conversion donne toujours le même hasard : recharger la page n'y change rien.
     const { hotels } = getGame().randomStates;
     storeSave(VERSION_4_GAME, 4);
@@ -405,7 +580,12 @@ describe('anciennes sauvegardes', () => {
   it('reprend une partie de la version 3 telle quelle, sans imposer de personnage', async () => {
     storeSave(VERSION_3_GAME, 3);
     const { getGame } = await openGame();
-    expect(getGame()).toEqual({ ...VERSION_3_GAME, ...WITHOUT_CHARACTER, ...WITHOUT_HOTELS });
+    expect(getGame()).toEqual({
+      ...VERSION_3_GAME,
+      ...WITHOUT_CHARACTER,
+      ...WITHOUT_HOTELS,
+      ...LONG_GAME,
+    });
   });
 
   it('reprend une partie de la version 2, dont les courbes partent d’aujourd’hui', async () => {
@@ -416,6 +596,7 @@ describe('anciennes sauvegardes', () => {
       history: [],
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
+      ...LONG_GAME,
     });
   });
 
@@ -433,6 +614,7 @@ describe('anciennes sauvegardes', () => {
       history: [],
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
+      ...LONG_GAME,
     });
   });
 
@@ -455,13 +637,14 @@ describe('anciennes sauvegardes', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 6 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 6 })],
+    ['vide', JSON.stringify({ state: {}, version: 7 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 7 })],
     ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une version future', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 99 })],
     ['de version 4 sans journal', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 4 })],
     ['de version 5 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 5 })],
     ['de version 6 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 6 })],
+    ['de version 7 sans comptes', JSON.stringify({ state: { game: VERSION_6_GAME }, version: 7 })],
     [
       'au profil disparu',
       JSON.stringify({

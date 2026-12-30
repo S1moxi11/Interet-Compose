@@ -4,14 +4,14 @@ import { Button } from './Button';
 
 type Side = ComponentProps<typeof AmountForm> & { tabLabel: string; isDisabled?: boolean };
 
-/** Deux boutons (acheter / vendre, verser / retirer) qui ouvrent chacun leur formulaire. */
-export function TradePanel({ assetName, sides }: { assetName: string; sides: [Side, Side] }) {
+/** Un ou deux boutons (acheter / vendre, verser / retirer) qui ouvrent chacun leur formulaire. */
+export function TradePanel({ assetName, sides }: { assetName: string; sides: Side[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const open = openIndex === null ? null : sides[openIndex];
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-2">
+      <div className={`mt-6 grid gap-2 ${sides.length > 1 ? 'grid-cols-2' : ''}`}>
         {sides.map((side, index) => (
           <Button
             key={side.tabLabel}

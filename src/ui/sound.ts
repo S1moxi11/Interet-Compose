@@ -1,27 +1,62 @@
-import { getNetWorth, getSaleResult } from '../core/engine';
+import { isBankAlarmed } from '../core/engine';
+import { GAME_DATA, requireOnlyAsset } from '../core/gameData';
+import { getNetWorth, getSaleResult, isMajor, MAJOR_SALE } from '../core/wealth';
 import { useSettingsStore } from '../store/settingsStore';
 import type { GameState, JournalEntry } from '../types';
 
-export type SoundName = 'month' | 'salary' | 'gain' | 'loss' | 'desk';
+/**
+ * Deux sons ordinaires, presque effacés : le mois qui passe et une petite bonne nouvelle.
+ * Les autres sont réservés aux moments qui comptent, pour ne jamais lasser.
+ */
+export type SoundName = 'month' | 'coin' | 'gain' | 'level' | 'desk' | 'alert' | 'loss';
 
 // ---------------------------------------------------------------------------
 // Quel son pour quel moment ?
 // ---------------------------------------------------------------------------
 
-/** Une perte est « grosse » à partir de 10 % du patrimoine, ou de la mise pour une vente. */
-const BIG_LOSS_SHARE = 0.1;
-
-const isBigLoss = (change: number, reference: number): boolean =>
-  change < 0 && -change >= BIG_LOSS_SHARE * Math.abs(reference);
+/** Gain ou perte qui marque une partie : la même limite que pour le journal de vie. */
+const isBig = (amount: number, before: GameState): boolean =>
+  isMajor(amount, before, GAME_DATA, MAJOR_SALE);
 
 const isDisaster = (entry: JournalEntry): boolean =>
   entry.kind === 'group-failed' || (entry.kind === 'hotel-sold' && entry.isForced);
+
+const isMilestone = ({ kind }: JournalEntry): boolean =>
+  kind === 'level-up' || kind === 'goal-reached' || kind === 'retirement';
 
 const isHotelSuccess = (entry: JournalEntry): boolean =>
   entry.kind === 'hotel-opened' ||
   entry.kind === 'hotel-upgraded' ||
   entry.kind === 'group-rank' ||
   (entry.kind === 'laurels' && entry.isGain);
+
+/** La banque hausse le ton : découvert autorisé dépassé, ou dette du groupe trop lourde. */
+const isBankWorried = (state: GameState): boolean =>
+  state.cash < -requireOnlyAsset(GAME_DATA, 'checking').overdraftLimit || isBankAlarmed(state);
+
+/** Un ou plusieurs mois : un seul son marqué au plus, celui du moment le plus important. */
+function getTimeSounds(before: GameState, after: GameState): SoundName[] {
+  const news = after.journal.slice(before.journal.length);
+  const change = getNetWorth(after) - getNetWorth(before);
+  if (
+    (after.market.phase === 'crash' && before.market.phase !== 'crash') ||
+    after.status === 'bankrupt' ||
+    (after.lastReport?.failedBusinesses.length ?? 0) > 0 ||
+    news.some(isDisaster) ||
+    (change < 0 && isBig(change, before))
+  ) {
+    return ['month', 'loss'];
+  }
+  if (isBankWorried(after) && !isBankWorried(before)) return ['month', 'alert'];
+  if (news.some(isMilestone)) return ['month', 'level'];
+  return news.some(isHotelSuccess) ? ['month', 'desk'] : ['month'];
+}
+
+/** Son d'une vente ou de l'issue d'un choix. */
+function getResultSounds(gain: number, before: GameState): SoundName[] {
+  if (gain > 0) return [isBig(gain, before) ? 'gain' : 'coin'];
+  return gain < 0 && isBig(gain, before) ? ['loss'] : [];
+}
 
 /** Sons d'une décision pour le groupe hôtelier ; null si aucune n'a eu lieu. */
 function getGroupSounds(before: GameState, after: GameState): SoundName[] | null {
@@ -32,73 +67,42 @@ function getGroupSounds(before: GameState, after: GameState): SoundName[] | null
   }
   const sale = after.journal.slice(before.journal.length).find(({ kind }) => kind === 'hotel-sold');
   if (sale?.kind === 'hotel-sold') {
-    const sold = hotelsBefore.find(({ id }) => !hotels.some((hotel) => hotel.id === id));
-    if (sale.gain > 0) return ['gain'];
-    return isBigLoss(sale.gain, sold?.costBasis ?? 0) ? ['loss'] : [];
+    return getResultSounds(sale.gain, before);
   }
   const hasDiscount = listings.some(
     ({ id, negotiation }) =>
       negotiation?.isAccepted &&
       before.hotelGroup?.listings.some((old) => old.id === id && !old.negotiation),
   );
-  return hasDiscount ? ['gain'] : null;
+  return hasDiscount ? ['coin'] : null;
 }
 
 const getAvailableCash = ({ cash, hotelGroup }: GameState): number =>
   cash + (hotelGroup?.cash ?? 0);
 
-/** Sons à jouer quand la partie passe de `before` à `after`. */
+/** Sons à jouer quand une même partie passe de `before` à `after`. */
 export function getSounds(before: GameState, after: GameState): SoundName[] {
-  const worthBefore = getNetWorth(before);
-  const hasLostBig = isBigLoss(getNetWorth(after) - worthBefore, worthBefore);
-
-  // Un ou plusieurs mois : une nouvelle partie, elle, repart toujours du mois 0.
   if (after.month > before.month) {
-    const news = after.journal.slice(before.journal.length);
-    const isCrashStarting = after.market.phase === 'crash' && before.market.phase !== 'crash';
-    const hasFailed =
-      after.status === 'bankrupt' ||
-      (after.lastReport?.failedBusinesses.length ?? 0) > 0 ||
-      news.some(isDisaster);
-    if (isCrashStarting || hasFailed || hasLostBig) {
-      return ['month', 'loss'];
-    }
-    if (news.some(isHotelSuccess)) {
-      return ['month', 'desk'];
-    }
-    return (after.lastReport?.netCashFlow ?? 0) > 0 ? ['month', 'salary'] : ['month'];
+    return getTimeSounds(before, after);
   }
-
-  // Un autre mois ou un autre marché : le joueur a recommencé une partie.
-  const isSameGame =
-    after.month === before.month && after.randomStates.market === before.randomStates.market;
-  if (!isSameGame) {
-    return [];
-  }
-
   if (before.pendingEventId !== null && after.pendingEventId === null) {
-    if (hasLostBig) return ['loss'];
-    return getAvailableCash(after) > getAvailableCash(before) ? ['gain'] : [];
+    const loss = getNetWorth(after) - getNetWorth(before);
+    if (loss < 0 && isBig(loss, before)) return ['loss'];
+    const sounds = getResultSounds(getAvailableCash(after) - getAvailableCash(before), before);
+    return sounds.filter((name) => name !== 'loss');
   }
-
-  const groupSounds = getGroupSounds(before, after);
-  if (groupSounds) {
-    return groupSounds;
+  // Une augmentation obtenue.
+  if (after.baseSalary > before.baseSalary) {
+    return ['coin'];
   }
-
-  const sale = getSaleResult(before, after);
-  if (!sale) {
-    return [];
-  }
-  if (sale.gain > 0) return ['gain'];
-  return isBigLoss(sale.gain, sale.cost) ? ['loss'] : [];
+  return getGroupSounds(before, after) ?? getResultSounds(getSaleResult(before, after)?.gain ?? 0, before);
 }
 
 // ---------------------------------------------------------------------------
 // Synthèse (Web Audio API, sans fichier audio)
 // ---------------------------------------------------------------------------
 
-interface Note {
+export interface Note {
   frequency: number;
   /** Fréquence atteinte à la fin de la note ; absente = note tenue. */
   endFrequency?: number;
@@ -120,24 +124,46 @@ const bell = (frequency: number, delay: number, volume: number): Note[] =>
     volume: volume / (1 + 2 * index),
   }));
 
-const SOUNDS: Record<SoundName, Note[]> = {
-  // Un petit choc feutré.
-  month: [
-    { frequency: 440, endFrequency: 300, type: 'sine', delay: 0, duration: 0.1, volume: 0.2 },
-    { frequency: 1_760, type: 'sine', delay: 0, duration: 0.03, volume: 0.04 },
-  ],
-  // Une seule cloche, discrète : on l'entend presque chaque mois.
-  salary: bell(1_318.5, 0.09, 0.07),
+/** Demi-tons ajoutés au son de chaque mois de l'année : jamais deux fois de suite la même note. */
+const MONTH_TONES = [0, 2, 4, 2, 0, 4, 2, 4, 0, 2, 4, 2];
+
+/** Un choc feutré, à peine une note : c'est le son que l'on entend des centaines de fois. */
+function getMonthNotes(month: number): Note[] {
+  const frequency = 392 * 2 ** (MONTH_TONES[month % 12] / 12);
+  return [
+    { frequency, endFrequency: frequency * 0.75, type: 'sine', delay: 0, duration: 0.09, volume: 0.1 },
+    { frequency: 4 * frequency, type: 'sine', delay: 0, duration: 0.03, volume: 0.015 },
+  ];
+}
+
+const SOUNDS: Record<Exclude<SoundName, 'month'>, Note[]> = {
+  // Une seule cloche, au loin.
+  coin: bell(1_318.5, 0, 0.05),
   // Deux cloches montantes.
   gain: [...bell(1_318.5, 0, 0.14), ...bell(1_975.5, 0.09, 0.18)],
+  // Trois marches vers le haut.
+  level: [...bell(1_046.5, 0.04, 0.1), ...bell(1_318.5, 0.14, 0.12), ...bell(1_568, 0.24, 0.16)],
   // La sonnette d'une réception, deux coups brefs.
   desk: [...bell(2_349, 0.02, 0.1), ...bell(2_349, 0.17, 0.07)],
+  // Deux notes graves et égales, comme on frappe à une porte.
+  alert: [0.04, 0.24].map((delay) => ({
+    frequency: 311,
+    endFrequency: 294,
+    type: 'triangle',
+    delay,
+    duration: 0.22,
+    volume: 0.2,
+  })),
   // Une chute grave, avec une note médiane pour rester audible sur un téléphone.
   loss: [
     { frequency: 130, endFrequency: 50, type: 'sine', delay: 0.04, duration: 0.6, volume: 0.45 },
     { frequency: 220, endFrequency: 98, type: 'triangle', delay: 0.04, duration: 0.4, volume: 0.14 },
   ],
 };
+
+/** Notes d'un son. Celui du mois change un peu de hauteur au fil de l'année. */
+export const getNotes = (name: SoundName, month: number): Note[] =>
+  name === 'month' ? getMonthNotes(month) : SOUNDS[name];
 
 const ATTACK_SECONDS = 0.004;
 /** Une rampe exponentielle ne peut pas atteindre zéro. */
@@ -166,7 +192,7 @@ function playNote(audio: AudioContext, note: Note): void {
 }
 
 /** Joue des sons, sauf si le joueur les a coupés ou si l'appareil ne sait pas le faire. */
-export function playSounds(names: SoundName[]): void {
+export function playSounds(names: SoundName[], month = 0): void {
   if (names.length === 0 || useSettingsStore.getState().isMuted) {
     return;
   }
@@ -179,5 +205,5 @@ export function playSounds(names: SoundName[]): void {
   if (audio.state === 'suspended') {
     void audio.resume();
   }
-  names.flatMap((name) => SOUNDS[name]).forEach((note) => playNote(audio, note));
+  names.flatMap((name) => getNotes(name, month)).forEach((note) => playNote(audio, note));
 }

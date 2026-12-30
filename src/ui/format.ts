@@ -26,8 +26,16 @@ const compactEuros = new Intl.NumberFormat('fr-FR', {
   maximumSignificantDigits: 3,
   signDisplay: 'negative',
 });
-const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 });
-const wholePercent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
+const percent = new Intl.NumberFormat('fr-FR', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+  signDisplay: 'negative',
+});
+const wholePercent = new Intl.NumberFormat('fr-FR', {
+  style: 'percent',
+  maximumFractionDigits: 0,
+  signDisplay: 'negative',
+});
 const signedPercent = new Intl.NumberFormat('fr-FR', {
   style: 'percent',
   maximumFractionDigits: 1,
@@ -100,6 +108,13 @@ export const formatRooms = (count: number): string =>
 export const formatGameDate = (month: number): string =>
   monthName.format(new Date(START_YEAR, month, 1));
 
+/** « de Marc », mais « d’Inès ». */
+export const formatOf = (name: string): string =>
+  /^[aeiouyàâéèêëîïôöù]/i.test(name) ? `d’${name}` : `de ${name}`;
+
+/** « de janvier 2027 », mais « d’avril 2027 ». */
+export const formatOfGameDate = (month: number): string => formatOf(formatGameDate(month));
+
 /** « janv. 2027 » pour le mois 0. */
 export const formatShortDate = (month: number): string =>
   shortMonthName.format(new Date(START_YEAR, month, 1));
@@ -112,10 +127,20 @@ export const formatMonthName = (month: number): string =>
 export const formatShortMonthName = (month: number): string =>
   shortMonthOnly.format(new Date(START_YEAR, month, 1));
 
-export const getYear = (month: number): number => START_YEAR + Math.floor(month / 12);
+/** « 3 ans et 4 mois », « 1 an », « 8 mois ». */
+export function formatDuration(months: number): string {
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const parts = [
+    years > 0 && `${years}\u00a0an${years > 1 ? 's' : ''}`,
+    (rest > 0 || years === 0) && `${rest}\u00a0mois`,
+  ];
+  return parts.filter(Boolean).join(' et ');
+}
 
-export const getAge = (month: number, startAge: number): number =>
-  startAge + Math.floor(month / 12);
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const getYear = (month: number): number => START_YEAR + Math.floor(month / 12);
 
 /** Lit un montant saisi à la française (« 1 250,50 »). Renvoie NaN si ce n'est pas un nombre. */
 export function parseAmount(input: string): number {

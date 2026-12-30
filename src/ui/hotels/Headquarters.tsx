@@ -6,7 +6,7 @@ import type { GameState, HotelGroup, HotelTalent } from '../../types';
 import { AssetList, ExpandableRow, Facts } from '../components/AssetCard';
 import { LockedRow } from '../components/LockedRow';
 import { SignedValue } from '../components/SignedValue';
-import { formatShortEuros, formatSignedShortEuros } from '../format';
+import { formatOf, formatShortEuros, formatSignedShortEuros } from '../format';
 import { DecisionButton } from './DecisionButton';
 import { ListSection } from './HotelLists';
 
@@ -95,7 +95,7 @@ function TalentRow({ talent, isHired, annualCost, game, group, context }: Talent
         variant={isHired ? 'outline' : 'primary'}
         action={(state) => (isHired ? dismissTalent(state, id) : hireTalent(state, id))}
       >
-        {isHired ? `Se séparer de ${name}` : `Recruter ${name}`}
+        {isHired ? `Se séparer ${formatOf(name)}` : `Recruter ${name}`}
       </DecisionButton>
     </ExpandableRow>
   );

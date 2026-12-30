@@ -1,24 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, GAME_DATA, getPlayerMetrics } from '../src/core/engine';
-import { calculateMonthlyTax } from '../src/core/finance';
+import { getFailureRisk } from '../src/core/business';
+import { createInitialState } from '../src/core/engine';
+import {
+  calculateMonthlyTax,
+  FLAT_TAX_RATE,
+  MATURE_PEA_TAX_RATE,
+} from '../src/core/finance';
+import { GAME_DATA } from '../src/core/gameData';
 import { areValidPolicies, PRICE_RANGE } from '../src/core/hotel';
-import type { EventEffect, HotelEffect } from '../src/types';
+import { getPlayerMetrics } from '../src/core/wealth';
+import glossary from '../src/data/glossary.json';
+import type { BusinessPlan, EventEffect, HotelEffect, LifeEvent, WorkStatus } from '../src/types';
+import { formatEuros, formatPercent } from '../src/ui/format';
 import { PLAYER } from './fixtures';
 
 // TypeScript ne vérifie pas le contenu des JSON : ces tests le font à sa place.
 
-const { assets, events, profiles, goals, hotels } = GAME_DATA;
+const { assets, events, profiles, goals, hotels, careers, retirement } = GAME_DATA;
 const ids = (items: { id: string }[]) => items.map(({ id }) => id);
 const isRate = (value: number) => value >= 0 && value < 1;
 
+/** Apostrophes droites, tirets longs, espaces en trop ou sécables : tout ce qu'un texte évite. */
+function expectCleanText(text: string, source: string): void {
+  expect(text, source).not.toMatch(/['"—]| {2}|^\s|\s$/);
+  // Espace insécable avant la ponctuation double et les unités, et après «.
+  expect(text, source).not.toMatch(/[^\u00a0][:;?!%»€](?!\d)|«[^\u00a0]| [:;?!%»€]/);
+}
+
 describe('assets.json', () => {
-  it('contient les huit actifs prévus, avec des identifiants uniques', () => {
+  it('contient les neuf actifs prévus, avec des identifiants uniques', () => {
     expect(ids(assets)).toEqual([
       'checking-account',
       'regulated-savings',
       'world-etf',
       'single-stock',
       'rental-apartment',
+      'equity-savings-plan',
       'crypto',
       'own-company',
       'hotel-group',
@@ -32,7 +49,7 @@ describe('assets.json', () => {
     expect(idsAtLevel(1)).toEqual(['checking-account', 'regulated-savings']);
     expect(idsAtLevel(2)).toEqual(['world-etf', 'single-stock']);
     expect(idsAtLevel(3)).toEqual(['rental-apartment']);
-    expect(idsAtLevel(4)).toEqual(['crypto', 'own-company']);
+    expect(idsAtLevel(4)).toEqual(['equity-savings-plan', 'crypto', 'own-company']);
     expect(idsAtLevel(5)).toEqual(['hotel-group']);
   });
 
@@ -67,23 +84,37 @@ describe('assets.json', () => {
             expect(isRate(rate)).toBe(true);
           }
           break;
+        case 'pea':
+          expect(asset.depositCap).toBeGreaterThan(0);
+          expect(Number.isInteger(asset.maturityMonths) && asset.maturityMonths > 0).toBe(true);
+          break;
         case 'business':
           expect(asset.startupCost).toBeGreaterThan(0);
-          expect(asset.targetMonthlyProfit).toBeGreaterThan(0);
-          expect(asset.valuationMultiple).toBeGreaterThan(0);
-          expect(asset.rampUpMonths).toBeGreaterThan(0);
-          expect(asset.launchProfitRatio).toBeLessThan(0);
+          expect(isRate(asset.saleFeeRate)).toBe(true);
           expect(asset.failureMorale).toBeLessThan(0);
-          for (const rate of [
-            asset.saleFeeRate,
-            asset.launchValueRatio,
-            asset.earlyStage.monthlyFailureRate,
-            asset.matureStage.monthlyFailureRate,
-          ]) {
-            expect(isRate(rate)).toBe(true);
-          }
+          expect(Object.keys(asset.commitments)).toEqual(['side', 'full-time']);
+          Object.values(asset.commitments).forEach(expectValidPlan);
       }
     }
+  });
+
+  it('ne met que des titres cotés dans le PEA', () => {
+    const securities = assets.filter((asset) => asset.kind === 'security');
+    expect(ids(securities.filter(({ isListed }) => isListed))).toEqual(['world-etf', 'single-stock']);
+    expect(ids(securities.filter(({ isListed }) => !isListed))).toEqual(['crypto']);
+  });
+
+  it('oppose vraiment les deux façons d’entreprendre', () => {
+    const company = assets.find((asset) => asset.kind === 'business')!;
+    const { side, 'full-time': fullTime } = company.commitments;
+    // À côté : un salaire presque entier, mais une petite activité et des soirées en moins.
+    expect(side.launchSalaryShare).toBeLessThan(side.salaryShare);
+    expect(side.salaryShare).toBe(1);
+    expect(side.launchMorale).toBeLessThan(fullTime.launchMorale);
+    // À plein temps : aucun salaire, un bénéfice bien plus haut et moins d'échecs.
+    expect([fullTime.launchSalaryShare, fullTime.salaryShare]).toEqual([0, 0]);
+    expect(fullTime.targetMonthlyProfit).toBeGreaterThan(2 * side.targetMonthlyProfit);
+    expect(getFailureRisk(fullTime, 60)).toBeLessThan(getFailureRisk(side, 60));
   });
 
   it('classe les risques dans l’ordre : immobilier, ETF, action, crypto', () => {
@@ -97,11 +128,89 @@ describe('assets.json', () => {
   });
 });
 
-describe('events.json', () => {
-  it('contient 12 événements de vie et 15 d’hôtels, avec des identifiants uniques', () => {
-    expect(events.filter(({ scope }) => !scope)).toHaveLength(12);
-    expect(events.filter(({ scope }) => scope)).toHaveLength(15);
-    expect(new Set(ids(events)).size).toBe(27);
+describe('events.json et hotelEvents.json', () => {
+  const followUps = events.flatMap(({ choices }) =>
+    choices.flatMap(({ outcomes }) => outcomes.flatMap((outcome) => outcome.followUps ?? [])),
+  );
+  const getTexts = ({ title, description, choices }: LifeEvent): string[] => [
+    title,
+    description,
+    ...choices.flatMap(({ label, outcomes }) => [
+      label,
+      ...outcomes.flatMap(({ text, effects }) => [
+        text,
+        ...effects.flatMap(({ memory }) => memory ?? []),
+      ]),
+    ]),
+  ];
+
+  it('contient plus de 45 événements de vie et plus de 30 d’hôtels, tous différents', () => {
+    expect(events.filter(({ scope }) => !scope).length).toBeGreaterThan(45);
+    expect(events.filter(({ scope }) => scope).length).toBeGreaterThan(30);
+    expect(new Set(ids(events)).size).toBe(events.length);
+  });
+
+  it('garde les événements des anciennes versions, qu’une sauvegarde peut attendre', () => {
+    expect(ids(events)).toEqual(
+      expect.arrayContaining([
+        ...['car-breakdown', 'salary-review', 'training', 'layoff', 'inheritance', 'burnout'],
+        ...['housing-notice', 'energy-bills', 'friend-loan', 'miracle-investment'],
+        ...['client-rates', 'lost-client', 'hotel-influencer', 'hotel-heatwave', 'hotel-strike'],
+        ...['hotel-film', 'hotel-overbooking', 'hotel-leak', 'hotel-inspector', 'hotel-festival'],
+        ...['hotel-bedbugs', 'hotel-idea', 'hotel-review', 'hotel-boiler', 'hotel-apprentices'],
+        ...['hotel-regular', 'hotel-shutdown'],
+      ]),
+    );
+  });
+
+  it('relie de vraies histoires, dont beaucoup reviennent un à cinq ans plus tard', () => {
+    for (const { eventId, minMonths, maxMonths } of followUps) {
+      expect(ids(events)).toContain(eventId);
+      expect(Number.isInteger(minMonths) && Number.isInteger(maxMonths), eventId).toBe(true);
+      expect(minMonths, eventId).toBeGreaterThan(0);
+      expect(maxMonths, eventId).toBeGreaterThanOrEqual(minMonths);
+      expect(maxMonths, eventId).toBeLessThanOrEqual(180);
+    }
+    const slow = followUps.filter(({ minMonths, maxMonths }) => minMonths >= 12 && maxMonths <= 60);
+    expect(new Set(slow.map(({ eventId }) => eventId)).size).toBeGreaterThanOrEqual(12);
+  });
+
+  it('donne une origine à chaque suite, dans le même monde qu’elle', () => {
+    for (const event of events.filter(({ weight }) => weight === undefined)) {
+      const origins = events.filter(({ choices }) =>
+        choices.some(({ outcomes }) =>
+          outcomes.some((outcome) => outcome.followUps?.some(({ eventId }) => eventId === event.id)),
+        ),
+      );
+      expect(origins.length, event.id).toBeGreaterThan(0);
+      for (const origin of origins) {
+        expect(origin.scope, event.id).toBe(event.scope);
+      }
+    }
+  });
+
+  it('distingue le quotidien, les occasions et les coups durs', () => {
+    for (const { id, tone } of events) {
+      expect(['routine', 'opportunity', 'crisis'], id).toContain(tone);
+    }
+    // Un piège garde l'air d'un événement ordinaire : c'est au joueur de le voir.
+    const traps = ['miracle-investment', 'parcel-text', 'fake-banker', 'trading-course', 'betting'];
+    for (const trap of [...traps, 'store-card', 'car-lease', 'hotel-fake-reviews']) {
+      expect(events.find(({ id }) => id === trap)?.tone, trap).toBe('routine');
+    }
+  });
+
+  it('soigne la typographie et la longueur des textes', () => {
+    for (const event of events) {
+      for (const text of getTexts(event)) {
+        expectCleanText(text, event.id);
+      }
+      expect(event.title.length, event.id).toBeLessThanOrEqual(45);
+      expect(event.description.length, event.id).toBeLessThanOrEqual(190);
+      for (const { label } of event.choices) {
+        expect(label.length, `${event.id} : ${label}`).toBeLessThanOrEqual(56);
+      }
+    }
   });
 
   it('sépare l’argent du joueur de celui de ses hôtels', () => {
@@ -124,35 +233,67 @@ describe('events.json', () => {
   });
 
   it('ne nomme un hôtel que si l’événement en concerne un seul', () => {
-    for (const { id, scope, title, description, choices } of events) {
-      const texts = [
-        title,
-        description,
-        ...choices.flatMap(({ label, outcomes }) => [
-          label,
-          ...outcomes.flatMap(({ text, effects }) => [text, ...effects.map(({ memory }) => memory)]),
-        ]),
-      ];
-      const isNamed = texts.some((text) => text?.includes('{hotel}'));
-      expect(isNamed && scope !== 'hotel', id).toBe(false);
+    for (const event of events) {
+      const texts = getTexts(event);
+      const isNamed = texts.some((text) => text.includes('{hotel}'));
+      expect(isNamed && event.scope !== 'hotel', event.id).toBe(false);
       // Aucune autre accolade : ce serait un texte à remplacer oublié.
       expect(texts.join(' ').replaceAll('{hotel}', '')).not.toMatch(/[{}]/);
     }
   });
 
-  it('réserve l’entretien annuel et le licenciement aux salariés, et les clients aux indépendants', () => {
+  it('réserve certaines histoires aux salariés, aux indépendants ou aux études', () => {
     const idsFor = (workStatus: string) =>
       ids(events.filter(({ conditions }) => conditions?.workStatus === workStatus));
-    expect(idsFor('employee')).toEqual(['salary-review', 'layoff']);
-    expect(idsFor('freelance')).toEqual(['client-rates', 'lost-client']);
+    expect(idsFor('employee')).toEqual(expect.arrayContaining(['salary-review', 'layoff']));
+    expect(idsFor('employee').length).toBeGreaterThanOrEqual(12);
+    expect(idsFor('freelance')).toEqual(expect.arrayContaining(['client-rates', 'lost-client']));
+    expect(idsFor('freelance').length).toBeGreaterThanOrEqual(10);
+    expect(idsFor('student')).toEqual(['erasmus', 'exams']);
+  });
+
+  it('aide à rattraper un salaire en retard, quel que soit le choix', () => {
+    const reminders = events.filter(({ conditions }) => conditions?.minMarketGap !== undefined);
+    expect(reminders.map(({ conditions }) => conditions?.workStatus).sort()).toEqual([
+      'employee',
+      'employee',
+      'freelance',
+      'freelance',
+    ]);
+    for (const { id, conditions, choices } of reminders) {
+      const gap = conditions?.minMarketGap ?? 0;
+      expect(gap, id).toBeGreaterThanOrEqual(0.1);
+      // Une hausse ne dépasse guère le retard, et ne change pas ce que vaut le travail du joueur.
+      const effects = choices.flatMap(({ outcomes }) => outcomes.flatMap((o) => o.effects));
+      const raises = effects.map(({ salaryRate = 0 }) => salaryRate);
+      expect(Math.max(...raises), id).toBeLessThanOrEqual(gap + 0.02);
+      expect(Math.min(...raises), id).toBe(0);
+      expect(effects.some(({ skillRate }) => skillRate), id).toBe(false);
+    }
+  });
+
+  it('réserve les histoires d’entreprise à qui en dirige une', () => {
+    for (const event of events) {
+      const changesBusiness = event.choices.some(({ outcomes }) =>
+        outcomes.some(({ effects }) => effects.some(({ businessRate }) => businessRate)),
+      );
+      expect(changesBusiness, event.id).toBe(event.conditions?.ownsBusiness ?? false);
+    }
+    expect(events.filter(({ conditions }) => conditions?.ownsBusiness).length).toBeGreaterThan(4);
   });
 
   it.each(events.map((event) => [event.id, event] as const))('%s est valide', (_id, event) => {
     expect(event.title).not.toBe('');
     expect(event.description).not.toBe('');
-    expect(event.weight).toBeGreaterThan(0);
-    if (event.cooldownMonths !== null) {
-      expect(event.cooldownMonths).toBeGreaterThan(0);
+    if (event.weight === undefined) {
+      // Une suite n'est jamais tirée au sort : un délai n'aurait aucun effet.
+      expect(event.cooldownMonths).toBeUndefined();
+    } else {
+      expect(event.weight).toBeGreaterThan(0);
+      // Au moins trois ans avant de revoir la même carte ; un an pour l'épuisement.
+      const { cooldownMonths } = event;
+      expect(cooldownMonths).toBeDefined();
+      expect(cooldownMonths ?? Infinity).toBeGreaterThanOrEqual(event.id === 'burnout' ? 12 : 36);
     }
 
     expect(event.choices.length).toBeGreaterThanOrEqual(2);
@@ -164,7 +305,7 @@ describe('events.json', () => {
       expect(total, choice.id).toBeCloseTo(1, 10);
       for (const outcome of choice.outcomes) {
         expect(outcome.text).not.toBe('');
-        expect(outcome.effects.some(hasConsequence), choice.id).toBe(true);
+        expect(outcome.effects.some(hasConsequence) || outcome.followUps, choice.id).toBeTruthy();
         outcome.effects.forEach(expectValidEffect);
       }
     }
@@ -213,6 +354,112 @@ describe('profiles.json', () => {
     );
     expect(firstJob.malus).toContain(`${firstJob.effects[0].durationMonths! / 12} ans`);
     expect(freelance.bonus.replace(/\s/g, '')).toContain(`${freelance.cash}€`);
+  });
+});
+
+describe('careers.json', () => {
+  const { experience, chances, comeback, moves } = careers;
+
+  it('garde des règles plausibles', () => {
+    expect(experience.annualGrowth).toBeGreaterThan(0);
+    expect(experience.annualGrowth).toBeLessThan(0.02);
+    expect(chances.min).toBeGreaterThan(0);
+    expect(chances.max).toBeLessThan(1);
+    expect(chances.min).toBeLessThan(chances.max);
+    expect(chances.phases.recession).toBeLessThan(0);
+    expect(isRate(comeback.salaryShare) && isRate(comeback.searchIncomeShare)).toBe(true);
+    expect(comeback.searchMonths).toBeGreaterThan(0);
+  });
+
+  it('propose des démarches à chaque métier dès la première année', () => {
+    const movesFor = (status: WorkStatus) =>
+      moves.filter(({ workStatuses }) => workStatuses.includes(status));
+    expect(ids(movesFor('employee'))).toEqual(['ask-raise', 'change-job', 'train']);
+    expect(ids(movesFor('freelance'))).toEqual(['raise-rates', 'bigger-clients', 'train']);
+    expect(ids(movesFor('student'))).toEqual(['extra-shifts', 'tutoring']);
+    expect(ids(movesFor('founder'))).toEqual(['train']);
+    for (const { firstMonth, id } of moves) {
+      expect(firstMonth, id).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it.each(moves.map((move) => [move.id, move] as const))('%s est valide', (_id, move) => {
+    expect(move.chance).toBeGreaterThan(0);
+    expect(move.chance).toBeLessThanOrEqual(1);
+    expect(move.cooldownMonths).toBeGreaterThanOrEqual(8);
+    for (const id of move.postpones ?? []) {
+      expect(ids(moves)).toContain(id);
+    }
+    if (move.raise) {
+      expect(move.raise.min).toBeGreaterThan(0);
+      expect(move.raise.max).toBeGreaterThan(move.raise.min);
+    }
+    expect(move.failures.length > 0).toBe(move.chance < 1);
+    for (const outcomes of [move.successes, move.failures].filter(({ length }) => length > 0)) {
+      expect(outcomes.reduce((sum, { probability }) => sum + probability, 0)).toBeCloseTo(1, 10);
+      for (const { text, effects, followUps } of outcomes) {
+        expectCleanText(text, move.id);
+        expect(followUps).toBeUndefined();
+        effects.forEach(expectValidEffect);
+      }
+    }
+    expect(move.name.length).toBeLessThanOrEqual(32);
+    expect(move.description.length).toBeLessThanOrEqual(150);
+  });
+});
+
+describe('retirement.json', () => {
+  it('compare le joueur à un livret et un ETF qui existent', () => {
+    const { age, minMonths, withdrawalRate, passive } = retirement;
+    expect(age).toBe(65);
+    expect(minMonths).toBeGreaterThanOrEqual(12);
+    expect(withdrawalRate).toBe(0.04);
+    expect(assets.find(({ id }) => id === passive.savingsAssetId)?.kind).toBe('savings');
+    expect(assets.find(({ id }) => id === passive.securityAssetId)?.kind).toBe('security');
+    expect(passive.reserveMonths).toBeGreaterThan(0);
+  });
+});
+
+describe('glossary.json', () => {
+  it('explique chaque notion en deux phrases au plus', () => {
+    expect(Object.keys(glossary)).toEqual([
+      'inflation',
+      'savings-cap',
+      'flat-tax',
+      'capital-losses',
+      'pea',
+      'rental-vacancy',
+      'leverage',
+      'variable-rate',
+      'four-percent-rule',
+    ]);
+    for (const [term, { title, text }] of Object.entries(glossary)) {
+      expectCleanText(title, term);
+      expectCleanText(text, term);
+      expect(text.match(/[.!?](?=\s|$)/g)?.length, term).toBeLessThanOrEqual(2);
+      expect(text.length, term).toBeLessThanOrEqual(200);
+    }
+  });
+
+  it('donne les mêmes chiffres que le moteur', () => {
+    const plain = (text: string) => text.replace(/\s/g, ' ');
+    const expectText = (term: keyof typeof glossary, ...numbers: string[]) => {
+      for (const number of numbers) {
+        expect(plain(glossary[term].text), term).toContain(plain(number));
+      }
+    };
+    const byKind = Object.fromEntries(assets.map((asset) => [asset.kind, asset]));
+    const [flatTax, peaTax] = [FLAT_TAX_RATE, MATURE_PEA_TAX_RATE].map(formatPercent);
+    expectText('flat-tax', flatTax);
+    expectText('pea', flatTax, peaTax, 'cinq ans');
+    expect(byKind.pea).toMatchObject({ maturityMonths: 5 * 12 });
+    const savings = assets.find((asset) => asset.kind === 'savings');
+    expectText('savings-cap', formatEuros(savings!.depositCap));
+    expectText('rental-vacancy', 'trois semaines');
+    const property = assets.find((asset) => asset.kind === 'realEstate');
+    expect(Math.round(property!.vacancyRate * 52)).toBe(3);
+    expectText('leverage', formatPercent(property!.loan.minDownPaymentRate));
+    expectText('four-percent-rule', formatPercent(retirement.withdrawalRate));
   });
 });
 
@@ -379,8 +626,32 @@ describe('hotels.json', () => {
   });
 });
 
-function hasConsequence({ cash, salaryRate, monthlyExpenses, morale, hotel }: EventEffect): boolean {
-  return [cash, salaryRate, monthlyExpenses, morale, hotel].some((value) => value !== undefined);
+function hasConsequence(effect: EventEffect): boolean {
+  const { cash, salaryRate, businessRate, monthlyExpenses, morale, hotel } = effect;
+  return [cash, salaryRate, businessRate, monthlyExpenses, morale, hotel].some(
+    (value) => value !== undefined,
+  );
+}
+
+function expectValidPlan(plan: BusinessPlan): void {
+  expect(plan.name).not.toBe('');
+  expect(plan.description).not.toBe('');
+  expect(plan.targetMonthlyProfit).toBeGreaterThan(0);
+  expect(plan.valuationMultiple).toBeGreaterThan(0);
+  expect(plan.rampUpMonths).toBeGreaterThan(0);
+  expect(plan.launchProfitRatio).toBeLessThan(0);
+  for (const morale of [plan.launchMorale, plan.morale]) {
+    // Assez haut pour ne pas condamner le joueur à l'épuisement.
+    expect(morale).toBeGreaterThan(40);
+    expect(morale).toBeLessThan(80);
+  }
+  for (const rate of [
+    plan.launchValueRatio,
+    plan.earlyStage.monthlyFailureRate,
+    plan.matureStage.monthlyFailureRate,
+  ]) {
+    expect(isRate(rate)).toBe(true);
+  }
 }
 
 function expectValidEffect(effect: EventEffect): void {
@@ -389,6 +660,8 @@ function expectValidEffect(effect: EventEffect): void {
     'durationMonths',
     'cash',
     'salaryRate',
+    'skillRate',
+    'businessRate',
     'monthlyExpenses',
     'morale',
   ];
@@ -408,8 +681,8 @@ function expectValidEffect(effect: EventEffect): void {
     }
   }
   if (effect.salaryRate !== undefined) {
-    // Un salaire peut doubler, mais jamais devenir négatif.
-    expect(effect.salaryRate).toBeGreaterThan(-1);
+    // Un salaire peut doubler ou s'arrêter quelques mois, mais jamais devenir négatif.
+    expect(effect.salaryRate).toBeGreaterThanOrEqual(effect.durationMonths ? -1 : -0.5);
     expect(effect.salaryRate).toBeLessThan(1.5);
   }
 }

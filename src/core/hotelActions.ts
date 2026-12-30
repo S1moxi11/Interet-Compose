@@ -13,8 +13,8 @@ import type {
   HotelWork,
 } from '../types';
 import { fail, isPositiveAmount, normalizeName, remember, succeed, sum } from './common';
-import { GAME_DATA } from './engine';
 import { calculateDividendTax } from './finance';
+import { GAME_DATA, requireOnlyAsset } from './gameData';
 import {
   areValidPolicies,
   getHotelValue,
@@ -47,6 +47,7 @@ import {
   getKnownBuilding,
   negotiate,
 } from './hotelMarket';
+import { recordFlow } from './ledger';
 import { createRandom } from './market';
 import { isAssetUnlocked } from './unlocks';
 
@@ -199,8 +200,8 @@ export function foundHotelGroup(
 ): ActionResult {
   if (state.status === 'bankrupt') return fail('game-over');
   if (state.hotelGroup) return fail('hotel-group-exists');
-  const asset = data.assets.find(({ kind }) => kind === 'hotelGroup');
-  if (!asset || !isAssetUnlocked(asset, state.unlockedLevel)) return fail('locked-asset');
+  const asset = requireOnlyAsset(data, 'hotelGroup');
+  if (!isAssetUnlocked(asset, state.unlockedLevel)) return fail('locked-asset');
   const groupName = normalizeName(name, MAX_NAME_LENGTH);
   if (!groupName) return fail('invalid-name');
   if (!isPositiveAmount(contribution)) return fail('invalid-amount');
@@ -219,12 +220,16 @@ export function foundHotelGroup(
     data.hotels,
     random,
   );
-  const next: GameState = {
-    ...state,
-    cash: state.cash - contribution,
-    hotelGroup,
-    randomStates: { ...state.randomStates, hotels: random.getState() },
-  };
+  const next = recordFlow(
+    {
+      ...state,
+      cash: state.cash - contribution,
+      hotelGroup,
+      randomStates: { ...state.randomStates, hotels: random.getState() },
+    },
+    asset.id,
+    -contribution,
+  );
   return succeed(remember(next, { kind: 'group-founded', name: groupName }));
 }
 
@@ -237,7 +242,7 @@ export const contributeToGroup = (
   withGroup(state, data, (group) => {
     if (!isPositiveAmount(amount)) return fail('invalid-amount');
     if (amount > state.cash) return fail('insufficient-funds');
-    return succeed({
+    const next = {
       ...state,
       cash: state.cash - amount,
       hotelGroup: {
@@ -245,7 +250,8 @@ export const contributeToGroup = (
         cash: group.cash + amount,
         shareholderLoan: group.shareholderLoan + amount,
       },
-    });
+    };
+    return succeed(recordFlow(next, requireOnlyAsset(data, 'hotelGroup').id, -amount));
   });
 
 /** Sort de l'argent du groupe : d'abord les apports, puis des dividendes imposés. */
@@ -258,15 +264,19 @@ export const withdrawFromGroup = (
     if (!isPositiveAmount(amount)) return fail('invalid-amount');
     if (amount > group.cash) return fail('insufficient-group-funds');
     const { repaid, dividend } = splitWithdrawal(group, amount);
-    return succeed({
+    const tax = calculateDividendTax(dividend);
+    const next = {
       ...state,
-      cash: state.cash + amount - calculateDividendTax(dividend),
+      cash: state.cash + amount - tax,
       hotelGroup: {
         ...group,
         cash: group.cash - amount,
         shareholderLoan: group.shareholderLoan - repaid,
       },
-    });
+    };
+    return succeed(
+      recordFlow(next, requireOnlyAsset(data, 'hotelGroup').id, amount - tax, { taxes: tax }),
+    );
   });
 
 // ---------------------------------------------------------------------------

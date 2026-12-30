@@ -17,8 +17,8 @@ interface AmountFormProps {
 }
 
 const SHORTCUTS = [
-  { label: '25 %', share: 0.25 },
-  { label: '50 %', share: 0.5 },
+  { label: '25\u00a0%', share: 0.25 },
+  { label: '50\u00a0%', share: 0.5 },
   { label: 'Tout', share: 1 },
 ];
 
@@ -54,7 +54,7 @@ export function AmountForm({
         {label}
       </label>
       <p className="text-sm text-ink-soft">
-        {maxLabel} : <span className="tabular-nums">{formatCents(floorToCents(max))}</span>
+        {maxLabel}&nbsp;: <span className="tabular-nums">{formatCents(floorToCents(max))}</span>
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">

@@ -1,4 +1,10 @@
-import type { AnnualRate, LoanInstallment, LoanTerms, MonthlyRate } from '../types';
+import type {
+  AnnualRate,
+  CapitalLoss,
+  LoanInstallment,
+  LoanTerms,
+  MonthlyRate,
+} from '../types';
 
 // Aucun arrondi ici : les montants restent en précision décimale complète
 // et ne sont arrondis qu'à l'affichage.
@@ -192,15 +198,25 @@ const TAXABLE_SALARY_SHARE = 0.9;
 const TAXABLE_RENT_SHARE = 0.7;
 const RENTAL_SOCIAL_CONTRIBUTION_RATE = 0.172;
 
-/** Flat tax : dividendes et plus-values sur titres, cryptomonnaies et parts d'entreprise. */
-const FLAT_TAX_RATE = 0.314;
+/**
+ * Flat tax : dividendes et plus-values sur titres, cryptomonnaies et parts d'entreprise.
+ * 12,8 % d'impôt et 18,6 % de prélèvements sociaux.
+ */
+export const FLAT_TAX_RATE = 0.314;
+
+/** Un PEA de plus de cinq ans ne paie plus que les prélèvements sociaux. */
+export const MATURE_PEA_TAX_RATE = 0.186;
 
 /** Immobilier : 19 % + 17,2 %, sans abattement pour durée de détention. */
 const CAPITAL_GAINS_TAX_RATES = {
   security: FLAT_TAX_RATE,
   business: FLAT_TAX_RATE,
+  maturePea: MATURE_PEA_TAX_RATE,
   realEstate: 0.362,
 };
+
+/** Une perte en bourse se déduit des gains des dix années suivantes. */
+const LOSS_CARRY_MONTHS = 120;
 
 /** Impôt sur les sociétés : taux réduit des PME, puis taux normal. */
 const CORPORATE_TAX_BRACKETS = [
@@ -262,4 +278,27 @@ export function calculateCapitalGainsTax(
 ): number {
   assertFinite(gain, 'gain');
   return gain > 0 ? gain * CAPITAL_GAINS_TAX_RATES[assetKind] : 0;
+}
+
+/**
+ * Compense un gain en bourse avec les pertes reportées, des plus anciennes aux plus récentes.
+ * Une nouvelle perte s'ajoute à la liste ; celles de plus de dix ans sont oubliées.
+ */
+export function offsetCapitalGain(
+  gain: number,
+  losses: CapitalLoss[],
+  month: number,
+): { taxableGain: number; losses: CapitalLoss[] } {
+  assertFinite(gain, 'gain');
+  const usable = losses.filter((loss) => month - loss.month <= LOSS_CARRY_MONTHS);
+  if (gain < 0) {
+    return { taxableGain: 0, losses: [...usable, { month, amount: -gain }] };
+  }
+  let taxableGain = gain;
+  const remaining = usable.flatMap((loss) => {
+    const used = Math.min(loss.amount, taxableGain);
+    taxableGain -= used;
+    return loss.amount > used ? [{ ...loss, amount: loss.amount - used }] : [];
+  });
+  return { taxableGain, losses: remaining };
 }

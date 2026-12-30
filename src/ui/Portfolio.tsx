@@ -1,6 +1,9 @@
-import { GAME_DATA, sellSecurity } from '../core/engine';
+import { FLAT_TAX_RATE } from '../core/finance';
+import { GAME_DATA } from '../core/gameData';
 import { countRooms, getGroupValue, getOpenedHotels } from '../core/hotelGroup';
+import { sellSecurity } from '../core/securities';
 import { isAssetUnlocked } from '../core/unlocks';
+import { getDeductibleLosses } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';
 import type {
   AssetDefinition,
@@ -17,6 +20,7 @@ import { BusinessCard } from './components/BusinessCard';
 import { Button } from './components/Button';
 import { HistoryChart } from './components/Chart';
 import { LockedRow } from './components/LockedRow';
+import { PeaCard } from './components/PeaCard';
 import { RealEstateCard } from './components/RealEstateCard';
 import { SignedValue } from './components/SignedValue';
 import { TradePanel } from './components/TradePanel';
@@ -31,6 +35,7 @@ import {
   formatSignedPercent,
   formatUnits,
 } from './format';
+import { describeSecuritySale } from './messages';
 
 interface PortfolioProps {
   game: GameState;
@@ -93,6 +98,8 @@ function UnlockedAsset({
       return <SecurityCard asset={asset} game={game} history={history} />;
     case 'realEstate':
       return <RealEstateCard asset={asset} game={game} history={history} />;
+    case 'pea':
+      return <PeaCard asset={asset} game={game} />;
     case 'business':
       return <BusinessCard asset={asset} game={game} />;
     case 'hotelGroup':
@@ -140,7 +147,7 @@ function CheckingCard({ asset, game }: { asset: CheckingAsset; game: GameState }
     >
       <Facts
         items={[
-          { label: 'Rendement', value: '0 %' },
+          { label: 'Rendement', value: '0\u00a0%' },
           { label: 'Découvert autorisé', value: formatEuros(asset.overdraftLimit) },
           { label: 'Taux du découvert', value: `${formatPercent(asset.overdraftAnnualRate)}/an` },
         ]}
@@ -167,7 +174,11 @@ function SavingsCard({ asset, game }: { asset: SavingsAsset; game: GameState }) 
       <Facts
         items={[
           { label: 'Rendement garanti', value: `${formatPercent(asset.annualRate)}/an` },
-          { label: 'Plafond de versement', value: formatEuros(asset.depositCap) },
+          {
+            label: 'Plafond de versement',
+            term: 'savings-cap',
+            value: formatEuros(asset.depositCap),
+          },
           { label: 'Encore possible', value: isFull ? 'Plafond atteint' : formatEuros(room) },
         ]}
       />
@@ -230,6 +241,7 @@ function SecurityCard({
   const holding = game.holdings[asset.id];
   const value = holding ? holding.units * price : 0;
   const gain = holding ? value - holding.costBasis : 0;
+  const deductibleLosses = asset.isListed ? getDeductibleLosses(game) : 0;
   const points = getPricePoints(history, asset.id);
 
   /** Convertit un montant en parts ; tout vendre ne laisse aucun reste dû aux arrondis. */
@@ -262,18 +274,37 @@ function SecurityCard({
           { label: 'Prix de la part', value: formatCents(price) },
           { label: 'Rendement typique', value: `${formatPercent(asset.annualReturn)}/an` },
           { label: 'Risque', value: getRiskLabel(asset.annualVolatility) },
+          {
+            label: 'Impôt à la vente',
+            term: 'flat-tax',
+            value: `${formatPercent(FLAT_TAX_RATE)} du gain`,
+          },
           ...(holding
             ? [
                 { label: 'Parts détenues', value: formatUnits(holding.units) },
                 { label: 'Total investi', value: formatEuros(holding.costBasis) },
                 {
                   label: 'Gain ou perte',
+                  // Expliquée ici quand il n'y a pas encore de perte reportée à montrer.
+                  term:
+                    asset.isListed && gain < 0 && deductibleLosses === 0
+                      ? 'capital-losses'
+                      : undefined,
                   value: (
                     <SignedValue value={gain}>
                       {formatSignedEuros(gain)} ({formatSignedPercent(gain / holding.costBasis)})
                     </SignedValue>
                   ),
-                },
+                } as const,
+              ]
+            : []),
+          ...(deductibleLosses > 0
+            ? [
+                {
+                  label: 'Pertes à déduire',
+                  term: 'capital-losses',
+                  value: formatEuros(deductibleLosses),
+                } as const,
               ]
             : []),
         ]}
@@ -290,7 +321,9 @@ function SecurityCard({
             isDisabled: game.cash < 0.01,
             onSubmit: (amount) => buyUnits(asset.id, amount),
             renderDetail: (amount) =>
-              `Dont ${formatCents(amount * asset.transactionFeeRate)} de frais de courtage.`,
+              `Dont ${formatCents(amount * asset.transactionFeeRate)} de frais de courtage.${
+                asset.isListed && game.pea ? ' Ton PEA peut aussi l’accueillir\u00a0: ouvre sa ligne.' : ''
+              }`,
           },
           {
             tabLabel: 'Vendre',
@@ -303,9 +336,7 @@ function SecurityCard({
             renderDetail: (amount) => {
               // Simule la vente avec le moteur : l'interface ne refait aucun calcul d'impôt.
               const preview = sellSecurity(game, asset.id, toUnits(amount));
-              return preview.ok
-                ? `Tu recevras ${formatCents(preview.state.cash - game.cash)}, frais et impôt sur le gain déduits.`
-                : null;
+              return preview.ok ? describeSecuritySale(game, preview.state, asset) : null;
             },
           },
         ]}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState, GAME_DATA, getNetWorth } from '../src/core/engine';
+import { createInitialState } from '../src/core/engine';
+import { GAME_DATA } from '../src/core/gameData';
 import { getHotelValue, getProjectQuote } from '../src/core/hotel';
 import {
   auditListing,
@@ -35,6 +36,7 @@ import {
   getSaleProceeds,
 } from '../src/core/hotelGroup';
 import { getAuditCost } from '../src/core/hotelMarket';
+import { getNetWorth } from '../src/core/wealth';
 import type {
   ActionResult,
   GameState,
@@ -243,6 +245,26 @@ describe('trésorerie', () => {
     const after = stateAfter(withdrawFromGroup(createOwner(), 150_000));
     expect(after.cash).toBeCloseTo(50_000 + 100_000 + 50_000 * (1 - 0.314), 6);
     expect(groupOf(after)).toMatchObject({ cash: 50_000, shareholderLoan: 0 });
+  });
+
+  it('note chaque mouvement dans les comptes du joueur, impôt compris', () => {
+    const flowsOf = ({ ledger }: GameState) => ledger.flows['hotel-group'] ?? 0;
+    const state = createOwner();
+    const paid = stateAfter(contributeToGroup(state, 20_000));
+    expect(flowsOf(paid) - flowsOf(state)).toBeCloseTo(-20_000, 8);
+    // 120 000 € d'apports sans impôt, puis 50 000 € de dividendes.
+    const back = stateAfter(withdrawFromGroup(paid, 170_000));
+    expect(back.ledger.taxes - paid.ledger.taxes).toBeCloseTo(50_000 * 0.314, 8);
+    expect(flowsOf(back) - flowsOf(paid)).toBeCloseTo(170_000 - 50_000 * 0.314, 8);
+
+    const founded = stateAfter(
+      foundHotelGroup(
+        { ...createInitialState(1, PLAYER, quietData), cash: 90_000, unlockedLevel: 5 },
+        'A',
+        80_000,
+      ),
+    );
+    expect(flowsOf(founded)).toBe(-80_000);
   });
 
   it('refuse les montants impossibles', () => {

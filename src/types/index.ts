@@ -78,8 +78,19 @@ interface MarketPricedAsset extends BaseAsset {
 /** Titre ou cryptomonnaie : s'achète et se vend en parts, à tout moment. */
 export interface SecurityAsset extends MarketPricedAsset {
   kind: 'security';
+  /** Coté en bourse : accepté dans un PEA, et ses pertes se déduisent des gains suivants. */
+  isListed: boolean;
   /** Frais de courtage, en part du montant acheté ou vendu. */
   transactionFeeRate: number;
+}
+
+/** Plan d'épargne en actions : une enveloppe qui réduit l'impôt sur les titres cotés. */
+export interface PeaAsset extends BaseAsset {
+  kind: 'pea';
+  /** Plafond des versements cumulés depuis l'ouverture, gains non compris. */
+  depositCap: number;
+  /** Âge du plan à partir duquel les retraits sont permis et presque pas imposés. */
+  maturityMonths: number;
 }
 
 export interface RealEstateAsset extends MarketPricedAsset {
@@ -111,21 +122,25 @@ export interface BusinessStage {
   monthlyFailureRate: number;
 }
 
-export interface BusinessAsset extends BaseAsset {
-  kind: 'business';
-  /** Investissement initial, en euros du début de partie. */
-  startupCost: number;
+/** Temps que le joueur consacre à son entreprise : à côté de son travail, ou à la place. */
+export type BusinessCommitment = 'side' | 'full-time';
+
+/** Ce que deviennent l'entreprise et la vie du joueur selon le temps qu'il y consacre. */
+export interface BusinessPlan {
+  name: string;
+  description: string;
+  /** Part de son salaire que le joueur touche encore pendant le lancement, puis après. */
+  launchSalaryShare: number;
+  salaryShare: number;
+  /** Niveau vers lequel revient le moral pendant le lancement, puis après. */
+  launchMorale: number;
+  morale: number;
   /** Bénéfice mensuel visé une fois l'activité lancée, en euros du début de partie. */
   targetMonthlyProfit: number;
   /** Ampleur des bons et mauvais mois, en part du bénéfice normal. */
   profitVolatility: number;
-  /** Réaction aux cycles : 1 = suit le marché, 0 = y est insensible. */
-  marketSensitivity: number;
   /** Une entreprise se vend ce nombre d'années de bénéfices. */
   valuationMultiple: number;
-  saleFeeRate: number;
-  /** Variation du moral en cas d'échec. */
-  failureMorale: number;
   /** Pendant le lancement, bénéfice et valeur montent peu à peu vers leur niveau normal. */
   rampUpMonths: number;
   /** Bénéfice du premier mois, en part du bénéfice normal ; négatif = pertes de démarrage. */
@@ -134,6 +149,18 @@ export interface BusinessAsset extends BaseAsset {
   launchValueRatio: number;
   earlyStage: BusinessStage & { durationMonths: number };
   matureStage: BusinessStage;
+}
+
+export interface BusinessAsset extends BaseAsset {
+  kind: 'business';
+  /** Investissement initial, en euros du début de partie. */
+  startupCost: number;
+  /** Réaction aux cycles : 1 = suit le marché, 0 = y est insensible. */
+  marketSensitivity: number;
+  saleFeeRate: number;
+  /** Variation du moral en cas d'échec. */
+  failureMorale: number;
+  commitments: Record<BusinessCommitment, BusinessPlan>;
 }
 
 /** Groupe hôtelier : une société à part, décrite dans src/data/hotels.json. */
@@ -146,6 +173,7 @@ export type AssetDefinition =
   | CheckingAsset
   | SavingsAsset
   | MarketAsset
+  | PeaAsset
   | BusinessAsset
   | HotelGroupAsset;
 
@@ -382,7 +410,7 @@ export interface HotelData {
 }
 
 // ---------------------------------------------------------------------------
-// Événements de vie (src/data/events.json)
+// Événements de vie (src/data/events.json) et d'hôtel (src/data/hotelEvents.json)
 // ---------------------------------------------------------------------------
 
 /**
@@ -398,6 +426,10 @@ export interface EventEffect {
   cash?: number;
   /** Variation relative du salaire : 0.05 = +5 %. */
   salaryRate?: number;
+  /** Variation durable de ce que vaut le joueur sur le marché du travail (formation, promotion…). */
+  skillRate?: number;
+  /** Variation durable du bénéfice normal de l'entreprise du joueur. */
+  businessRate?: number;
   /** Variation des dépenses mensuelles, en euros. */
   monthlyExpenses?: number;
   /** Variation du moral, en points (moral de 0 à 100). */
@@ -426,11 +458,20 @@ export interface HotelEffect {
   demandMonths?: number;
 }
 
+/** Autre événement que ce choix déclenchera, des mois ou des années plus tard. */
+export interface FollowUp {
+  eventId: string;
+  /** Le délai est tiré au sort entre ces deux bornes. */
+  minMonths: number;
+  maxMonths: number;
+}
+
 /** Issue possible d'un choix. Les probabilités d'un même choix totalisent 1. */
 export interface EventOutcome {
   probability: number;
   text: string;
   effects: EventEffect[];
+  followUps?: FollowUp[];
 }
 
 export interface EventChoice {
@@ -442,20 +483,33 @@ export interface EventChoice {
 export interface EventConditions {
   /** Réserve l'événement à une situation professionnelle. */
   workStatus?: WorkStatus;
+  /** Réserve l'événement au joueur qui dirige une entreprise. */
+  ownsBusiness?: boolean;
+  /** Retard des revenus du joueur sur le marché du travail : 0.12 = le marché paie 12 % de plus. */
+  minMarketGap?: number;
   minMonth?: number;
   minLevel?: UnlockLevel;
   minMorale?: number;
   maxMorale?: number;
+  minAge?: number;
+  maxAge?: number;
 }
+
+/** Petits tracas du quotidien, belle occasion ou coup dur : l'écran les distingue au premier regard. */
+export type EventTone = 'routine' | 'opportunity' | 'crisis';
 
 export interface LifeEvent {
   id: string;
   title: string;
   description: string;
-  /** Fréquence relative par rapport aux autres événements possibles. */
-  weight: number;
-  /** Mois minimum entre deux apparitions ; null = une seule fois par partie. */
-  cooldownMonths: number | null;
+  tone: EventTone;
+  /**
+   * Fréquence relative par rapport aux autres événements possibles.
+   * Absente : l'événement n'est jamais tiré au sort, il n'arrive que comme suite d'un choix.
+   */
+  weight?: number;
+  /** Mois minimum entre deux tirages ; null = un seul tirage par partie. Absent pour une suite. */
+  cooldownMonths?: number | null;
   /**
    * « hotel » : concerne un hôtel ouvert du groupe, tiré au sort, et {hotel} devient son nom.
    * « group » : concerne tous les hôtels ouverts. Absent : la vie personnelle du joueur.
@@ -470,7 +524,7 @@ export interface LifeEvent {
 // ---------------------------------------------------------------------------
 
 /** Détermine la régularité des revenus, le regard de la banque et certains événements. */
-export type WorkStatus = 'student' | 'employee' | 'freelance';
+export type WorkStatus = 'student' | 'employee' | 'freelance' | 'founder';
 
 /** Situation de départ au choix du joueur. */
 export interface StartingProfile {
@@ -489,6 +543,70 @@ export interface StartingProfile {
   malus: string;
   /** Effets de départ, immédiats ou différés, comme ceux d'un événement. */
   effects: EventEffect[];
+}
+
+// ---------------------------------------------------------------------------
+// Carrière (src/data/careers.json)
+// ---------------------------------------------------------------------------
+
+/** Hausse de revenus d'une démarche réussie : elle rattrape surtout le retard sur le marché. */
+export interface CareerRaise {
+  /** Part du retard rattrapée d'un coup. */
+  catchUp: number;
+  /** Petit plus, même sans retard. */
+  bonus: number;
+  min: number;
+  max: number;
+}
+
+/** Démarche que le joueur lance quand il veut pour faire progresser ses revenus. */
+export interface CareerMove {
+  id: string;
+  workStatuses: WorkStatus[];
+  name: string;
+  description: string;
+  /** Premier mois de la partie où elle est possible, puis attente entre deux tentatives. */
+  firstMonth: number;
+  cooldownMonths: number;
+  /** Autres démarches qui repartent de zéro : on ne demande pas d'augmentation en arrivant. */
+  postpones?: string[];
+  /** Coût en euros du début de partie. */
+  cost?: number;
+  /** Chances de réussite ; avec `raise`, le retard, le moral et la conjoncture les font varier. */
+  chance: number;
+  raise?: CareerRaise;
+  successes: EventOutcome[];
+  failures: EventOutcome[];
+}
+
+export interface CareerData {
+  /** Chaque année d'expérience augmente la valeur du joueur sur le marché, jusqu'à cet âge. */
+  experience: { annualGrowth: AnnualRate; untilAge: number };
+  chances: {
+    /** Points de chance gagnés pour 1 % de retard, et pour un point de moral. */
+    perGapPoint: number;
+    perMoralePoint: number;
+    phases: Record<MarketPhase, number>;
+    min: number;
+    max: number;
+  };
+  /** Retour au travail après une entreprise à plein temps. */
+  comeback: { salaryShare: number; searchMonths: number; searchIncomeShare: number };
+  moves: CareerMove[];
+}
+
+// ---------------------------------------------------------------------------
+// Retraite (src/data/retirement.json)
+// ---------------------------------------------------------------------------
+
+export interface RetirementRules {
+  age: number;
+  /** Mois de comptes nécessaires : une ancienne partie, convertie tard, attend d'avoir du recul. */
+  minMonths: number;
+  /** Part du patrimoine que l'on peut dépenser chaque année sans l'épuiser. */
+  withdrawalRate: number;
+  /** Portefeuille témoin : quelques mois de dépenses sur un livret, tout le reste en ETF. */
+  passive: { savingsAssetId: string; securityAssetId: string; reserveMonths: number };
 }
 
 /** Chiffres clés du joueur, utilisés par les niveaux et les objectifs de vie. */
@@ -534,6 +652,8 @@ export interface GameData {
   events: LifeEvent[];
   profiles: StartingProfile[];
   goals: LifeGoal[];
+  careers: CareerData;
+  retirement: RetirementRules;
   hotels: HotelData;
 }
 
@@ -563,6 +683,64 @@ export interface Holding {
   costBasis: number;
 }
 
+/** PEA du joueur. Les achats et les ventes faits dans le plan ne paient aucun impôt. */
+export interface Pea {
+  openedMonth: number;
+  /** Versements cumulés depuis l'ouverture : ce sont eux que le plafond limite. */
+  deposits: number;
+  /** Versements encore dans le plan : le reste de sa valeur est un gain, imposé au retrait. */
+  costBasis: number;
+  /** Argent en attente dans le plan, par exemple après une vente. */
+  cash: number;
+  holdings: Record<string, Holding>;
+}
+
+/** Perte en bourse, encore déductible des gains suivants. */
+export interface CapitalLoss {
+  month: number;
+  amount: number;
+}
+
+/** Portefeuille témoin : la même vie que le joueur, sans aucune autre décision d'investissement. */
+export interface PassivePortfolio {
+  savings: number;
+  security: Holding;
+}
+
+/**
+ * Comptes tenus depuis le début de la partie pour le bilan de retraite.
+ * Tout est en euros du premier mois : on peut ainsi additionner des sommes payées à trente ans d'écart.
+ */
+export interface Ledger {
+  /** Premier mois compté : 0, sauf pour une partie plus ancienne que ces comptes. */
+  startMonth: number;
+  /** Par actif : argent reçu moins argent versé. Avec sa valeur actuelle, on obtient son gain. */
+  flows: Record<string, number>;
+  /** Revenus du travail, avant impôt. */
+  workIncome: number;
+  taxes: number;
+  fees: number;
+  loanInterest: number;
+  passive: PassivePortfolio;
+}
+
+/** Bilan figé le jour de la retraite, en euros de ce jour-là. */
+export interface RetirementReport {
+  month: number;
+  /** Premier mois compté dans ce bilan. */
+  startMonth: number;
+  netWorth: number;
+  monthlyExpenses: number;
+  /** Gain de chaque actif après frais, impôt et inflation, du meilleur au pire. */
+  gains: { assetId: string; amount: number }[];
+  workIncome: number;
+  taxes: number;
+  fees: number;
+  loanInterest: number;
+  /** Ce qu'aurait donné la même vie avec un livret et un ETF, sans jamais rien changer. */
+  passiveNetWorth: number;
+}
+
 export interface Property {
   id: string;
   assetId: string;
@@ -580,6 +758,9 @@ export interface Business {
   monthsActive: number;
   /** Bénéfice mensuel normal hors lancement : il évolue avec la croissance et la chance. */
   normalMonthlyProfit: number;
+  commitment: BusinessCommitment;
+  /** Métier quitté pour s'y consacrer à plein temps, à retrouver ensuite. */
+  formerWorkStatus?: WorkStatus;
 }
 
 /** Réglages d'un hôtel, modifiables à tout moment. */
@@ -757,6 +938,14 @@ export interface ScheduledEffect {
   hotelIds?: string[];
 }
 
+/** Suite d'un ancien choix, qui attend son heure. */
+export interface ScheduledEvent {
+  dueMonth: number;
+  eventId: string;
+  /** Hôtels de l'événement d'origine ; vide pour la vie personnelle. */
+  hotelIds: string[];
+}
+
 /** Variation temporaire du salaire ou des dépenses. */
 export interface TemporaryModifier {
   /** Dernier mois où la variation s'applique. */
@@ -801,6 +990,11 @@ export type JournalEvent =
   | { kind: 'crash' }
   | { kind: 'purchase'; assetId: string; amount: number; borrowed: number }
   | { kind: 'sale'; assetId: string; gain: number }
+  | { kind: 'pea-opened' }
+  /** Le plan a cinq ans : ses gains échappent désormais à l'impôt sur le revenu. */
+  | { kind: 'pea-matured' }
+  | { kind: 'job-quit'; assetId: string }
+  | { kind: 'retirement'; netWorth: number; passiveNetWorth: number }
   | { kind: 'business-failed'; assetId: string; loss: number }
   | { kind: 'group-founded'; name: string }
   | {
@@ -848,21 +1042,33 @@ export interface GameState {
   cash: number;
   /** Solde de chaque livret, par identifiant d'actif. */
   savings: Record<string, number>;
+  /** Titres du compte-titres : ceux du PEA sont dans le plan. */
   holdings: Record<string, Holding>;
+  pea: Pea | null;
+  /** Pertes en bourse reportées, de la plus ancienne à la plus récente. */
+  capitalLosses: CapitalLoss[];
   properties: Property[];
   nextPropertyNumber: number;
   businesses: Business[];
   nextBusinessNumber: number;
   /** Société séparée du patrimoine personnel ; null tant que le joueur ne l'a pas fondée. */
   hotelGroup: HotelGroup | null;
-  /** Revenus du travail mensuels nets avant impôt, hors variations temporaires. */
+  /**
+   * Revenus du travail mensuels nets avant impôt, hors variations temporaires.
+   * Ils ne suivent pas les prix : c'est au joueur de les faire progresser.
+   */
   baseSalary: number;
+  /** Ce que le marché du travail paierait au joueur, en euros du premier mois. */
+  marketSalary: number;
+  /** Dernier mois où chaque démarche professionnelle a été tentée. */
+  careerHistory: Record<string, number>;
   /** Dépenses de vie mensuelles, hors variations temporaires. */
   baseExpenses: number;
   /** De 0 à 100. */
   morale: number;
   unlockedLevel: UnlockLevel;
   scheduledEffects: ScheduledEffect[];
+  scheduledEvents: ScheduledEvent[];
   modifiers: TemporaryModifier[];
   /** Événement qui attend un choix du joueur. */
   pendingEventId: string | null;
@@ -875,6 +1081,9 @@ export interface GameState {
   history: MonthlySnapshot[];
   /** Moments marquants, du plus ancien au plus récent. */
   journal: JournalEntry[];
+  ledger: Ledger;
+  /** null jusqu'à l'âge de la retraite. */
+  retirementReport: RetirementReport | null;
 }
 
 /** Raison pour laquelle une action est refusée ; l'interface la traduit pour le joueur. */
@@ -893,6 +1102,11 @@ export type ActionError =
   | 'down-payment-too-low'
   | 'debt-ratio-exceeded'
   | 'business-limit-reached'
+  | 'pea-exists'
+  | 'no-pea'
+  | 'pea-too-young'
+  | 'not-listed'
+  | 'too-soon'
   | 'goal-not-reached'
   | 'invalid-name'
   | 'no-hotel-group'

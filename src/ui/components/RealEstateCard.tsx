@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { buyProperty, getRemainingDebt, sellProperty } from '../../core/engine';
+import { buyProperty, sellProperty } from '../../core/engine';
 import { calculateMonthlyPayment } from '../../core/finance';
+import { getRemainingDebt } from '../../core/wealth';
 import { useGameStore } from '../../store/gameStore';
 import type {
   ActionError,
@@ -56,6 +57,11 @@ export function RealEstateCard({ asset, game, history }: RealEstateCardProps) {
           { label: 'Prix du marché', value: formatEuros(price) },
           { label: 'Loyer mensuel', value: formatEuros(asset.monthlyRent * priceLevel) },
           { label: 'Charges mensuelles', value: formatEuros(asset.monthlyCharges * priceLevel) },
+          {
+            label: 'Vacance locative',
+            term: 'rental-vacancy',
+            value: `${formatPercent(asset.vacancyRate)} du temps`,
+          },
         ]}
       />
 
@@ -161,6 +167,7 @@ function PurchaseForm({ asset, game, onPurchased }: PurchaseFormProps) {
     <div className="mt-5 animate-rise space-y-5 border-t border-line pt-5">
       <Choices
         legend="Apport"
+        term="leverage"
         options={DOWN_PAYMENT_SHARES.filter((value) => value >= asset.loan.minDownPaymentRate).map(
           (value) => ({ value, label: value === 1 ? 'Comptant' : formatPercent(value) }),
         )}

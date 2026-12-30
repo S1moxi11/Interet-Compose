@@ -1,0 +1,10 @@
+{
+  "age": 65,
+  "minMonths": 60,
+  "withdrawalRate": 0.04,
+  "passive": {
+    "savingsAssetId": "regulated-savings",
+    "securityAssetId": "world-etf",
+    "reserveMonths": 3
+  }
+}

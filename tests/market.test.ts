@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
 import { annualToMonthlyRate } from '../src/core/finance';
+import { GAME_DATA } from '../src/core/gameData';
 import {
   advanceMarket,
   createMarket,
@@ -18,6 +18,7 @@ const etf: SecurityAsset = {
   name: 'ETF',
   description: '',
   unlockLevel: 1,
+  isListed: true,
   initialPrice: 100,
   annualReturn: 0.07,
   annualVolatility: 0.14,

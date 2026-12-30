@@ -1,16 +1,15 @@
 import { nameHotel } from '../core/common';
-import {
-  GAME_DATA,
-  getAvailableChoices,
-  getEventHotels,
-  getEventNightValue,
-} from '../core/engine';
+import { getAvailableChoices, getEventHotels, getEventNightValue } from '../core/events';
+import { GAME_DATA } from '../core/gameData';
 import { useGameStore, type ResolvedEvent } from '../store/gameStore';
 import type { EventChoice, GameState } from '../types';
 import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
+import { EventBadges } from './components/EventBadges';
 import { describeEffect, previewChoice, type EffectLine, type EventPrices } from './eventPreview';
-import { formatEuros, formatGameDate, formatShortEuros } from './format';
+import { capitalize, formatEuros, formatGameDate, formatShortEuros } from './format';
+
+const ACCENTS = { routine: 'neutral', opportunity: 'good', crisis: 'bad' } as const;
 
 interface EventModalProps {
   game: GameState;
@@ -33,10 +32,20 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
   const prices = { priceLevel: game.market.priceLevel, nightValue: getEventNightValue(game) };
 
   return (
-    <Dialog title={event.title} eyebrow={capitalize(formatGameDate(game.month))} onClose={onPostpone}>
+    <Dialog
+      title={event.title}
+      eyebrow={
+        <>
+          {capitalize(formatGameDate(game.month))}
+          <EventBadges event={event} />
+        </>
+      }
+      accent={ACCENTS[event.tone]}
+      onClose={onPostpone}
+    >
       <p className="mt-2 text-pretty">{nameHotel(event.description, hotels)}</p>
       <p className="mt-3 text-sm text-ink-soft">
-        {isGroupEvent ? 'Trésorerie du groupe' : 'Sur ton compte courant'} :{' '}
+        {isGroupEvent ? 'Trésorerie du groupe' : 'Sur ton compte courant'}&nbsp;:{' '}
         <span className="font-medium text-ink tabular-nums">
           {isGroupEvent ? formatShortEuros(game.hotelGroup?.cash ?? 0) : formatEuros(game.cash)}
         </span>
@@ -71,8 +80,6 @@ export function EventModal({ game, onPostpone }: EventModalProps) {
     </Dialog>
   );
 }
-
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 interface ChoiceButtonProps {
   choice: EventChoice;

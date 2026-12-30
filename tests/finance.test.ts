@@ -12,6 +12,7 @@ import {
   getNextInstallment,
   getRemainingBalance,
   inflateCost,
+  offsetCapitalGain,
   purchasingPower,
 } from '../src/core/finance';
 import type { LoanInstallment, LoanTerms } from '../src/types';
@@ -326,6 +327,8 @@ describe('fiscalité', () => {
   it('impose les plus-values, jamais les moins-values', () => {
     expect(calculateCapitalGainsTax(1_000, 'security')).toBeCloseTo(314, 8);
     expect(calculateCapitalGainsTax(1_000, 'realEstate')).toBeCloseTo(362, 8);
+    // Un PEA de plus de cinq ans ne paie que les prélèvements sociaux.
+    expect(calculateCapitalGainsTax(1_000, 'maturePea')).toBeCloseTo(186, 8);
     expect(calculateCapitalGainsTax(0, 'security')).toBe(0);
     expect(calculateCapitalGainsTax(-1_000, 'security')).toBe(0);
   });
@@ -347,6 +350,41 @@ describe('fiscalité', () => {
   it('n’impose jamais les pertes d’une société', () => {
     expect(calculateCorporateTax(0)).toBe(0);
     expect(calculateCorporateTax(-50_000, 2)).toBe(0);
+  });
+
+  describe('report des moins-values', () => {
+    const losses = [
+      { month: 10, amount: 300 },
+      { month: 20, amount: 500 },
+    ];
+
+    it('ajoute une perte à la liste, sans impôt', () => {
+      expect(offsetCapitalGain(-200, losses, 30)).toEqual({
+        taxableGain: 0,
+        losses: [...losses, { month: 30, amount: 200 }],
+      });
+    });
+
+    it('déduit d’abord les pertes les plus anciennes', () => {
+      expect(offsetCapitalGain(400, losses, 30)).toEqual({
+        taxableGain: 0,
+        losses: [{ month: 20, amount: 400 }],
+      });
+      expect(offsetCapitalGain(1_000, losses, 30)).toEqual({ taxableGain: 200, losses: [] });
+    });
+
+    it('oublie une perte au bout de dix ans', () => {
+      expect(offsetCapitalGain(1_000, losses, 130).taxableGain).toBe(200);
+      expect(offsetCapitalGain(1_000, losses, 131).taxableGain).toBe(500);
+      expect(offsetCapitalGain(1_000, losses, 141).taxableGain).toBe(1_000);
+    });
+
+    it('ne change rien pour un gain nul ou sans perte, et n’accepte que des nombres', () => {
+      expect(offsetCapitalGain(0, losses, 30)).toEqual({ taxableGain: 0, losses });
+      expect(offsetCapitalGain(0, [], 30)).toEqual({ taxableGain: 0, losses: [] });
+      expect(offsetCapitalGain(750, [], 30)).toEqual({ taxableGain: 750, losses: [] });
+      expect(() => offsetCapitalGain(NaN, [], 30)).toThrow(RangeError);
+    });
   });
 
   it('refuse les montants invalides', () => {

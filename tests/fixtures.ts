@@ -1,6 +1,9 @@
-import { createInitialState, GAME_DATA } from '../src/core/engine';
+import { createInitialState } from '../src/core/engine';
+import { GAME_DATA } from '../src/core/gameData';
 import type {
   ActionFailure,
+  BusinessAsset,
+  BusinessPlan,
   GameData,
   GameState,
   Hotel,
@@ -42,6 +45,26 @@ export const quietDataWith = (profile: Partial<StartingProfile> = {}): GameData 
 });
 
 export const quietData = quietDataWith();
+
+/** Mêmes données, avec d'autres règles pour l'entreprise, quel que soit le temps qu'on y passe. */
+export const withBusinessPlan = (
+  plan: Partial<BusinessPlan>,
+  rules: Partial<BusinessAsset> = {},
+): GameData => ({
+  ...quietData,
+  assets: GAME_DATA.assets.map((asset) =>
+    asset.kind === 'business'
+      ? {
+          ...asset,
+          ...rules,
+          commitments: {
+            side: { ...asset.commitments.side, ...plan },
+            'full-time': { ...asset.commitments['full-time'], ...plan },
+          },
+        }
+      : asset,
+  ),
+});
 
 /** Résultat d'une action qui doit réussir. */
 export function unwrap<T extends { ok: true }>(result: T | ActionFailure): T {

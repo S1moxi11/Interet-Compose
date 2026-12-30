@@ -5,26 +5,43 @@ import {
   getExpectedProfit,
   getFailureRisk,
 } from '../src/core/business';
-import { GAME_DATA } from '../src/core/engine';
+import { GAME_DATA } from '../src/core/gameData';
 import { createRandom, type RandomGenerator } from '../src/core/market';
-import type { Business, BusinessAsset } from '../src/types';
+import type { Business, BusinessAsset, BusinessCommitment, BusinessPlan } from '../src/types';
 
 const company = GAME_DATA.assets.find(
   (asset): asset is BusinessAsset => asset.kind === 'business',
 )!;
+const { side, 'full-time': fullTime } = company.commitments;
 
 /** Entreprise simple à calculer : lancement de 10 mois, aucun hasard. */
-const steady: BusinessAsset = {
-  ...company,
-  profitVolatility: 0,
-  marketSensitivity: 0,
-  valuationMultiple: 4,
-  rampUpMonths: 10,
-  launchProfitRatio: -1,
-  launchValueRatio: 0.3,
-  earlyStage: { durationMonths: 36, annualGrowth: 0, annualVolatility: 0, monthlyFailureRate: 0 },
-  matureStage: { annualGrowth: 0, annualVolatility: 0, monthlyFailureRate: 0 },
+const steadyWith = (
+  plan: Partial<BusinessPlan> = {},
+  rules: Partial<BusinessAsset> = {},
+): BusinessAsset => {
+  const calm = { annualGrowth: 0, annualVolatility: 0, monthlyFailureRate: 0 };
+  return {
+    ...company,
+    marketSensitivity: 0,
+    ...rules,
+    commitments: {
+      ...company.commitments,
+      side: {
+        ...side,
+        profitVolatility: 0,
+        valuationMultiple: 4,
+        rampUpMonths: 10,
+        launchProfitRatio: -1,
+        launchValueRatio: 0.3,
+        earlyStage: { ...calm, durationMonths: 36 },
+        matureStage: calm,
+        ...plan,
+      },
+    },
+  };
 };
+const steady = steadyWith();
+const steadyPlan = steady.commitments.side;
 
 const business = (overrides: Partial<Business> = {}): Business => ({
   id: 'business-1',
@@ -32,6 +49,7 @@ const business = (overrides: Partial<Business> = {}): Business => ({
   costBasis: 40_000,
   monthsActive: 0,
   normalMonthlyProfit: 1_000,
+  commitment: 'side',
   ...overrides,
 });
 
@@ -62,7 +80,7 @@ describe('advanceBusiness', () => {
   });
 
   it('ferme sans dette ni bénéfice quand elle échoue', () => {
-    const doomed = { ...steady, earlyStage: { ...steady.earlyStage, monthlyFailureRate: 1 } };
+    const doomed = steadyWith({ earlyStage: { ...steadyPlan.earlyStage, monthlyFailureRate: 1 } });
     expect(advanceBusiness(business(), doomed, 'expansion', fixedRandom(0.5))).toEqual({
       business: null,
       profit: 0,
@@ -70,11 +88,10 @@ describe('advanceBusiness', () => {
   });
 
   it('applique les risques des débuts, puis ceux de la maturité', () => {
-    const asset = {
-      ...steady,
-      earlyStage: { ...steady.earlyStage, monthlyFailureRate: 1 },
-      matureStage: { ...steady.matureStage, monthlyFailureRate: 0 },
-    };
+    const asset = steadyWith({
+      earlyStage: { ...steadyPlan.earlyStage, monthlyFailureRate: 1 },
+      matureStage: { ...steadyPlan.matureStage, monthlyFailureRate: 0 },
+    });
     const survives = (monthsActive: number) =>
       advanceBusiness(business({ monthsActive }), asset, 'expansion', fixedRandom(0.5)).business !==
       null;
@@ -83,7 +100,7 @@ describe('advanceBusiness', () => {
   });
 
   it('souffre d’un krach si elle est sensible aux cycles', () => {
-    const exposed = { ...steady, marketSensitivity: 0.5 };
+    const exposed = steadyWith({}, { marketSensitivity: 0.5 });
     const after = advanceBusiness(business(), exposed, 'crash', fixedRandom(0.5)).business!;
     expect(after.normalMonthlyProfit).toBeLessThan(1_000);
     expect(after.normalMonthlyProfit).toBeGreaterThan(900);
@@ -92,27 +109,34 @@ describe('advanceBusiness', () => {
 
 describe('risque et potentiel (vraies données du jeu)', () => {
   /** Fait vivre des entreprises pendant 5 ans, hors cycles économiques. */
-  const simulate = (count: number) =>
+  const simulate = (count: number, commitment: BusinessCommitment = 'side') =>
     Array.from({ length: count }, (_, seed) => {
       const random = createRandom(seed * 104_729 + 7);
-      let current: Business | null = business({ normalMonthlyProfit: company.targetMonthlyProfit });
+      const { targetMonthlyProfit } = company.commitments[commitment];
+      let current: Business | null = business({
+        commitment,
+        normalMonthlyProfit: targetMonthlyProfit,
+      });
       for (let month = 0; month < 60 && current; month++) {
         current = advanceBusiness(current, company, 'expansion', random).business;
       }
       return current ? getBusinessValue(current, company) : 0;
     });
   const values = simulate(3_000);
-  const share = (test: (value: number) => boolean) => values.filter(test).length / values.length;
+  const share = (test: (value: number) => boolean, sample = values) =>
+    sample.filter(test).length / sample.length;
 
   it('calcule un risque de fermeture proche des chiffres de l’Insee', () => {
-    expect(getFailureRisk(company, 0)).toBe(0);
-    expect(getFailureRisk(company, 60)).toBeGreaterThan(0.31);
-    expect(getFailureRisk(company, 60)).toBeLessThan(0.42);
-    expect(getFailureRisk(company, 120)).toBeGreaterThan(getFailureRisk(company, 60));
+    expect(getFailureRisk(side, 0)).toBe(0);
+    expect(getFailureRisk(side, 60)).toBeGreaterThan(0.31);
+    expect(getFailureRisk(side, 60)).toBeLessThan(0.42);
+    expect(getFailureRisk(side, 120)).toBeGreaterThan(getFailureRisk(side, 60));
   });
 
   it('ferme aussi souvent que le risque annoncé', () => {
-    expect(Math.abs(share((value) => value === 0) - getFailureRisk(company, 60))).toBeLessThan(0.03);
+    expect(Math.abs(share((value) => value === 0) - getFailureRisk(side, 60))).toBeLessThan(0.03);
+    const closed = share((value) => value === 0, simulate(3_000, 'full-time'));
+    expect(Math.abs(closed - getFailureRisk(fullTime, 60))).toBeLessThan(0.03);
   });
 
   it('peut multiplier sa valeur par cinq, mais rarement', () => {

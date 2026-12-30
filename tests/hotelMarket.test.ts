@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_DATA } from '../src/core/engine';
+import { GAME_DATA } from '../src/core/gameData';
 import { getAppeal, getCategory, getDestination, getHotelValue } from '../src/core/hotel';
 import { createNeutralContext } from '../src/core/hotelGroup';
 import {

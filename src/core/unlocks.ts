@@ -1,4 +1,12 @@
-import type { AssetDefinition, PlayerMetrics, Requirement, UnlockLevel } from '../types';
+import type {
+  ActionError,
+  AssetDefinition,
+  GameState,
+  PlayerMetrics,
+  Requirement,
+  UnlockLevel,
+} from '../types';
+import { isPositiveAmount } from './common';
 
 export interface RequirementProgress extends Requirement {
   current: number;
@@ -80,4 +88,18 @@ export function isAssetUnlocked(
   level: UnlockLevel,
 ): boolean {
   return level >= asset.unlockLevel;
+}
+
+/** Vérifications communes à tout achat ou versement ; renvoie null si tout va bien. */
+export function getPurchaseError(
+  state: GameState,
+  asset: AssetDefinition | undefined,
+  amount: number,
+): ActionError | null {
+  if (state.status === 'bankrupt') return 'game-over';
+  if (!asset) return 'unknown-asset';
+  if (!isAssetUnlocked(asset, state.unlockedLevel)) return 'locked-asset';
+  if (!isPositiveAmount(amount)) return 'invalid-amount';
+  if (amount > state.cash) return 'insufficient-funds';
+  return null;
 }

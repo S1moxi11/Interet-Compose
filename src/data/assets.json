@@ -23,6 +23,7 @@
     "name": "ETF Monde",
     "description": "Un seul placement pour investir dans plus d’un millier d’entreprises à travers le monde. Il monte sur le long terme, mais peut perdre un tiers de sa valeur pendant un krach.",
     "unlockLevel": 2,
+    "isListed": true,
     "initialPrice": 100,
     "annualReturn": 0.07,
     "annualVolatility": 0.14,
@@ -35,6 +36,7 @@
     "name": "Action NovaTech",
     "description": "Tu paries sur une seule entreprise. Son cours peut doubler comme s’effondrer, et ce risque supplémentaire n’est pas mieux payé en moyenne que celui de l’ETF.",
     "unlockLevel": 2,
+    "isListed": true,
     "initialPrice": 50,
     "annualReturn": 0.06,
     "annualVolatility": 0.32,
@@ -64,11 +66,21 @@
     }
   },
   {
+    "id": "equity-savings-plan",
+    "kind": "pea",
+    "name": "PEA",
+    "description": "Une enveloppe pour tes titres cotés. Après cinq ans, les gains ne paient plus que 18,6 % au lieu de 31,4 %. Ouvre-le tôt : c’est la date d’ouverture qui compte.",
+    "unlockLevel": 4,
+    "depositCap": 150000,
+    "maturityMonths": 60
+  },
+  {
     "id": "crypto",
     "kind": "security",
     "name": "Cryptomonnaie",
     "description": "Un pari plus qu’un placement : ni loyer ni bénéfice ne soutient son prix. Quelques gagnants multiplient leur mise, mais la plupart y perdent. N’y mets que ce que tu acceptes de perdre.",
     "unlockLevel": 4,
+    "isListed": false,
     "initialPrice": 1000,
     "annualReturn": -0.15,
     "annualVolatility": 0.75,
@@ -79,28 +91,63 @@
     "id": "own-company",
     "kind": "business",
     "name": "Ton entreprise",
-    "description": "Tu investis ton argent dans ta propre activité. Les premiers mois coûtent plus qu’ils ne rapportent, et quatre entreprises sur dix ferment avant cinq ans. Celles qui percent peuvent valoir plusieurs fois la mise.",
+    "description": "Tu investis ton argent dans ta propre activité. Les premiers mois coûtent plus qu’ils ne rapportent, et beaucoup d’entreprises ferment avant cinq ans. Celles qui percent peuvent valoir plusieurs fois la mise.",
     "unlockLevel": 4,
     "startupCost": 40000,
-    "targetMonthlyProfit": 900,
-    "profitVolatility": 0.5,
     "marketSensitivity": 0.5,
-    "valuationMultiple": 4,
     "saleFeeRate": 0.05,
     "failureMorale": -20,
-    "rampUpMonths": 18,
-    "launchProfitRatio": -1,
-    "launchValueRatio": 0.3,
-    "earlyStage": {
-      "durationMonths": 36,
-      "annualGrowth": 0.1,
-      "annualVolatility": 0.7,
-      "monthlyFailureRate": 0.01
-    },
-    "matureStage": {
-      "annualGrowth": 0.03,
-      "annualVolatility": 0.25,
-      "monthlyFailureRate": 0.007
+    "commitments": {
+      "side": {
+        "name": "À côté de ton travail",
+        "description": "Tu passes à 80 % le temps du lancement, et tes soirées y passent aussi. L’entreprise reste petite, mais ton salaire continue de tomber.",
+        "launchSalaryShare": 0.8,
+        "salaryShare": 1,
+        "launchMorale": 46,
+        "morale": 56,
+        "targetMonthlyProfit": 1000,
+        "profitVolatility": 0.5,
+        "valuationMultiple": 4,
+        "rampUpMonths": 18,
+        "launchProfitRatio": -1,
+        "launchValueRatio": 0.3,
+        "earlyStage": {
+          "durationMonths": 36,
+          "annualGrowth": 0.08,
+          "annualVolatility": 0.5,
+          "monthlyFailureRate": 0.01
+        },
+        "matureStage": {
+          "annualGrowth": 0.03,
+          "annualVolatility": 0.2,
+          "monthlyFailureRate": 0.007
+        }
+      },
+      "full-time": {
+        "name": "À plein temps",
+        "description": "Tu quittes ton travail : plus aucun salaire, et la banque ne te prête plus. En échange, l’entreprise vise bien plus haut et résiste mieux.",
+        "launchSalaryShare": 0,
+        "salaryShare": 0,
+        "launchMorale": 50,
+        "morale": 66,
+        "targetMonthlyProfit": 3900,
+        "profitVolatility": 0.4,
+        "valuationMultiple": 2,
+        "rampUpMonths": 18,
+        "launchProfitRatio": -0.3,
+        "launchValueRatio": 0.25,
+        "earlyStage": {
+          "durationMonths": 36,
+          "annualGrowth": 0.1,
+          "annualVolatility": 0.35,
+          "monthlyFailureRate": 0.007
+        },
+        "matureStage": {
+          "annualGrowth": 0.03,
+          "annualVolatility": 0.2,
+          "monthlyFailureRate": 0.005
+        }
+      }
     }
   },
   {
