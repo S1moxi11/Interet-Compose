@@ -5,11 +5,15 @@ import { useGameStore } from './store/gameStore';
 import { App } from './ui/App';
 import { getSounds, playSounds } from './ui/sound';
 
-const demoMode = new URLSearchParams(location.search).get('demo');
+const search = new URLSearchParams(location.search);
+const demoMode = search.get('demo');
 if (import.meta.env.DEV && demoMode !== null) {
   const { openDemo } = await import('./dev/demo');
   openDemo(demoMode);
 }
+// La planche des dessins remplace le jeu, pendant le développement seulement.
+const Screen =
+  import.meta.env.DEV && search.has('gallery') ? (await import('./dev/Gallery')).Gallery : App;
 
 useGameStore.subscribe((current, previous) => {
   // Ouvrir une autre partie ne s'entend pas : elle n'est pas la suite de la précédente.
@@ -21,6 +25,6 @@ useGameStore.subscribe((current, previous) => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Screen />
   </StrictMode>,
 );

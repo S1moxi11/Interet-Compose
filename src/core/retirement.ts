@@ -2,6 +2,7 @@ import type { GameData, GameState, RetirementReport } from '../types';
 import { remember, sum } from './common';
 import { GAME_DATA } from './gameData';
 import { getPassiveNetWorth } from './ledger';
+import { getHomeEquity } from './privateLife';
 import { getAssetValues, getMonthlyExpenses, getNetWorth } from './wealth';
 
 // Bilan de retraite : une photo de toute la partie, que le joueur garde en continuant à jouer.
@@ -22,7 +23,8 @@ export function buildRetirementReport(
     month: state.month,
     startMonth: ledger.startMonth,
     netWorth: getNetWorth(state, data),
-    monthlyExpenses: getMonthlyExpenses(state),
+    homeEquity: getHomeEquity(state, data),
+    monthlyExpenses: getMonthlyExpenses(state, data),
     gains: assetIds
       .map((assetId) => ({
         assetId,
@@ -45,11 +47,11 @@ export function buildRetirementReport(
 export const getOwnSavings = ({ netWorth, gains }: RetirementReport): number =>
   netWorth - sum(gains.map(({ amount }) => amount));
 
-/** Ce que le patrimoine peut verser chaque mois sans s'épuiser, selon la « règle des 4 % ». */
+/** Ce que les placements peuvent verser chaque mois sans s'épuiser, selon la « règle des 4 % ». */
 export const getSustainableIncome = (
-  { netWorth }: Pick<RetirementReport, 'netWorth'>,
+  { netWorth, homeEquity }: Pick<RetirementReport, 'netWorth' | 'homeEquity'>,
   data: GameData = GAME_DATA,
-): number => (Math.max(0, netWorth) * data.retirement.withdrawalRate) / 12;
+): number => (Math.max(0, netWorth - homeEquity) * data.retirement.withdrawalRate) / 12;
 
 /** Fige le bilan le mois des 65 ans. La partie continue ensuite comme avant. */
 export function celebrateRetirement(state: GameState, data: GameData): GameState {

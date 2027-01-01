@@ -62,6 +62,26 @@ export function compoundFutureValue(
   return withoutNegativeZero(principal * growth + monthlyContribution * contributionFactor);
 }
 
+/** Ce que devient la même somme mise de côté chaque mois, au bout de `year` ans. */
+export interface SavingsYear {
+  year: number;
+  /** Laissée sur un compte qui ne rapporte rien. */
+  saved: number;
+  invested: number;
+}
+
+/** Une somme mise de côté chaque mois, année après année : dans un tiroir, ou placée. */
+export const projectSavings = (
+  monthlyAmount: number,
+  annualRate: AnnualRate,
+  years: number,
+): SavingsYear[] =>
+  Array.from({ length: years + 1 }, (_, year) => ({
+    year,
+    saved: compoundFutureValue(0, 0, year * 12, monthlyAmount),
+    invested: compoundFutureValue(0, annualRate, year * 12, monthlyAmount),
+  }));
+
 /** Facteur de hausse des prix sur `months` mois. Une déflation est admise (taux négatif). */
 function priceGrowth(annualInflation: AnnualRate, months: number): number {
   assertMonthCount(months, 'months', 0);

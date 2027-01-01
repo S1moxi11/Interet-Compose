@@ -11,11 +11,12 @@ import type {
   Property,
   SecurityAsset,
 } from '../types';
-import { getBusinessValue } from './business';
+import { getBusinessValue, getExpectedProfit } from './business';
 import { sum } from './common';
 import {
   calculateCapitalGainsTax,
   calculateDividendTax,
+  calculateMonthlyTax,
   getRemainingBalance,
   offsetCapitalGain,
 } from './finance';
@@ -32,6 +33,15 @@ import {
   getTaxProvision,
   splitWithdrawal,
 } from './hotelGroup';
+import { getLoanPayments } from './mortgage';
+import {
+  getChildCost,
+  getExpenseBreakdown,
+  getHomeEquity,
+  getHomeLoanPayment,
+  getHomePrice,
+} from './privateLife';
+import { getMonthlySalary, getWorkCapacity } from './work';
 
 // Ce que possède le joueur : valeurs du moment, sommes à recevoir en cas de vente, chiffres clés.
 
@@ -77,6 +87,9 @@ export function getAssetValues(
   if (state.pea) {
     add(requireOnlyAsset(data, 'pea').id, getPeaValue(state.pea, prices));
   }
+  if (state.privateLife.home.purchase) {
+    add(requireOnlyAsset(data, 'home').id, getHomeEquity(state, data));
+  }
   if (state.hotelGroup) {
     const { id } = requireOnlyAsset(data, 'hotelGroup');
     add(id, getGroupValue(state.hotelGroup, priceLevel, data.hotels));
@@ -101,24 +114,58 @@ export function getHistory(state: GameState, data: GameData = GAME_DATA): Monthl
   return [...state.history, takeSnapshot(state, data)];
 }
 
-/** Dépenses de vie du mois à venir, variations temporaires comprises. */
-export function getMonthlyExpenses(state: GameState): number {
-  return Math.max(
-    0,
-    state.baseExpenses + sum(state.modifiers.map((modifier) => modifier.monthlyExpenses)),
+/**
+ * Dépenses de vie du mois à venir, variations temporaires comprises. `isRenting` compte un loyer
+ * même si le joueur a acheté son logement : c'est la vie que mène le portefeuille témoin.
+ */
+export function getMonthlyExpenses(
+  state: GameState,
+  data: GameData = GAME_DATA,
+  isRenting?: boolean,
+): number {
+  return Math.max(0, sum(Object.values(getExpenseBreakdown(state, data, isRenting))));
+}
+
+/**
+ * Ce que laisse un mois ordinaire, sans événement ni surprise : revenus moyens, moins les dépenses,
+ * les crédits et l'impôt. Un enfant attendu compte déjà : c'est avant sa naissance qu'on y pense.
+ */
+export function getMonthlyBalance(state: GameState, data: GameData = GAME_DATA): number {
+  const { market, properties, businesses, privateLife } = state;
+  const salary = getMonthlySalary(state, data);
+  const estates = properties.map(({ assetId }) => requireAsset(data, assetId, 'realEstate'));
+  const rent = sum(estates.map((asset) => asset.monthlyRent * (1 - asset.vacancyRate)));
+  const charges = sum(estates.map(({ monthlyCharges }) => monthlyCharges));
+  const profit = sum(
+    businesses.map(
+      (business) =>
+        getExpectedProfit(business, requireAsset(data, business.assetId, 'business')) *
+        (business.commitment === 'full-time' ? getWorkCapacity(state) : 1),
+    ),
+  );
+  return (
+    salary +
+    (rent - charges) * market.priceLevel +
+    profit -
+    calculateMonthlyTax(salary, rent * market.priceLevel, market.priceLevel) -
+    calculateDividendTax(profit) -
+    getLoanPayments(state) -
+    getMonthlyExpenses(state, data) -
+    (privateLife.expectedBirth === null ? 0 : getChildCost(0, state, data))
   );
 }
 
 export function getPlayerMetrics(state: GameState, data: GameData = GAME_DATA): PlayerMetrics {
   const netWorth = getNetWorth(state, data);
-  // Au moins 1 € de dépenses, pour ne jamais diviser par zéro.
-  const expenses = Math.max(1, getMonthlyExpenses(state));
+  // Un propriétaire a une mensualité à la place du loyer. Au moins 1 €, pour ne jamais diviser par zéro.
+  const expenses = Math.max(1, getMonthlyExpenses(state, data) + getHomeLoanPayment(state));
   const hotels = state.hotelGroup ? getOpenedHotels(state.hotelGroup) : [];
   return {
     month: state.month,
     netWorth,
     emergencyFundMonths: sum(Object.values(state.savings)) / expenses,
-    yearsOfExpenses: netWorth / (12 * expenses),
+    // Le logement du joueur l'abrite, mais ne lui verse rien.
+    yearsOfExpenses: (netWorth - getHomeEquity(state, data)) / (12 * expenses),
     propertyCount: state.properties.length,
     hotelCount: hotels.length,
     hotelRoomCount: countRooms(hotels),
@@ -147,10 +194,17 @@ export function isMajor(
 
 /** Total payé pour tout ce que le joueur possède, et dettes restantes. */
 function getCostAndDebt(state: GameState): { cost: number; debt: number } {
-  const owned = [...Object.values(state.holdings), ...state.properties, ...state.businesses];
+  const { purchase } = state.privateLife.home;
+  const homes = purchase ? [purchase] : [];
+  const owned = [
+    ...Object.values(state.holdings),
+    ...state.properties,
+    ...state.businesses,
+    ...homes,
+  ];
   return {
     cost: sum(owned.map(({ costBasis }) => costBasis)) + (state.pea?.costBasis ?? 0),
-    debt: sum(state.properties.map(({ loan }) => getRemainingDebt(loan))),
+    debt: sum([...state.properties, ...homes].map(({ loan }) => getRemainingDebt(loan))),
   };
 }
 
@@ -283,6 +337,20 @@ export function getPropertyProceeds(
   return { net: received - tax - getRemainingDebt(property.loan), fees, tax };
 }
 
+/** Vente de la résidence principale, pour la part du joueur. Sa plus-value n'est jamais imposée. */
+export function getHomeProceeds(
+  { privateLife, market }: Pick<GameState, 'privateLife' | 'market'>,
+  data: GameData = GAME_DATA,
+): SaleProceeds {
+  const { homeId, purchase } = privateLife.home;
+  if (!purchase) {
+    return { net: 0, fees: 0, tax: 0 };
+  }
+  const price = getHomePrice(homeId, market, data) * purchase.share;
+  const fees = price * requireOnlyAsset(data, 'home').resaleFeeRate;
+  return { net: price - fees - getRemainingDebt(purchase.loan), fees, tax: 0 };
+}
+
 /** Vente d'une entreprise, après frais et impôt sur la plus-value. */
 export function getBusinessProceeds(business: Business, data: GameData): SaleProceeds {
   const asset = requireAsset(data, business.assetId, 'business');
@@ -353,6 +421,7 @@ export function getLiquidationValue(state: GameState, data: GameData): number {
     securities +
     peaProceeds +
     sum(properties) +
+    Math.max(0, getHomeProceeds(state, data).net) +
     sum(businesses) +
     getGroupLiquidationValue(state, data)
   );

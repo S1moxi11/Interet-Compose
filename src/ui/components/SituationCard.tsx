@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { getExpectedProfit } from '../../core/business';
-import { getCareerOptions, getMonthlySalary, type CareerOption } from '../../core/career';
+import { getCareerOptions, type CareerOption } from '../../core/career';
 import { requireAsset, GAME_DATA } from '../../core/gameData';
+import { LOW_MORALE } from '../../core/mood';
 import { getMonthlyExpenses } from '../../core/wealth';
+import { getMonthlySalary } from '../../core/work';
 import { useGameStore } from '../../store/gameStore';
 import type { ActionError, GameState } from '../../types';
 import { describeCareerGain, describeWaiting, describeWork } from '../careerText';
@@ -18,7 +20,7 @@ import { OptionList } from './OptionList';
 /** Moral, revenus, coût de la vie, et de quoi faire avancer sa carrière. */
 export function SituationCard({ game }: { game: GameState }) {
   const morale = Math.round(game.morale);
-  const isLow = morale <= 35;
+  const isLow = morale <= LOW_MORALE;
   const work = describeWork(game);
   return (
     <section className={CARD}>

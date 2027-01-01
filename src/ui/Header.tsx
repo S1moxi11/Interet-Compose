@@ -4,8 +4,8 @@ import { MAX_LEVEL } from '../core/unlocks';
 import { getNetWorth } from '../core/wealth';
 import { useSettingsStore } from '../store/settingsStore';
 import type { GameState } from '../types';
+import { PlayerPortrait } from './character/Portrait';
 import { AnimatedNumber } from './components/AnimatedNumber';
-import { Avatar } from './components/Avatar';
 import { formatEuros, formatGameDate, formatShortEuros } from './format';
 import { playSounds } from './sound';
 
@@ -18,6 +18,7 @@ const formatHeadline = (amount: number): string =>
 
 interface HeaderProps {
   game: GameState;
+  onOpenProfile: () => void;
   onOpenJournal: () => void;
   onOpenSettings: () => void;
   /** Choix de la vue et boutons du temps, affichés ici sur ordinateur seulement. */
@@ -25,14 +26,34 @@ interface HeaderProps {
   action: ReactNode;
 }
 
-export function Header({ game, onOpenJournal, onOpenSettings, navigation, action }: HeaderProps) {
+export function Header({
+  game,
+  onOpenProfile,
+  onOpenJournal,
+  onOpenSettings,
+  navigation,
+  action,
+}: HeaderProps) {
   const { player } = game;
   return (
     <header className="sticky top-0 z-20 bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="mx-auto max-w-6xl px-5 pt-1 pb-3 lg:px-8 lg:pt-3 lg:pb-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            {player && <Avatar avatarId={player.avatarId} firstName={player.firstName} />}
+            <button
+              type="button"
+              aria-label="Ouvrir ton profil"
+              title="Ouvrir ton profil"
+              onClick={onOpenProfile}
+              className="-ml-1 shrink-0 rounded-full p-1 transition duration-200 ease-soft hover:brightness-110 active:scale-95"
+            >
+              <PlayerPortrait
+                game={game}
+                framing="face"
+                isAnimated
+                className="size-10 rounded-full"
+              />
+            </button>
             <div className="min-w-0">
               {player && <p className="truncate text-sm font-medium">{player.firstName}</p>}
               <p className={player ? 'text-xs text-ink-soft' : 'text-sm font-medium'}>

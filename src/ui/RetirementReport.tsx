@@ -92,14 +92,7 @@ export function RetirementReport({ game, report, onClose }: ReportProps & { onCl
           changer.
         </p>
         <Bars
-          items={[
-            { label: 'Toi', amount: netWorth, text: formatShortEuros(netWorth) },
-            {
-              label: 'Livret et ETF',
-              amount: passiveNetWorth,
-              text: formatShortEuros(passiveNetWorth),
-            },
-          ]}
+          items={[createWealthBar('Toi', netWorth), createWealthBar('Livret et ETF', passiveNetWorth)]}
         />
         <Lesson>{describeComparison(report)}</Lesson>
       </Section>
@@ -171,6 +164,14 @@ interface Bar {
   text: ReactNode;
   tone?: 'good' | 'bad';
 }
+
+/** Un patrimoine négatif est une dette : sa barre ne doit pas passer pour une fortune. */
+const createWealthBar = (label: string, amount: number): Bar => ({
+  label,
+  amount,
+  text: <span className={amount < 0 ? 'text-loss' : ''}>{formatShortEuros(amount)}</span>,
+  tone: amount < 0 ? 'bad' : undefined,
+});
 
 /** Montants comparés d'un coup d'œil, à la même échelle. */
 function Bars({ items }: { items: Bar[] }) {

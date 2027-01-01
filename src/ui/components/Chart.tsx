@@ -13,6 +13,43 @@ import { SignedValue } from './SignedValue';
 const getTrendColor = (change: number): string =>
   change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-ink-soft';
 
+/** Point d'une courbe choisi au doigt, à la souris ou au clavier. Sans choix, c'est le dernier. */
+export function useChartPointer(lastIndex: number) {
+  const [pointed, setPointed] = useState<number | null>(null);
+  const release = () => setPointed(null);
+  const pointAt = (event: PointerEvent<HTMLElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - left) / width));
+    setPointed(Math.round(ratio * lastIndex));
+  };
+  const moveWithKeyboard = (event: KeyboardEvent) => {
+    const steps: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      Home: -lastIndex,
+      End: lastIndex,
+    };
+    const step = steps[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      // Part de la dernière position connue, même si deux touches se suivent de très près.
+      setPointed((current) => Math.min(lastIndex, Math.max(0, (current ?? lastIndex) + step)));
+    }
+  };
+  return {
+    index: pointed === null ? lastIndex : Math.min(pointed, lastIndex),
+    isPointed: pointed !== null,
+    handlers: {
+      onPointerMove: pointAt,
+      onPointerDown: pointAt,
+      onPointerLeave: release,
+      onPointerCancel: release,
+      onKeyDown: moveWithKeyboard,
+      onBlur: release,
+    },
+  };
+}
+
 interface HistoryChartProps {
   /** Ce que montre la courbe, pour les lecteurs d'écran. */
   label: string;
@@ -61,36 +98,12 @@ function LineChart({
   heightClass = 'h-28',
 }: HistoryChartProps) {
   const gradientId = useId();
-  /** Point survolé, touché ou choisi au clavier. */
-  const [pointed, setPointed] = useState<number | null>(null);
-  const lastIndex = points.length - 1;
+  const { index, isPointed, handlers } = useChartPointer(points.length - 1);
   const first = points[0];
-  const last = points[lastIndex];
+  const last = points[points.length - 1];
   const { positions, linePath, areaPath } = buildChart(points.map(({ value }) => value));
-
-  const index = pointed === null ? lastIndex : Math.min(pointed, lastIndex);
   const shown = points[index];
   const change = getChange(first.value, shown.value);
-
-  const pointAt = (event: PointerEvent<HTMLDivElement>) => {
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (event.clientX - left) / width));
-    setPointed(Math.round(ratio * lastIndex));
-  };
-  const moveWithKeyboard = (event: KeyboardEvent) => {
-    const steps: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      Home: -lastIndex,
-      End: lastIndex,
-    };
-    const step = steps[event.key];
-    if (step !== undefined) {
-      event.preventDefault();
-      // Part de la dernière position connue, même si deux touches se suivent de très près.
-      setPointed((current) => Math.min(lastIndex, Math.max(0, (current ?? lastIndex) + step)));
-    }
-  };
 
   return (
     <div>
@@ -101,7 +114,7 @@ function LineChart({
             {change.rate !== null && ` (${formatSignedPercent(change.rate)})`}
           </SignedValue>
         </span>
-        {pointed !== null && (
+        {isPointed && (
           <span className="text-ink-soft">
             {formatShortDate(shown.month)}{' '}
             <span className="font-medium text-ink">{formatValue(shown.value)}</span>
@@ -117,12 +130,7 @@ function LineChart({
         aria-valuemax={last.month}
         aria-valuenow={shown.month}
         aria-valuetext={`${formatShortDate(shown.month)}, ${formatValue(shown.value)}`}
-        onPointerMove={pointAt}
-        onPointerDown={pointAt}
-        onPointerLeave={() => setPointed(null)}
-        onPointerCancel={() => setPointed(null)}
-        onKeyDown={moveWithKeyboard}
-        onBlur={() => setPointed(null)}
+        {...handlers}
         className={`relative mt-3 cursor-crosshair touch-pan-y rounded-lg ${heightClass} ${getTrendColor(last.value - first.value)}`}
       >
         <svg
@@ -148,7 +156,7 @@ function LineChart({
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        {pointed !== null && (
+        {isPointed && (
           <span
             aria-hidden="true"
             className="absolute inset-y-0 w-px bg-ink-soft/50"

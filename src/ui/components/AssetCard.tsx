@@ -40,10 +40,10 @@ export function ExpandableRow({
           aria-expanded={isOpen}
           aria-controls={contentId}
           onClick={() => setIsOpen(!isOpen)}
-          className="flex min-h-18 w-full items-center gap-3 rounded-3xl px-5 py-4 text-left transition-colors hover:bg-raised/50"
+          className="flex min-h-18 w-full items-center gap-2 rounded-3xl px-5 py-4 sm:gap-3 text-left transition-colors hover:bg-raised/50"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{title}</span>
+            <span className="block font-medium text-pretty wrap-anywhere">{title}</span>
             {subtitle && (
               <span className="mt-0.5 block text-sm text-ink-soft tabular-nums">{subtitle}</span>
             )}

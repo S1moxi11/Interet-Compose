@@ -26,6 +26,16 @@ describe('buildChart', () => {
     expect(buildChart([0, 0, 0]).linePath).not.toContain('NaN');
   });
 
+  it('partage une échelle entre deux courbes du même dessin', () => {
+    const saved = [0, 420];
+    const invested = [0, 840];
+    const lower = buildChart(saved, invested).positions;
+    const upper = buildChart(invested, invested).positions;
+    expect(lower[0].y).toBe(upper[0].y);
+    // Deux fois moins d'argent : deux fois moins haut.
+    expect(lower[0].y - lower[1].y).toBeCloseTo((upper[0].y - upper[1].y) / 2, 12);
+  });
+
   it('garde les patrimoines négatifs dans le cadre', () => {
     for (const { y } of buildChart([-800, 200, -2_500, 0]).positions) {
       expect(y).toBeGreaterThanOrEqual(0);

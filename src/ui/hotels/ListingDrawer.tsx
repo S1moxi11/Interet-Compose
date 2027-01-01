@@ -26,6 +26,7 @@ import type { ActionResult, GameState, HotelListing } from '../../types';
 import { Facts } from '../components/AssetCard';
 import { Choices } from '../components/Choices';
 import { Dialog } from '../components/Dialog';
+import { Render } from '../components/Render';
 import { Row } from '../components/Row';
 import {
   formatPercent,
@@ -34,6 +35,7 @@ import {
   formatShortEuros,
   formatWholePercent,
 } from '../format';
+import { getHotelRender } from '../renders';
 import { DecisionButton } from './DecisionButton';
 import { DEFAULT_LOAN, FinancingPicker, toFinancing } from './FinancingPicker';
 import { GroupPayment } from './GroupPayment';
@@ -71,7 +73,8 @@ export function ListingDrawer({ game, listing, context, onClose }: ListingDrawer
       <p className="mt-1 text-sm text-ink-soft">
         {monthsLeft > 1 ? `Encore ${monthsLeft} mois en vente` : 'Dernier mois en vente'}
       </p>
-      <p className="mt-6 text-pretty">{seller.story}</p>
+      <Render name={getHotelRender(listing.stars)} className="mt-5" />
+      <p className="mt-5 text-pretty">{seller.story}</p>
       <HotelFacts listing={listing} context={context} />
 
       <div className="mt-9 space-y-9">

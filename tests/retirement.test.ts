@@ -148,7 +148,7 @@ describe('portefeuille témoin', () => {
     const wealthy = quietDataWith({ monthlyIncome: 4_000 });
     let state = start({ unlockedLevel: 2 }, wealthy);
     for (let i = 0; i < 360; i++) {
-      const reserve = Math.min(22_950, 3 * getMonthlyExpenses(state));
+      const reserve = Math.min(22_950, 3 * getMonthlyExpenses(state, wealthy));
       const missing = Math.min(state.cash, reserve - (state.savings[SAVINGS] ?? 0));
       if (missing > 0) {
         state = unwrap(depositToSavings(state, SAVINGS, missing)).state;
@@ -246,8 +246,9 @@ describe('bilan de retraite', () => {
     expect(getGain(emptied, SAVINGS)).toBeCloseTo(getGain(later, SAVINGS), 6);
   });
 
-  it('estime ce que le patrimoine peut verser chaque mois', () => {
-    expect(getSustainableIncome({ netWorth: 600_000 })).toBe(2_000);
-    expect(getSustainableIncome({ netWorth: -5_000 })).toBe(0);
+  it('estime ce que les placements peuvent verser chaque mois, sans compter le logement', () => {
+    expect(getSustainableIncome({ netWorth: 600_000, homeEquity: 0 })).toBe(2_000);
+    expect(getSustainableIncome({ netWorth: 600_000, homeEquity: 300_000 })).toBe(1_000);
+    expect(getSustainableIncome({ netWorth: -5_000, homeEquity: 0 })).toBe(0);
   });
 });

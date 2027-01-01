@@ -1,0 +1,571 @@
+{
+  "couple": {
+    "names": [
+      "Camille",
+      "Charlie",
+      "Claude",
+      "Dominique",
+      "Gaby",
+      "Jo",
+      "Kim",
+      "Lou",
+      "Maxime",
+      "Morgan",
+      "Noa",
+      "Robin",
+      "Sacha",
+      "Sam",
+      "Swann"
+    ],
+    "housingShare": 0.5,
+    "dailyShare": 0.94,
+    "partnerIncome": 1900,
+    "morale": { "single": 0, "dating": 2, "cohabiting": 3, "married": 4 }
+  },
+  "family": {
+    "names": [
+      "Billie",
+      "Charlie",
+      "Jessy",
+      "Lou",
+      "Louison",
+      "Mahé",
+      "Marley",
+      "Noa",
+      "Nour",
+      "Robin",
+      "Sasha",
+      "Swann",
+      "Thaïs",
+      "Zéphyr"
+    ],
+    "maxChildren": 4,
+    "waitMonths": 9,
+    "adultAge": 21,
+    "costs": [
+      { "untilAge": 3, "monthlyCost": 190 },
+      { "untilAge": 11, "monthlyCost": 210 },
+      { "untilAge": 18, "monthlyCost": 280 },
+      { "untilAge": 21, "monthlyCost": 250 }
+    ],
+    "soloCostRate": 1.5,
+    "morale": 2,
+    "milestones": [
+      { "eventId": "birth", "minMonths": 0, "maxMonths": 0 },
+      { "eventId": "childcare", "minMonths": 4, "maxMonths": 8 },
+      { "eventId": "school-start", "minMonths": 36, "maxMonths": 44 },
+      { "eventId": "empty-nest", "minMonths": 252, "maxMonths": 254 }
+    ]
+  },
+  "homes": [
+    {
+      "id": "parents",
+      "name": "Chez tes parents",
+      "description": "Ta chambre d’ado, un loyer symbolique et le dîner à 19 h 30.",
+      "tenure": "family",
+      "building": "house",
+      "capacity": 1,
+      "monthlyRent": 130,
+      "morale": -8,
+      "maxAge": 34
+    },
+    {
+      "id": "student-room",
+      "name": "Chambre étudiante",
+      "description": "Douze mètres carrés, un bureau et la vie des voisins à travers le mur.",
+      "tenure": "student",
+      "building": "flat",
+      "capacity": 1,
+      "monthlyRent": 240,
+      "morale": 0
+    },
+    {
+      "id": "flatshare",
+      "name": "Colocation",
+      "description": "Une chambre à toi, un frigo à partager et un planning de vaisselle très théorique.",
+      "tenure": "flatshare",
+      "building": "flat",
+      "capacity": 1,
+      "monthlyRent": 400,
+      "morale": -2
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "description": "Une seule pièce, une seule clé, et personne pour finir tes yaourts.",
+      "tenure": "tenant",
+      "building": "flat",
+      "capacity": 2,
+      "monthlyRent": 540,
+      "morale": 0,
+      "purchase": { "price": 110000, "monthlyCharges": 110 }
+    },
+    {
+      "id": "apartment",
+      "name": "Trois-pièces",
+      "description": "Une chambre de plus, un vrai couloir et de quoi recevoir.",
+      "tenure": "tenant",
+      "building": "flat",
+      "capacity": 4,
+      "monthlyRent": 800,
+      "morale": 2,
+      "purchase": { "price": 195000, "monthlyCharges": 190 }
+    },
+    {
+      "id": "cottage",
+      "name": "Maison au vert",
+      "description": "Un jardin, du silence et une heure de route. Sans voiture, tu n’iras pas loin.",
+      "tenure": "tenant",
+      "building": "house",
+      "capacity": 5,
+      "monthlyRent": 620,
+      "morale": 3,
+      "purchase": { "price": 140000, "monthlyCharges": 150 },
+      "needsCar": true
+    },
+    {
+      "id": "house",
+      "name": "Maison en ville",
+      "description": "Un petit jardin, quatre chambres et l’école au bout de la rue.",
+      "tenure": "tenant",
+      "building": "house",
+      "capacity": 7,
+      "monthlyRent": 1150,
+      "morale": 5,
+      "purchase": { "price": 300000, "monthlyCharges": 260 }
+    },
+    {
+      "id": "penthouse",
+      "name": "Dernier étage",
+      "description": "Une terrasse au-dessus des toits, un ascenseur à clé et des voisins très discrets.",
+      "tenure": "tenant",
+      "building": "flat",
+      "capacity": 5,
+      "monthlyRent": 2600,
+      "morale": 7,
+      "purchase": { "price": 850000, "monthlyCharges": 700 }
+    }
+  ],
+  "renting": { "movingCost": 500, "movingRentMonths": 1, "incomeMultiple": 3, "reserveMonths": 24 },
+  "cars": [
+    {
+      "id": "city",
+      "name": "Citadine",
+      "description": "Petite, sobre et facile à garer. Elle fait tout ce qu’on lui demande, sauf envie.",
+      "price": 9500,
+      "monthlyCost": 150,
+      "leasePayment": 225,
+      "morale": 1
+    },
+    {
+      "id": "sedan",
+      "name": "Berline",
+      "description": "De la place, du silence et un coffre où tout rentre du premier coup.",
+      "price": 24000,
+      "monthlyCost": 230,
+      "leasePayment": 390,
+      "morale": 2
+    },
+    {
+      "id": "premium",
+      "name": "Voiture premium",
+      "description": "Du cuir, un moteur qu’on entend à peine et des regards au feu rouge.",
+      "price": 62000,
+      "monthlyCost": 420,
+      "leasePayment": 890,
+      "morale": 4
+    }
+  ],
+  "carRules": {
+    "startingAgeMonths": 60,
+    "leaseMonths": 48,
+    "leaseExitShare": 0.5,
+    "firstYearLoss": 0.2,
+    "annualLoss": 0.14,
+    "returnEventId": "lease-return"
+  },
+  "lifestyles": [
+    {
+      "id": "frugal",
+      "name": "Économe",
+      "description": "Liste de courses, gourde et sorties gratuites. Chaque euro a un métier.",
+      "dailyFactor": 0.82,
+      "morale": -5
+    },
+    {
+      "id": "balanced",
+      "name": "Équilibré",
+      "description": "Un restaurant de temps en temps, et un œil sur le compte.",
+      "dailyFactor": 1,
+      "morale": 0
+    },
+    {
+      "id": "comfortable",
+      "name": "Confortable",
+      "description": "Des week-ends, de bons produits et peu de questions devant l’addition.",
+      "dailyFactor": 1.4,
+      "morale": 3
+    },
+    {
+      "id": "lavish",
+      "name": "Flamboyant",
+      "description": "Première classe, grandes tables et tournées générales. La vie est courte, le relevé est long.",
+      "dailyFactor": 2.3,
+      "morale": 6
+    }
+  ],
+  "dog": { "monthlyCost": 55, "morale": 2 },
+  "moves": [
+    {
+      "id": "meet",
+      "name": "Faire des rencontres",
+      "description": "Une application, des amis d’amis et un cours de poterie. Rien de garanti, sauf quelques anecdotes.",
+      "scene": { "decor": "cafe", "prop": "heart" },
+      "conditions": { "love": ["single"] },
+      "cooldownMonths": 4,
+      "usesStyle": true,
+      "cost": 90,
+      "chance": 0.5,
+      "successes": [
+        {
+          "probability": 0.5,
+          "text": "{partner} rate son vase avec beaucoup de style. Vous vous revoyez le lendemain.",
+          "effects": [
+            {
+              "morale": 8,
+              "life": { "love": "dating" },
+              "memory": "Tu rencontres {partner} devant un vase raté."
+            }
+          ]
+        },
+        {
+          "probability": 0.5,
+          "text": "Une dernière part de pizza, un fou rire, et {partner} rate son dernier métro.",
+          "effects": [
+            {
+              "morale": 8,
+              "life": { "love": "dating" },
+              "memory": "Tu rencontres {partner} autour d’une dernière part de pizza."
+            }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 0.6,
+          "text": "Trois rendez-vous, un seul bon souvenir : le dessert.",
+          "effects": [{ "morale": -2 }]
+        },
+        {
+          "probability": 0.4,
+          "text": "Deux heures à écouter quelqu’un parler de ses cryptomonnaies.",
+          "effects": [{ "morale": -3 }]
+        }
+      ]
+    },
+    {
+      "id": "move-in",
+      "name": "Proposer de vivre à deux",
+      "description": "Un seul loyer, deux avis sur la décoration. Mieux vaut se connaître depuis six mois.",
+      "scene": { "decor": "home", "prop": "toothbrushes", "guest": "partner" },
+      "conditions": { "love": ["dating"], "minLoveMonths": 6, "hasRoom": true },
+      "cooldownMonths": 8,
+      "chance": 0.8,
+      "successes": [
+        {
+          "probability": 0.7,
+          "text": "{partner} arrive avec onze cartons, dont neuf de livres.",
+          "effects": [
+            {
+              "cash": -400,
+              "morale": 12,
+              "life": { "love": "cohabiting" },
+              "memory": "{partner} s’installe chez toi, avec onze cartons."
+            }
+          ]
+        },
+        {
+          "probability": 0.3,
+          "text": "{partner} arrive avec onze cartons, dont neuf de livres.",
+          "effects": [
+            {
+              "cash": -400,
+              "morale": 12,
+              "life": { "love": "cohabiting" },
+              "memory": "{partner} s’installe chez toi, avec onze cartons."
+            }
+          ],
+          "followUps": [{ "eventId": "couple-crisis", "minMonths": 14, "maxMonths": 36 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "« Pas tout de suite. » Tu ramènes les cartons au supermarché.",
+          "effects": [{ "morale": -5 }]
+        }
+      ]
+    },
+    {
+      "id": "move-in-new",
+      "name": "Proposer de vivre à deux",
+      "description": "Un seul loyer, deux avis sur la décoration. Il faudra trouver plus grand : un trois-pièces, au moins.",
+      "scene": { "decor": "home", "prop": "key", "guest": "partner" },
+      "conditions": {
+        "love": ["dating"],
+        "minLoveMonths": 6,
+        "tenures": ["family", "student", "flatshare", "tenant"],
+        "hasRoom": false
+      },
+      "cooldownMonths": 8,
+      "chance": 0.8,
+      "successes": [
+        {
+          "probability": 0.7,
+          "text": "Vous visitez neuf logements. Le dixième a une vue, et une étagère déjà penchée.",
+          "effects": [
+            {
+              "cash": -900,
+              "morale": 12,
+              "life": { "love": "cohabiting", "home": { "id": "apartment", "orBigger": true } },
+              "memory": "Tu emménages avec {partner}."
+            }
+          ]
+        },
+        {
+          "probability": 0.3,
+          "text": "Vous visitez neuf logements. Le dixième a une vue, et une étagère déjà penchée.",
+          "effects": [
+            {
+              "cash": -900,
+              "morale": 12,
+              "life": { "love": "cohabiting", "home": { "id": "apartment", "orBigger": true } },
+              "memory": "Tu emménages avec {partner}."
+            }
+          ],
+          "followUps": [{ "eventId": "couple-crisis", "minMonths": 14, "maxMonths": 36 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "« Pas tout de suite. » Tu ramènes les cartons au supermarché.",
+          "effects": [{ "morale": -5 }]
+        }
+      ]
+    },
+    {
+      "id": "propose",
+      "name": "Parler mariage",
+      "description": "La question tient en quatre mots. La réponse, parfois, en un long silence.",
+      "scene": { "decor": "skyline", "prop": "ring", "guest": "partner" },
+      "conditions": { "love": ["cohabiting"], "minLoveMonths": 12 },
+      "cooldownMonths": 18,
+      "chance": 0.85,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "C’est oui, la bouche pleine de tartine. Il faudra bientôt choisir la fête.",
+          "effects": [{ "morale": 10 }],
+          "followUps": [{ "eventId": "wedding", "minMonths": 1, "maxMonths": 2 }]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "« Pourquoi changer ? On est bien comme ça. » La bague retourne dans sa boîte.",
+          "effects": [{ "morale": -8 }]
+        }
+      ]
+    },
+    {
+      "id": "child",
+      "name": "Avoir un enfant",
+      "description": "Une chambre de plus, beaucoup de sommeil en moins, et un budget qui grandit avec lui.",
+      "scene": { "decor": "home", "prop": "cradle", "guest": "partner" },
+      "conditions": {
+        "minAge": 21,
+        "maxAge": 50,
+        "love": ["cohabiting", "married"],
+        "maxChildren": 3,
+        "isExpecting": false
+      },
+      "cooldownMonths": 6,
+      "needsRoom": true,
+      "chance": 0.8,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Vous le gardez pour vous pendant toute une semaine. Un record.",
+          "effects": [
+            { "morale": 12, "life": { "expectsChild": true }, "memory": "Un enfant est attendu." }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "Pas cette fois. Vous vous laissez quelques mois.",
+          "effects": [{ "morale": -4 }]
+        }
+      ]
+    },
+    {
+      "id": "solo-child",
+      "name": "Devenir parent en solo",
+      "description": "Un long dossier, des entretiens, puis un appel. Avec un seul salaire, chaque mois coûte plus cher.",
+      "scene": { "decor": "home", "prop": "cradle" },
+      "conditions": {
+        "minAge": 28,
+        "maxAge": 48,
+        "love": ["single", "dating"],
+        "maxChildren": 3,
+        "isExpecting": false
+      },
+      "cooldownMonths": 36,
+      "needsRoom": true,
+      "cost": 1800,
+      "chance": 0.75,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Le dossier est accepté. Il reste à attendre, et à monter un lit sans notice.",
+          "effects": [
+            { "morale": 14, "life": { "expectsChild": true }, "memory": "Un enfant est attendu." }
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "probability": 1,
+          "text": "Le dossier revient avec une page de questions. Il faudra recommencer.",
+          "effects": [{ "morale": -8 }]
+        }
+      ]
+    },
+    {
+      "id": "adopt-dog",
+      "name": "Adopter un chien",
+      "description": "Des croquettes, un vétérinaire et une sortie par tous les temps, pendant une dizaine d’années.",
+      "scene": { "decor": "nature", "prop": "dog" },
+      "conditions": { "tenures": ["tenant", "owner"], "hasDog": false },
+      "cooldownMonths": 12,
+      "cost": 250,
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 0.6,
+          "text": "Le refuge t’en présente six. Le septième dormait derrière la porte. Ce sera lui.",
+          "effects": [
+            {
+              "morale": 10,
+              "life": { "hasDog": true },
+              "memory": "Un chien du refuge s’installe chez toi."
+            }
+          ],
+          "followUps": [
+            { "eventId": "vet", "minMonths": 12, "maxMonths": 40 },
+            { "eventId": "dog-farewell", "minMonths": 120, "maxMonths": 160 }
+          ]
+        },
+        {
+          "probability": 0.4,
+          "text": "Le refuge t’en présente six. Le septième dormait derrière la porte. Ce sera lui.",
+          "effects": [
+            {
+              "morale": 10,
+              "life": { "hasDog": true },
+              "memory": "Un chien du refuge s’installe chez toi."
+            }
+          ],
+          "followUps": [{ "eventId": "dog-farewell", "minMonths": 120, "maxMonths": 160 }]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "holiday",
+      "name": "Prendre de vraies vacances",
+      "description": "Dix jours loin de tout, téléphone au fond du sac. Ton moral te dira merci.",
+      "scene": { "decor": "summer", "prop": "parasol" },
+      "conditions": {},
+      "cooldownMonths": 10,
+      "cost": 1100,
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 0.6,
+          "text": "Dix jours sans réveil. C’est le onzième qui fait mal.",
+          "effects": [{ "morale": 14 }]
+        },
+        {
+          "probability": 0.4,
+          "text": "Il pleut neuf jours sur dix. Tu rentres avec un rhume et de très bons souvenirs.",
+          "effects": [{ "morale": 9 }]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "break-up",
+      "name": "Mettre fin à votre histoire",
+      "description": "Un café, une vérité, et chacun repart de son côté.",
+      "scene": { "decor": "cafe", "prop": "coffee", "guest": "partner" },
+      "conditions": { "love": ["dating"] },
+      "cooldownMonths": 1,
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Deux silences, une accolade, et le café a refroidi.",
+          "effects": [
+            { "morale": -9, "life": { "love": "single" }, "memory": "Tu te sépares de {partner}." }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "separate",
+      "name": "Vous séparer",
+      "description": "Une longue conversation, puis des cartons. Le loyer, lui, ne se coupera plus en deux.",
+      "scene": { "decor": "home", "prop": "boxes", "guest": "partner" },
+      "conditions": { "love": ["cohabiting"], "isExpecting": false },
+      "cooldownMonths": 1,
+      "leadsTo": {
+        "love": "single"
+      },
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Vous en parlez toute la nuit. Au matin, la décision est prise.",
+          "effects": [{ "morale": -6 }],
+          "followUps": [{ "eventId": "separation", "minMonths": 1, "maxMonths": 1 }]
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "divorce",
+      "name": "Demander le divorce",
+      "description": "Deux avocats, un notaire et des mois de courriers. Mieux vaut en être sûr.",
+      "scene": { "decor": "counter", "prop": "scales", "guest": "partner" },
+      "conditions": { "love": ["married"], "isExpecting": false },
+      "cooldownMonths": 1,
+      "leadsTo": {
+        "love": "single"
+      },
+      "chance": 1,
+      "successes": [
+        {
+          "probability": 1,
+          "text": "Vous en parlez toute la nuit. Au matin, la décision est prise.",
+          "effects": [{ "morale": -8 }],
+          "followUps": [{ "eventId": "divorce", "minMonths": 1, "maxMonths": 1 }]
+        }
+      ],
+      "failures": []
+    }
+  ]
+}

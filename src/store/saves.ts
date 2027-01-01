@@ -1,10 +1,21 @@
 import { advanceMonth } from '../core/engine';
 import { getRemainingBalance } from '../core/finance';
 import { GAME_DATA } from '../core/gameData';
+import { isValidAppearance } from '../core/character';
 import { createLedger } from '../core/ledger';
 import { createRandom } from '../core/market';
+import { createPrivateLife } from '../core/privateLife';
 import { getAssetValues, getNetWorth } from '../core/wealth';
-import type { ActiveLoan, GameState, HotelBuilding, HotelLoan, Player } from '../types';
+import type {
+  ActiveLoan,
+  Character,
+  GameState,
+  HotelBuilding,
+  HotelLoan,
+  Player,
+  PrivateLife,
+} from '../types';
+import { addPrivateLife } from './privateLifeUpgrade';
 
 // Forme des sauvegardes : conversion des anciennes, contrôles, export et import en fichier.
 
@@ -100,9 +111,11 @@ function addLongGame(game: GameState): GameState {
     businesses: game.businesses.map((business) => ({ ...business, commitment: 'side' })),
     retirementReport: null,
   };
+  // Personne ne possédait encore son logement : n'importe quelle vie de locataire donne ce patrimoine.
+  const tenant = { ...next, privateLife: createPrivateLife({ homeId: 'studio', carId: null }) };
   return {
     ...next,
-    ledger: createLedger({ month, priceLevel }, getNetWorth(next), getAssetValues(next)),
+    ledger: createLedger({ month, priceLevel }, getNetWorth(tenant), getAssetValues(tenant)),
   };
 }
 
@@ -114,10 +127,11 @@ const UPGRADES = [
   addHotels,
   addVariableRates,
   addLongGame,
+  addPrivateLife,
 ];
 
 /** À augmenter quand GameState change de forme, en ajoutant une étape à UPGRADES. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** Convertit une ancienne sauvegarde ; renvoie undefined si sa version est inconnue. */
 export function upgradeSave(game: GameState, version: number): GameState | undefined {
@@ -151,6 +165,32 @@ const isUsableGroup = (group: GameState['hotelGroup'] | undefined): boolean =>
     Array.isArray(group.listings) &&
     [...group.hotels, ...group.listings].every(isUsableHotel));
 
+/** Un logement, une voiture ou un train de vie disparu du jeu rendrait les dépenses incalculables. */
+const isUsableLife = (life: PrivateLife | undefined): boolean => {
+  const { homes, cars, lifestyles, couple } = GAME_DATA.privateLife;
+  return (
+    life !== undefined &&
+    life.love in couple.morale &&
+    Array.isArray(life.children) &&
+    life.children.every(({ birthMonth }) => Number.isInteger(birthMonth)) &&
+    homes.some(({ id }) => id === life.home?.homeId) &&
+    (life.car === null || cars.some(({ id }) => id === life.car?.carId)) &&
+    lifestyles.some(({ id }) => id === life.lifestyleId)
+  );
+};
+
+const isUsableCharacter = (character: Character | undefined): boolean => {
+  const { appearance, ownedItemIds, worn } = character ?? {};
+  const isKnown = (itemId: string) => GAME_DATA.wardrobe.items.some(({ id }) => id === itemId);
+  return (
+    (appearance === null || (appearance !== undefined && isValidAppearance(appearance))) &&
+    Array.isArray(ownedItemIds) &&
+    ownedItemIds.every(isKnown) &&
+    Boolean(worn?.outfit) &&
+    Object.values(worn ?? {}).every((itemId) => itemId === null || isKnown(itemId))
+  );
+};
+
 /** Une sauvegarde abîmée, ou faite avec d'autres actifs, bloquerait le moteur. */
 export function isUsableSave(game: Partial<GameState> | null | undefined): game is GameState {
   return (
@@ -164,6 +204,8 @@ export function isUsableSave(game: Partial<GameState> | null | undefined): game 
     Number.isFinite(game?.marketSalary) &&
     Number.isFinite(game?.ledger?.passive.savings) &&
     isUsablePlayer(game?.player) &&
+    isUsableLife(game?.privateLife) &&
+    isUsableCharacter(game?.character) &&
     isUsableGroup(game?.hotelGroup) &&
     GAME_DATA.assets.every(
       (asset) =>

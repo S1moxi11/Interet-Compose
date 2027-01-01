@@ -37,7 +37,7 @@ export function Explain({ term }: { term: Term }) {
         popoverTarget={id}
         aria-label={`Comprendre\u00a0: ${title}`}
         // La zone d'appui dépasse largement le dessin, sans prendre de place.
-        className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-ink-soft/50 text-[0.625rem] leading-none font-medium text-ink-soft transition-colors after:absolute after:-inset-3 hover:border-ink hover:text-ink"
+        className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-ink-soft/50 text-[0.625rem] leading-none font-medium text-ink-soft transition-colors after:absolute after:-inset-3.75 hover:border-ink hover:text-ink"
       >
         ?
       </button>

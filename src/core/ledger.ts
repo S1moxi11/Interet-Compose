@@ -135,7 +135,8 @@ export function recordMonth(
   data: GameData,
 ): Ledger {
   const { ledger, market } = before;
-  const expenses = getMonthlyExpenses(before);
+  // Le témoin mène la même vie, mais il loue toujours son logement.
+  const expenses = getMonthlyExpenses(before, data, true);
   const erosion = after.cash * (market.priceLevel / after.market.priceLevel - 1);
   const flows = { ...ledger.flows };
   for (const [assetId, amount] of [

@@ -13,6 +13,7 @@ import {
   getRemainingBalance,
   inflateCost,
   offsetCapitalGain,
+  projectSavings,
   purchasingPower,
 } from '../src/core/finance';
 import type { LoanInstallment, LoanTerms } from '../src/types';
@@ -99,6 +100,24 @@ describe('compoundFutureValue (intérêts composés)', () => {
     expect(() => compoundFutureValue(1_000, 0.05, -1)).toThrow(RangeError);
     expect(() => compoundFutureValue(1_000, 0.05, 1.5)).toThrow(RangeError);
     expect(() => compoundFutureValue(1_000, 0.05, 12, Infinity)).toThrow(RangeError);
+  });
+});
+
+describe('projectSavings (dix ans d’une petite dépense)', () => {
+  it('compare l’argent mis de côté et le même argent placé, année après année', () => {
+    const years = projectSavings(35, 0.07, 10);
+    expect(years.map(({ year }) => year)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(years[0]).toEqual({ year: 0, saved: 0, invested: 0 });
+    expect(years[10].saved).toBeCloseTo(4_200, 8);
+    expect(years[10].invested).toBeCloseTo(compoundFutureValue(0, 0.07, 120, 35), 8);
+    expect(years[10].invested).toBeGreaterThan(5_900);
+  });
+
+  it('donne deux fois la même chose à taux nul, et rien pour un montant nul', () => {
+    for (const { saved, invested } of projectSavings(50, 0, 5)) {
+      expect(invested).toBe(saved);
+    }
+    expect(projectSavings(0, 0.07, 2)[2]).toEqual({ year: 2, saved: 0, invested: 0 });
   });
 });
 

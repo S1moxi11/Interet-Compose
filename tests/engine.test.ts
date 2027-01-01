@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getCareerOptions, getMonthlySalary, makeCareerMove } from '../src/core/career';
+import { getCareerOptions, makeCareerMove } from '../src/core/career';
+import { getMonthlySalary } from '../src/core/work';
 import { getMarketSalary } from '../src/core/common';
 import {
   advanceMonth,
@@ -118,13 +119,14 @@ const play = (state: GameState, months: number, data = quietData): GameState => 
 
 /** Données de jeu avec un seul événement dont chaque choix a une issue certaine. */
 const dataWithEvent = (effects: EventEffect[], event: Partial<LifeEvent> = {}): GameData => ({
-  ...GAME_DATA,
+  ...quietData,
   events: [
     {
       id: 'test-event',
       title: 'Test',
       description: 'Test',
       tone: 'routine',
+      category: 'work',
       weight: 1,
       cooldownMonths: null,
       choices: [
@@ -156,9 +158,7 @@ describe('createInitialState', () => {
     const state = play(start(), 1);
     const restored: GameState = JSON.parse(JSON.stringify(state));
     expect(restored).toEqual(state);
-    expect(advanceMonth({ ...restored, pendingEventId: null })).toEqual(
-      advanceMonth({ ...state, pendingEventId: null }),
-    );
+    expect(advanceMonth(restored, quietData)).toEqual(advanceMonth(state, quietData));
   });
 });
 
@@ -845,8 +845,8 @@ describe('événements de vie', () => {
       salaries.push(current.lastReport!.salary);
     }
     expect(salaries).toEqual([1_000, 1_000, 1_000, 2_000, 2_000]);
-    expect(getMonthlyExpenses(state)).toBe(1_100);
-    expect(getMonthlyExpenses(current)).toBeCloseTo(current.baseExpenses, 8);
+    expect(getMonthlyExpenses(state, quietData)).toBe(1_100);
+    expect(getMonthlyExpenses(current, quietData)).toBeCloseTo(current.baseExpenses, 8);
     expect(current.modifiers).toEqual([]);
   });
 
@@ -952,12 +952,12 @@ describe('groupe hôtelier dans la partie', () => {
     const alone = { ...state, hotelGroup: null };
     const value = getGroupValue(state.hotelGroup!, 1, GAME_DATA.hotels);
     expect(getNetWorth(state) - getNetWorth(alone)).toBeCloseTo(value, 6);
-    expect(getPlayerMetrics(state)).toMatchObject({
+    expect(getPlayerMetrics(state, quietData)).toMatchObject({
       hotelCount: 2,
       hotelRoomCount: 40,
       hotelRating: 8.25,
     });
-    expect(getPlayerMetrics(alone)).toMatchObject({
+    expect(getPlayerMetrics(alone, quietData)).toMatchObject({
       hotelCount: 0,
       hotelRoomCount: 0,
       hotelRating: 0,
@@ -1309,7 +1309,7 @@ describe('changer d’objectif de vie', () => {
       refusal('goal-not-reached'),
     );
     const next = unwrap(chooseLifeGoal(reached, 'hotel-empire')).state;
-    expect(next.player).toEqual({ ...PLAYER, goalId: 'hotel-empire' });
+    expect(next.player).toEqual({ ...reached.player, goalId: 'hotel-empire' });
     expect(chooseLifeGoal(next, 'freedom')).toEqual(refusal('goal-not-reached'));
   });
 

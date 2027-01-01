@@ -12,10 +12,12 @@ import type {
   GameState,
   Hotel,
   HotelProject,
+  LifeEffect,
+  PrivateLife,
   RetirementReport,
 } from '../src/types';
 import { describeCareerGain, describeWaiting, describeWork as describeJob } from '../src/ui/careerText';
-import { describeEffect, previewChoice } from '../src/ui/eventPreview';
+import { describeEffect, getBalanceChanges, previewChoice } from '../src/ui/eventPreview';
 import {
   floorToCents,
   formatDuration,
@@ -154,28 +156,33 @@ describe('aperçu des choix', () => {
     GAME_DATA.events
       .find(({ id }) => id === eventId)!
       .choices.find(({ id }) => id === choiceId)!;
-  const prices = (priceLevel = 1, nightValue = 0) => ({ priceLevel, nightValue });
-  const texts = (choice: EventChoice, ...args: Parameters<typeof prices>) =>
-    previewChoice(choice, prices(...args)).lines.map(({ text }) => plain(text));
+  const newGame = createInitialState(1, { ...PLAYER, profileId: 'first-job' });
+  const at = (priceLevel = 1, overrides: Partial<GameState> = {}): GameState => ({
+    ...newGame,
+    market: { ...newGame.market, priceLevel },
+    ...overrides,
+  });
+  const texts = (choice: EventChoice, game = at(), nightValue?: number) =>
+    previewChoice(choice, game, nightValue).lines.map(({ text }) => plain(text));
 
   it('montre toutes les conséquences d’un choix certain, aux prix du jour', () => {
     const repair = findChoice('car-breakdown', 'repair');
     expect(texts(repair)).toEqual(['−900 €', 'Moral −2']);
-    expect(texts(repair, 1.5)).toEqual(['−1 350 €', 'Moral −2']);
-    expect(previewChoice(repair, prices()).isUncertain).toBe(false);
+    expect(texts(repair, at(1.5))).toEqual(['−1 350 €', 'Moral −2']);
+    expect(previewChoice(repair, at()).isUncertain).toBe(false);
   });
 
   it('ne dévoile que le coût commun d’un choix incertain', () => {
     const scam = findChoice('miracle-investment', 'invest');
     expect(texts(scam)).toEqual(['−1 500 €']);
-    expect(previewChoice(scam, prices()).isUncertain).toBe(true);
+    expect(previewChoice(scam, at()).isUncertain).toBe(true);
     expect(texts(findChoice('salary-review', 'negotiate'))).toEqual([]);
   });
 
   it('précise les délais et les durées, et juge une baisse de dépenses positive', () => {
     const lines = describeEffect(
       { monthlyExpenses: -20, durationMonths: 3, delayMonths: 6 },
-      prices(),
+      at(),
     );
     expect(lines.map(({ text, tone }) => [plain(text), tone])).toEqual([
       ['Dépenses −20 €/mois pendant 3 mois dans 6 mois', 'good'],
@@ -184,7 +191,7 @@ describe('aperçu des choix', () => {
 
   it('annonce ce qui change pour le travail et l’entreprise', () => {
     const lines = (effect: Parameters<typeof describeEffect>[0]) =>
-      describeEffect(effect, prices()).map(({ text, tone }) => [plain(text), tone]);
+      describeEffect(effect, at()).map(({ text, tone }) => [plain(text), tone]);
     expect(lines({ skillRate: 0.06, delayMonths: 8 })).toEqual([
       ['Valeur sur le marché +6 % dans 8 mois', 'good'],
     ]);
@@ -197,14 +204,91 @@ describe('aperçu des choix', () => {
     const effect = {
       hotel: { nights: -6, rating: -0.25, condition: 0.02, demandRate: 0.1, demandMonths: 12 },
     };
-    const lines = describeEffect(effect, prices(1.5, 2_080));
+    const lines = describeEffect(effect, at(1.5), 2_080);
     expect(lines.map(({ text, tone }) => [plain(text), tone])).toEqual([
       ['Groupe −12 480 €', 'bad'],
       ['Note −0,25', 'bad'],
       ['État +2 %', 'good'],
       ['Clients +10 % pendant 12 mois', 'good'],
     ]);
-    expect(texts(findChoice('hotel-leak', 'repair'), 1, 1e6)).toContain('Groupe −6 M€');
+    expect(texts(findChoice('hotel-leak', 'repair'), at(), 1e6)).toContain('Groupe −6 M€');
+  });
+
+  /** Vie à deux dans un trois-pièces acheté à parts égales. */
+  const COUPLE: PrivateLife = {
+    ...newGame.privateLife,
+    love: 'cohabiting',
+    partner: 'Sacha',
+    home: {
+      homeId: 'apartment',
+      sinceMonth: 0,
+      purchase: { share: 0.5, costBasis: 100_000, loan: null },
+    },
+  };
+
+  it('chiffre une nouvelle vie : loyer, voiture, vente du logement', () => {
+    const { homes, cars } = GAME_DATA.privateLife;
+    const find = <T extends { id: string }>(list: T[], id: string) =>
+      list.find((item) => item.id === id)!;
+    const alone = at(1, { privateLife: { ...newGame.privateLife, home: { homeId: 'studio', sinceMonth: 0, purchase: null } } });
+    const lines = (life: LifeEffect, game: GameState) =>
+      describeEffect({ life }, game).map(({ text, tone }) => [plain(text), tone]);
+
+    const rise = find(homes, 'house').monthlyRent - find(homes, 'studio').monthlyRent;
+    expect(lines({ home: { id: 'house' } }, alone)).toEqual([
+      [`Dépenses +${rise} €/mois`, 'bad'],
+      ['Logement : Maison en ville', 'neutral'],
+    ]);
+    expect(lines({ car: { id: 'city', price: 5_000 } }, alone)).toEqual([
+      [`Dépenses +${find(cars, 'city').monthlyCost} €/mois`, 'bad'],
+    ]);
+    // Seul, un parent paie moitié plus.
+    expect(lines({ expectsChild: true }, alone)).toEqual([
+      ['Un enfant dans 9 mois : −285 €/mois', 'neutral'],
+    ]);
+
+    const [sale, expenses, home] = lines(
+      { love: 'single', home: { id: 'studio' } },
+      at(1, { privateLife: COUPLE }),
+    );
+    expect(sale[0]).toMatch(/^Vente du logement \+[\d ]+ €$/);
+    expect(expenses[0]).toMatch(/^Dépenses [+−]\d+ €\/mois$/);
+    expect(home[0]).toBe('Logement : Studio');
+    const [buyOut] = lines({ love: 'single', buyOut: true }, at(1, { privateLife: COUPLE }));
+    expect(buyOut[0]).toMatch(/^Rachat de sa part −[\d ]+ €$/);
+  });
+
+  it('ne compte pas les économies d’un deuil', () => {
+    const game = at(1, { privateLife: { ...newGame.privateLife, dogSince: 0 } });
+    expect(describeEffect({ life: { hasDog: false } }, game)).toEqual([]);
+    expect(plain(describeEffect({ life: { hasDog: true } }, at())[0].text)).toBe('Dépenses +55 €/mois');
+  });
+
+  it('montre ce qu’un choix laisse sur le compte, à la même échelle pour tous', () => {
+    const choice = (cash: number, ...others: number[]): EventChoice => ({
+      id: 'test',
+      label: 'Test',
+      outcomes: [cash, ...others].map((amount) => ({
+        probability: 1,
+        text: 'Test',
+        effects: [{ cash: amount }],
+      })),
+    });
+    const bars = (cash: number, ...choices: EventChoice[]) =>
+      getBalanceChanges(choices, at(1, { cash }), false);
+
+    expect(bars(1_000, choice(-250), choice(1_000), choice(0), choice(-15), choice(-100, -200))).toEqual([
+      { after: 750, kept: 0.375, moved: 0.125, isGain: false },
+      { after: 2_000, kept: 0.5, moved: 0.5, isGain: true },
+      null,
+      // Trop peu pour se voir, puis un montant qui dépend de l'issue.
+      null,
+      null,
+    ]);
+    // Un découvert vide la barre ; un compte déjà vide n'en a pas.
+    expect(bars(200, choice(-500))).toEqual([{ after: -300, kept: 0, moved: 1, isGain: false }]);
+    expect(bars(-100, choice(-500))).toEqual([null]);
+    expect(bars(-100, choice(500))).toEqual([{ after: 400, kept: 0, moved: 1, isGain: true }]);
   });
 });
 
@@ -270,6 +354,7 @@ describe('textes du bilan de retraite', () => {
     month: 507,
     startMonth: 0,
     netWorth: 600_000,
+    homeEquity: 0,
     monthlyExpenses: 2_000,
     gains: [
       { assetId: 'world-etf', amount: 420_000 },
@@ -299,7 +384,10 @@ describe('textes du bilan de retraite', () => {
     expect(versus(500_000)).toContain('100 000 € de plus. Tu as pris plus de risques');
     expect(versus(1_600_000)).toContain('Elle aurait donné 1 M€ de plus');
     expect(versus(590_000)).toContain('Match nul');
-    expect(versus(-5_000)).toContain('605 000 € de plus');
+    expect(versus(-5_000)).toContain('n’auraient pas suffi à payer ta vie');
+    // Tout le monde a fini dans le rouge : seul l'écart compte encore.
+    const both = report({ netWorth: -2_000, passiveNetWorth: -5_000 });
+    expect(plain(describeComparison(both))).toContain('3 000 € de plus');
   });
 
   it('sépare l’épargne du joueur de ce que ses placements ont ajouté', () => {

@@ -98,6 +98,9 @@ export const formatSignedRating = (change: number): string => {
   const text = Math.abs(rounded).toLocaleString('fr-FR');
   return rounded === 0 ? '0' : `${rounded > 0 ? '+' : '−'}${text}`;
 };
+/** Points gagnés ou perdus : « +3 », « −5 », « 0 ». */
+export const formatSignedPoints = (points: number): string =>
+  points === 0 ? '0' : `${points > 0 ? '+' : '−'}${Math.abs(points)}`;
 export const formatUnits = (count: number): string => polish(units.format(count));
 
 /** « 7 chambres », sans coupure possible entre le nombre et le mot. */

@@ -21,6 +21,10 @@ export function describeIndependence(report: RetirementReport): string {
 
 /** Le joueur face au portefeuille témoin, qui a vécu la même vie. */
 export function describeComparison({ netWorth, passiveNetWorth }: RetirementReport): string {
+  // Un grand train de vie, payé par des hôtels ou une entreprise, ruine le témoin.
+  if (passiveNetWorth < 0 && netWorth > 0) {
+    return 'Avec elle, tes revenus du travail n’auraient pas suffi à payer ta vie. Ce sont tes placements qui l’ont financée.';
+  }
   const gap = netWorth - passiveNetWorth;
   if (Math.abs(gap) <= TIE * Math.abs(passiveNetWorth)) {
     return 'Match nul\u00a0: tes choix valent la stratégie la plus simple.';

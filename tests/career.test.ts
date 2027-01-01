@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getCareerOptions, getMonthlySalary, makeCareerMove } from '../src/core/career';
+import { getCareerOptions, makeCareerMove } from '../src/core/career';
+import { getMonthlySalary } from '../src/core/work';
 import { clamp, getMarketGap, getMarketSalary } from '../src/core/common';
 import { advanceMonth, createInitialState } from '../src/core/engine';
 import { GAME_DATA } from '../src/core/gameData';

@@ -66,6 +66,23 @@
     }
   },
   {
+    "id": "main-home",
+    "kind": "home",
+    "name": "Résidence principale",
+    "description": "Le logement où tu vis, une fois acheté. Tu ne paies plus de loyer, mais une mensualité, des charges et des frais de notaire. Il faut souvent huit ans pour que l’achat batte la location.",
+    "unlockLevel": 3,
+    "priceAssetId": "rental-apartment",
+    "notaryFeeRate": 0.08,
+    "resaleFeeRate": 0.05,
+    "buyOutFeeRate": 0.03,
+    "loan": {
+      "annualRate": 0.035,
+      "maxDurationMonths": 300,
+      "minDownPaymentRate": 0.1,
+      "maxDebtRatio": 0.35
+    }
+  },
+  {
     "id": "equity-savings-plan",
     "kind": "pea",
     "name": "PEA",

@@ -1,0 +1,704 @@
+{
+  "categories": {
+    "work": { "decor": "office", "prop": "folders" },
+    "freelance": { "decor": "office", "prop": "invoice" },
+    "health": { "decor": "clinic", "prop": "heartbeat" },
+    "studies": { "decor": "classroom", "prop": "books" },
+    "vehicle": { "decor": "road", "prop": "car" },
+    "home": { "decor": "home", "prop": "key" },
+    "money": { "decor": "counter", "prop": "coins" },
+    "friends": { "decor": "cafe", "prop": "glasses" },
+    "pet": { "decor": "home", "prop": "dog" },
+    "love": { "decor": "cafe", "prop": "heart" },
+    "family": { "decor": "home", "prop": "teddy" },
+    "parents": { "decor": "home", "prop": "photo" },
+    "scam": { "decor": "cloud", "prop": "phone-message" },
+    "business": { "decor": "workshop", "prop": "parcel" },
+    "leisure": { "decor": "home", "prop": "book" },
+    "hotel-guests": { "decor": "lobby", "prop": "bell" },
+    "hotel-team": { "decor": "lobby", "prop": "badge" },
+    "hotel-building": { "decor": "room", "prop": "paint" },
+    "hotel-market": { "decor": "facade", "prop": "coins" },
+    "hotel-weather": { "decor": "facade", "prop": "umbrella" },
+    "hotel-digital": { "decor": "cloud", "prop": "laptop" }
+  },
+  "guests": {
+    "manager": {
+      "age": 48,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "side-part",
+        "hairColorId": "brown",
+        "eyeColorId": "grey",
+        "beardId": "none",
+        "glassesId": "thin"
+      },
+      "items": [{ "slot": "outfit", "look": "suit", "colors": ["#55575E", "#3F4147", "#ECEBE7"] }]
+    },
+    "boss": {
+      "age": 47,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "tan",
+        "hairStyleId": "bob",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#23242A", "#17181C", "#D9CFC2"] }
+      ]
+    },
+    "colleague": {
+      "appearance": {
+        "silhouetteId": "neutral",
+        "skinId": "golden",
+        "hairStyleId": "curly",
+        "hairColorId": "brown",
+        "eyeColorId": "hazel",
+        "beardId": "none",
+        "glassesId": "round"
+      },
+      "items": [{ "slot": "outfit", "look": "shirt", "colors": ["#D8DEE4", "#B4BDC7"] }]
+    },
+    "client": {
+      "age": 45,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "brown",
+        "hairStyleId": "bun",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#4A4E57", "#363941", "#E8E4DA"] }
+      ]
+    },
+    "peer": {
+      "age": 41,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "olive",
+        "hairStyleId": "short",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "full",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "roll-neck", "colors": ["#5B5C63", "#44454B"] }]
+    },
+    "freelancer": {
+      "age": 27,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "deep",
+        "hairStyleId": "afro",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "striped", "colors": ["#E6E3DB", "#2C3444"] }]
+    },
+    "coworker": {
+      "age": 33,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "light",
+        "hairStyleId": "long",
+        "hairColorId": "auburn",
+        "eyeColorId": "green",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "knit", "colors": ["#6B4A3F", "#51372F"] }]
+    },
+    "doctor": {
+      "age": 43,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "golden",
+        "hairStyleId": "bun",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "thin"
+      },
+      "items": [
+        { "slot": "outfit", "look": "shirt", "colors": ["#D8DEE4", "#B4BDC7"] },
+        { "slot": "coat", "look": "trench", "colors": ["#E4E6EA", "#C6CAD1"] }
+      ]
+    },
+    "mechanic": {
+      "age": 52,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "tan",
+        "hairStyleId": "buzz",
+        "hairColorId": "grey",
+        "eyeColorId": "brown",
+        "beardId": "moustache",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#3F5068", "#2F3D50"] }]
+    },
+    "lease-agent": {
+      "age": 36,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "swept",
+        "hairColorId": "blond",
+        "eyeColorId": "blue",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "knit", "colors": ["#4C5347", "#383E35"] }]
+    },
+    "warden": {
+      "age": 39,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "olive",
+        "hairStyleId": "braids",
+        "hairColorId": "brown",
+        "eyeColorId": "hazel",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#2A3142", "#1E2432"] }]
+    },
+    "driver": {
+      "age": 44,
+      "appearance": {
+        "silhouetteId": "neutral",
+        "skinId": "brown",
+        "hairStyleId": "short",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "stubble",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "coat", "look": "wool", "colors": ["#3A3B41", "#2B2C31"] },
+        { "slot": "outfit", "look": "tee", "colors": ["#C9C7C1", "#A9A7A1"] }
+      ]
+    },
+    "flatmate": {
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "swept",
+        "hairColorId": "auburn",
+        "eyeColorId": "green",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#6E7078", "#54565D"] }]
+    },
+    "landlord": {
+      "age": 63,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "porcelain",
+        "hairStyleId": "side-part",
+        "hairColorId": "grey",
+        "eyeColorId": "blue",
+        "beardId": "moustache",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "shirt", "colors": ["#D8DEE4", "#B4BDC7"] },
+        { "slot": "coat", "look": "trench", "colors": ["#B9A27F", "#9A8463"] }
+      ]
+    },
+    "lodger": {
+      "age": 20,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "deep",
+        "hairStyleId": "braids",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#4C5347", "#383E35"] }]
+    },
+    "neighbour": {
+      "age": 67,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "olive",
+        "hairStyleId": "bald",
+        "hairColorId": "grey",
+        "eyeColorId": "brown",
+        "beardId": "full",
+        "glassesId": "round"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#6B6A5E", "#53524A"] }]
+    },
+    "notary": {
+      "age": 56,
+      "appearance": {
+        "silhouetteId": "neutral",
+        "skinId": "light",
+        "hairStyleId": "bob",
+        "hairColorId": "grey",
+        "eyeColorId": "grey",
+        "beardId": "none",
+        "glassesId": "square"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "suit-tie",
+          "colors": ["#2E2F35", "#212227", "#ECEBE7", "#3F4A44"]
+        }
+      ]
+    },
+    "banker": {
+      "age": 38,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "golden",
+        "hairStyleId": "swept",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "suit", "colors": ["#23242A", "#17181C", "#ECEBE7"] }]
+    },
+    "friend": {
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "curly",
+        "hairColorId": "chestnut",
+        "eyeColorId": "blue",
+        "beardId": "stubble",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "tee", "colors": ["#E9E8E4", "#C9C7C1"] },
+        { "slot": "coat", "look": "denim", "colors": ["#4A6079", "#384A5F"] }
+      ]
+    },
+    "old-friend": {
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "brown",
+        "hairStyleId": "curly",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "roll-neck", "colors": ["#26272B", "#1A1B1E"] }]
+    },
+    "sommelier": {
+      "age": 46,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "olive",
+        "hairStyleId": "side-part",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "short",
+        "glassesId": "none"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "suit-tie",
+          "colors": ["#1B1C20", "#121316", "#F4F3EF", "#1B1C20"]
+        }
+      ]
+    },
+    "father-in-law": {
+      "age": 64,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "golden",
+        "hairStyleId": "short",
+        "hairColorId": "grey",
+        "eyeColorId": "hazel",
+        "beardId": "full",
+        "glassesId": "square"
+      },
+      "items": [{ "slot": "outfit", "look": "knit", "colors": ["#3F4A44", "#303833"] }]
+    },
+    "karim": {
+      "age": 33,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "tan",
+        "hairStyleId": "short",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "short",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#5B5C63", "#44454B"] }]
+    },
+    "maud": {
+      "age": 29,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "porcelain",
+        "hairStyleId": "bob",
+        "hairColorId": "blond",
+        "eyeColorId": "grey",
+        "beardId": "none",
+        "glassesId": "round"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#4C5347", "#383E35"] }]
+    },
+    "teenager": {
+      "age": 14,
+      "appearance": {
+        "silhouetteId": "neutral",
+        "skinId": "golden",
+        "hairStyleId": "curly",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#3F4A44", "#303833"] }]
+    },
+    "tax-officer": {
+      "age": 54,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "light",
+        "hairStyleId": "bob",
+        "hairColorId": "auburn",
+        "eyeColorId": "green",
+        "beardId": "none",
+        "glassesId": "square"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#2E2F35", "#212227", "#D9CFC2"] }
+      ]
+    },
+    "trainee": {
+      "age": 14,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "brown",
+        "hairStyleId": "braids",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#6E7078", "#54565D"] }]
+    },
+    "intern": {
+      "age": 22,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "golden",
+        "hairStyleId": "wavy",
+        "hairColorId": "brown",
+        "eyeColorId": "hazel",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "striped", "colors": ["#E6E3DB", "#2C3444"] }]
+    },
+    "engineer": {
+      "age": 27,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "olive",
+        "hairStyleId": "wavy",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "shirt", "colors": ["#D8DEE4", "#B4BDC7"] }]
+    },
+    "antiquarian": {
+      "age": 59,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "light",
+        "hairStyleId": "bun",
+        "hairColorId": "grey",
+        "eyeColorId": "blue",
+        "beardId": "none",
+        "glassesId": "thin"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#3A2F2A", "#2A221E", "#D9CFC2"] },
+        { "slot": "accessory", "look": "silk", "colors": ["#C9BBA6", "#1F4A3E"] }
+      ]
+    },
+    "valet": {
+      "age": 30,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "brown",
+        "hairStyleId": "buzz",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "double-breasted",
+          "colors": ["#3B2A2A", "#2A1D1D", "#F0EFEA", "#C6A564"]
+        }
+      ]
+    },
+    "influencer": {
+      "age": 26,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "golden",
+        "hairStyleId": "long",
+        "hairColorId": "platinum",
+        "eyeColorId": "blue",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "knit", "colors": ["#C9BBA6", "#A89A86"] }]
+    },
+    "inspector": {
+      "age": 52,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "bald",
+        "hairColorId": "grey",
+        "eyeColorId": "grey",
+        "beardId": "none",
+        "glassesId": "round"
+      },
+      "items": [
+        { "slot": "outfit", "look": "shirt", "colors": ["#D8DEE4", "#B4BDC7"] },
+        { "slot": "coat", "look": "wool", "colors": ["#3A3B41", "#2B2C31"] }
+      ]
+    },
+    "albert": {
+      "age": 90,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "porcelain",
+        "hairStyleId": "side-part",
+        "hairColorId": "grey",
+        "eyeColorId": "blue",
+        "beardId": "moustache",
+        "glassesId": "round"
+      },
+      "items": [{ "slot": "outfit", "look": "knit", "colors": ["#6B4A3F", "#51372F"] }]
+    },
+    "singer": {
+      "age": 36,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "brown",
+        "hairStyleId": "afro",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#1E1F24", "#141518", "#1E1F24"] },
+        { "slot": "accessory", "look": "sunglasses", "colors": ["#141417", "#3A3B41"] }
+      ]
+    },
+    "pilot": {
+      "age": 44,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "light",
+        "hairStyleId": "bun",
+        "hairColorId": "brown",
+        "eyeColorId": "green",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "suit-tie",
+          "colors": ["#1D2433", "#141A26", "#F0EFEA", "#1D2433"]
+        }
+      ]
+    },
+    "developer": {
+      "age": 31,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "olive",
+        "hairStyleId": "curly",
+        "hairColorId": "brown",
+        "eyeColorId": "hazel",
+        "beardId": "full",
+        "glassesId": "round"
+      },
+      "items": [{ "slot": "outfit", "look": "hoodie", "colors": ["#5B5C63", "#44454B"] }]
+    },
+    "historian": {
+      "age": 68,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "golden",
+        "hairStyleId": "swept",
+        "hairColorId": "grey",
+        "eyeColorId": "brown",
+        "beardId": "full",
+        "glassesId": "thin"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#5A4A3A", "#43372B", "#E8E4DA"] }
+      ]
+    },
+    "chef": {
+      "age": 46,
+      "appearance": {
+        "silhouetteId": "neutral",
+        "skinId": "tan",
+        "hairStyleId": "short",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "double-breasted",
+          "colors": ["#E9E9E6", "#CFCFCB", "#F5F5F2", "#CFCFCB"]
+        }
+      ]
+    },
+    "housekeeper": {
+      "age": 41,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "deep",
+        "hairStyleId": "headscarf",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#55575E", "#3F4147"] }]
+    },
+    "malik": {
+      "age": 28,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "brown",
+        "hairStyleId": "short",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "stubble",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "suit", "colors": ["#34363D", "#25272C", "#ECEBE7"] }]
+    },
+    "apprentice": {
+      "age": 17,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "porcelain",
+        "hairStyleId": "short",
+        "hairColorId": "auburn",
+        "eyeColorId": "green",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "shirt", "colors": ["#EDEDEA", "#CFCFCB"] }]
+    },
+    "ines": {
+      "age": 27,
+      "appearance": {
+        "silhouetteId": "feminine",
+        "skinId": "tan",
+        "hairStyleId": "long",
+        "hairColorId": "brown",
+        "eyeColorId": "hazel",
+        "beardId": "none",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "blazer", "colors": ["#1F3A33", "#16291F", "#E9E4DA"] }
+      ]
+    },
+    "heating-engineer": {
+      "age": 49,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "light",
+        "hairStyleId": "short",
+        "hairColorId": "auburn",
+        "eyeColorId": "blue",
+        "beardId": "full",
+        "glassesId": "none"
+      },
+      "items": [
+        { "slot": "outfit", "look": "overshirt", "colors": ["#6B6A5E", "#53524A"] },
+        { "slot": "accessory", "look": "beanie", "colors": ["#3F4A44", "#303833"] }
+      ]
+    },
+    "fire-officer": {
+      "age": 55,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "deep",
+        "hairStyleId": "buzz",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "moustache",
+        "glassesId": "none"
+      },
+      "items": [
+        {
+          "slot": "outfit",
+          "look": "suit-tie",
+          "colors": ["#28324A", "#1C2436", "#ECEBE7", "#1C2436"]
+        }
+      ]
+    },
+    "baker": {
+      "age": 53,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "golden",
+        "hairStyleId": "bald",
+        "hairColorId": "brown",
+        "eyeColorId": "brown",
+        "beardId": "stubble",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "tee", "colors": ["#EDEDEA", "#CFCFCB"] }]
+    },
+    "roadworker": {
+      "age": 39,
+      "appearance": {
+        "silhouetteId": "masculine",
+        "skinId": "tan",
+        "hairStyleId": "curly",
+        "hairColorId": "black",
+        "eyeColorId": "brown",
+        "beardId": "stubble",
+        "glassesId": "none"
+      },
+      "items": [{ "slot": "outfit", "look": "overshirt", "colors": ["#A5803C", "#80632D"] }]
+    }
+  }
+}

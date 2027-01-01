@@ -93,6 +93,16 @@ export interface PeaAsset extends BaseAsset {
   maturityMonths: number;
 }
 
+/** Conditions d'un crédit immobilier. */
+export interface MortgageRules {
+  annualRate: AnnualRate;
+  maxDurationMonths: number;
+  /** Apport minimum, en part du prix (les frais de notaire se paient en plus). */
+  minDownPaymentRate: number;
+  /** Part maximale des revenus consacrée aux mensualités. */
+  maxDebtRatio: number;
+}
+
 export interface RealEstateAsset extends MarketPricedAsset {
   kind: 'realEstate';
   /** Frais de notaire, en part du prix d'achat. */
@@ -104,14 +114,19 @@ export interface RealEstateAsset extends MarketPricedAsset {
   monthlyCharges: number;
   /** Probabilité, chaque mois, que le logement soit vide. */
   vacancyRate: number;
-  loan: {
-    annualRate: AnnualRate;
-    maxDurationMonths: number;
-    /** Apport minimum, en part du prix (les frais de notaire se paient en plus). */
-    minDownPaymentRate: number;
-    /** Part maximale des revenus consacrée aux mensualités. */
-    maxDebtRatio: number;
-  };
+  loan: MortgageRules;
+}
+
+/** Résidence principale. Les logements et leurs prix de départ sont dans privateLife.json. */
+export interface HomeAsset extends BaseAsset {
+  kind: 'home';
+  /** Bien dont le prix du logement suit les variations. */
+  priceAssetId: string;
+  notaryFeeRate: number;
+  resaleFeeRate: number;
+  /** Frais pour racheter la moitié de l'autre après une séparation, en part de sa valeur. */
+  buyOutFeeRate: number;
+  loan: MortgageRules;
 }
 
 /** Période de la vie d'une entreprise : croissance et risques changent après les débuts. */
@@ -174,6 +189,7 @@ export type AssetDefinition =
   | SavingsAsset
   | MarketAsset
   | PeaAsset
+  | HomeAsset
   | BusinessAsset
   | HotelGroupAsset;
 
@@ -438,8 +454,40 @@ export interface EventEffect {
   workStatus?: WorkStatus;
   /** Conséquences pour les hôtels que l'événement concerne. */
   hotel?: HotelEffect;
-  /** Phrase à écrire dans le journal de vie quand l'effet se produit ; {hotel} y devient son nom. */
+  /** Ce qui change dans la vie privée. Son coût mensuel s'en déduit : inutile de le répéter. */
+  life?: LifeEffect;
+  /**
+   * Phrase à écrire dans le journal de vie quand l'effet se produit.
+   * {hotel}, {partner} et {child} y deviennent des noms.
+   */
   memory?: string;
+}
+
+/** Ce qu'un événement ou une démarche change dans la vie privée. */
+export interface LifeEffect {
+  /** Nouvelle situation amoureuse. Une rencontre donne un prénom, une séparation le retire. */
+  love?: LoveStatus;
+  /**
+   * Déménagement, comme locataire ou chez ses parents. Un propriétaire vend d'abord son logement :
+   * le choix doit l'annoncer.
+   */
+  home?: {
+    id: string;
+    /** Seulement si le joueur vit encore dans ce logement. */
+    onlyFrom?: string;
+    /** Trop petit pour le foyer, il est remplacé par le premier de la liste qui convient. */
+    orBigger?: boolean;
+  };
+  /** Rachète la moitié du logement que possédait l'autre, avec sa part du crédit. */
+  buyOut?: boolean;
+  /** Voiture achetée (`price`) ou louée (`leasePayment`), en euros du premier mois ; null = plus de voiture. */
+  car?: { id: string; price?: number; leasePayment?: number } | null;
+  hasDog?: boolean;
+  /** Un enfant arrivera dans quelques mois. */
+  expectsChild?: boolean;
+  father?: FatherStatus;
+  /** Séjour à l'étranger de ce nombre de mois ; 0 = retour. */
+  abroadMonths?: number;
 }
 
 /** Ce qu'un événement change dans un hôtel et dans les comptes du groupe. */
@@ -477,6 +525,8 @@ export interface EventOutcome {
 export interface EventChoice {
   id: string;
   label: string;
+  /** Un choix qui contredirait la vie du joueur n'est pas proposé. */
+  conditions?: EventConditions;
   outcomes: EventOutcome[];
 }
 
@@ -493,10 +543,49 @@ export interface EventConditions {
   maxMorale?: number;
   minAge?: number;
   maxAge?: number;
+  /** Situations amoureuses possibles, et mois passés dans la situation actuelle. */
+  love?: LoveStatus[];
+  minLoveMonths?: number;
+  /** Façons d'occuper son logement, forme du bâtiment et logements possibles. */
+  tenures?: HomeTenure[];
+  building?: HomeModel['building'];
+  homeIds?: string[];
+  /** Logement acheté à deux. */
+  isJointOwner?: boolean;
+  /** Logement où l'on ne peut pas vivre sans voiture. */
+  homeNeedsCar?: boolean;
+  /** De la place pour une personne de plus à la maison. */
+  hasRoom?: boolean;
+  /** Logement que le foyer pourrait occuper aujourd'hui, à la place du sien. */
+  suitsHome?: string;
+  /** « any » : une voiture, achetée ou louée. « lease-over » : une location arrivée à son terme. */
+  car?: 'none' | 'any' | 'owned' | 'leased' | 'lease-over';
+  carIds?: string[];
+  minCarMonths?: number;
+  minChildren?: number;
+  maxChildren?: number;
+  /** Enfants qui vivent encore à la maison. */
+  minChildrenAtHome?: number;
+  maxChildrenAtHome?: number;
+  /** Âge d'un enfant, bornes comprises : la carte parle de lui, et {child} devient son prénom. */
+  childAge?: [min: number, max: number];
+  /** Un enfant est attendu, ou non. */
+  isExpecting?: boolean;
+  hasDog?: boolean;
+  lifestyleIds?: string[];
+  father?: FatherStatus[];
+  /** Élégance de la tenue portée. */
+  minStyle?: StyleTier;
+  maxStyle?: StyleTier;
+  /** Où se trouve le joueur. Absent : une carte de la vie privée n'arrive que chez lui, jamais en séjour. */
+  place?: 'home' | 'abroad' | 'anywhere';
 }
 
 /** Petits tracas du quotidien, belle occasion ou coup dur : l'écran les distingue au premier regard. */
 export type EventTone = 'routine' | 'opportunity' | 'crisis';
+
+/** Expression du personnage. */
+export type Mood = 'serene' | 'joyful' | 'thoughtful' | 'stressed' | 'shocked';
 
 export interface LifeEvent {
   id: string;
@@ -515,8 +604,299 @@ export interface LifeEvent {
    * « group » : concerne tous les hôtels ouverts. Absent : la vie personnelle du joueur.
    */
   scope?: 'hotel' | 'group';
+  /** Famille de l'événement : elle fixe son visuel, que `scene` complète ou remplace. */
+  category: string;
+  scene?: Partial<Scene>;
   conditions?: EventConditions;
   choices: EventChoice[];
+}
+
+// ---------------------------------------------------------------------------
+// Visuels (src/data/scenes.json)
+// Les données nomment des dessins ; seule l'interface sait les tracer.
+// ---------------------------------------------------------------------------
+
+/** Visuel d'une carte : un lieu, l'objet dont elle parle et, parfois, la personne concernée. */
+export interface Scene {
+  decor: string;
+  prop: string;
+  /** Un proche du joueur (« partner », « child », « father ») ou un rôle de `scenes.json`. */
+  guest?: string;
+}
+
+/** Vêtement tel qu'il se dessine, qu'il soit à vendre ou porté par quelqu'un d'autre. */
+export type Garment = Pick<WardrobeItem, 'slot' | 'look' | 'colors'>;
+
+/** Personne croisée dans les événements : toujours le même visage, d'une partie à l'autre. */
+export interface SceneGuest {
+  /** Absent : l'âge du joueur. */
+  age?: number;
+  appearance: Appearance;
+  items: Garment[];
+}
+
+export interface SceneData {
+  /** Visuel par défaut de chaque catégorie d'événement. */
+  categories: Record<string, Scene>;
+  guests: Record<string, SceneGuest>;
+}
+
+// ---------------------------------------------------------------------------
+// Vie privée (src/data/privateLife.json)
+// Tous les montants sont en euros du début de partie : ils suivent ensuite l'inflation.
+// ---------------------------------------------------------------------------
+
+/** « dating » : chacun chez soi. « cohabiting » et « married » vivent sous le même toit. */
+export type LoveStatus = 'single' | 'dating' | 'cohabiting' | 'married';
+
+/** À quel titre le joueur occupe son logement. */
+export type HomeTenure = 'family' | 'student' | 'flatshare' | 'tenant' | 'owner';
+
+/** Père du joueur : en forme, aidé chez lui, installé chez le joueur, ou décédé. */
+export type FatherStatus = 'well' | 'helped' | 'hosted' | 'gone';
+
+export interface HomeModel {
+  id: string;
+  name: string;
+  description: string;
+  /** Titre d'occupation tant que le joueur ne l'a pas acheté. */
+  tenure: Exclude<HomeTenure, 'owner'>;
+  building: 'flat' | 'house';
+  /** Nombre de personnes qui peuvent y vivre, joueur compris. */
+  capacity: number;
+  /** Loyer du mois, charges comprises. */
+  monthlyRent: number;
+  /** Points ajoutés au moral habituel. */
+  morale: number;
+  /** Absent : ce logement ne s'achète pas. */
+  purchase?: {
+    price: number;
+    /** Charges, taxe foncière et entretien d'un propriétaire, par mois. */
+    monthlyCharges: number;
+  };
+  maxAge?: number;
+  /** Trop loin de tout pour y vivre sans voiture. */
+  needsCar?: boolean;
+}
+
+export interface CarModel {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  /** Assurance, carburant et entretien, par mois. */
+  monthlyCost: number;
+  /** Loyer mensuel en location, en plus de ce coût. */
+  leasePayment: number;
+  morale: number;
+}
+
+/** Train de vie : la part du quotidien que le joueur choisit vraiment. */
+export interface Lifestyle {
+  id: string;
+  name: string;
+  description: string;
+  /** Multiplie les dépenses du quotidien ; 1 = équilibré. */
+  dailyFactor: number;
+  morale: number;
+}
+
+/** Démarche de la vie privée, que le joueur lance quand il veut. */
+export interface PrivateMove {
+  id: string;
+  name: string;
+  description: string;
+  conditions: EventConditions;
+  cooldownMonths: number;
+  cost?: number;
+  /** Chances de réussite, que le moral fait varier ; 1 = la décision ne dépend que du joueur. */
+  chance: number;
+  /** L'allure du joueur compte aussi. */
+  usesStyle?: boolean;
+  /** Il faut une chambre de libre : sans elle, la démarche s'affiche, mais reste fermée. */
+  needsRoom?: boolean;
+  /** Ce que changera la carte qui suit, pour que le joueur connaisse le prix avant de se décider. */
+  leadsTo?: LifeEffect;
+  successes: EventOutcome[];
+  failures: EventOutcome[];
+  scene: Scene;
+}
+
+export interface PrivateLifeData {
+  couple: {
+    names: string[];
+    /** Part du loyer et des charges payée par le joueur quand il vit à deux. */
+    housingShare: number;
+    /** Dépenses du quotidien à deux, par rapport à une personne seule. */
+    dailyShare: number;
+    /** Revenus de l'autre, que la banque ajoute pour un achat à deux. */
+    partnerIncome: number;
+    morale: Record<LoveStatus, number>;
+  };
+  family: {
+    names: string[];
+    maxChildren: number;
+    /** Mois entre la décision et l'arrivée de l'enfant. */
+    waitMonths: number;
+    /** Un enfant quitte la maison à cet âge. */
+    adultAge: number;
+    /** Coût mensuel par enfant selon son âge, aides déduites, part du joueur dans un couple. */
+    costs: { untilAge: number; monthlyCost: number }[];
+    /** Un parent seul paie davantage que la moitié. */
+    soloCostRate: number;
+    /** Points de moral par enfant, pour les deux premiers. */
+    morale: number;
+    /** Cartes que chaque naissance programme, en mois d'âge de l'enfant. */
+    milestones: { eventId: string; minMonths: number; maxMonths: number }[];
+  };
+  homes: HomeModel[];
+  renting: {
+    /** Camion, dépôt de garantie et agence : une somme fixe, plus des mois de loyer. */
+    movingCost: number;
+    movingRentMonths: number;
+    /** Un propriétaire veut des revenus de tant de fois le loyer, ou ce nombre de mois d'avance. */
+    incomeMultiple: number;
+    reserveMonths: number;
+  };
+  cars: CarModel[];
+  carRules: {
+    /** Âge de la voiture d'un nouveau personnage : elle a déjà perdu une bonne part de son prix. */
+    startingAgeMonths: number;
+    leaseMonths: number;
+    /** Part des loyers restants due pour rendre la voiture avant la fin. */
+    leaseExitShare: number;
+    /** Perte de valeur la première année, puis chaque année suivante. */
+    firstYearLoss: number;
+    annualLoss: number;
+    /** Carte qui arrive au terme d'une location. */
+    returnEventId: string;
+  };
+  lifestyles: Lifestyle[];
+  dog: { monthlyCost: number; morale: number };
+  moves: PrivateMove[];
+}
+
+/** Enfant du joueur. Son prénom est unique dans la partie : il l'identifie. */
+export interface Child {
+  firstName: string;
+  birthMonth: number;
+}
+
+/** Achat du logement où vit le joueur. Tous les montants sont sa part. */
+export interface HomePurchase {
+  /** 1 = tout le logement, 0.5 = acheté à deux. */
+  share: number;
+  /** Prix payé, frais de notaire compris. */
+  costBasis: number;
+  loan: ActiveLoan | null;
+}
+
+export interface Home {
+  homeId: string;
+  sinceMonth: number;
+  /** null pour un locataire, en colocation ou chez ses parents. */
+  purchase: HomePurchase | null;
+}
+
+export interface Car {
+  carId: string;
+  sinceMonth: number;
+  /** Prix payé à l'achat : sa valeur de revente en dépend. 0 pour une location. */
+  price: number;
+  /** Loyer fixé à la signature ; null si la voiture appartient au joueur. */
+  lease: { monthlyPayment: number; lastMonth: number } | null;
+}
+
+export interface PrivateLife {
+  love: LoveStatus;
+  /** Mois du dernier changement de situation amoureuse. */
+  loveSince: number;
+  /** Prénom de la personne aimée ; null pour un célibataire. */
+  partner: string | null;
+  /** Anciens prénoms : une nouvelle rencontre n'en reprend aucun. */
+  pastPartners: string[];
+  /** Du plus âgé au plus jeune, adultes compris. */
+  children: Child[];
+  /** Mois d'arrivée d'un enfant attendu. */
+  expectedBirth: number | null;
+  home: Home;
+  car: Car | null;
+  dogSince: number | null;
+  lifestyleId: string;
+  father: FatherStatus;
+  /** Dernier mois d'un séjour à l'étranger. */
+  abroadUntil: number | null;
+  /** Dernier mois où chaque démarche privée a été tentée. */
+  moveHistory: Record<string, number>;
+}
+
+// ---------------------------------------------------------------------------
+// Apparence et garde-robe (src/data/character.json et src/data/wardrobe.json)
+// ---------------------------------------------------------------------------
+
+/** Élégance d'une tenue : décontractée, soignée, habillée ou d'exception. */
+export type StyleTier = 1 | 2 | 3 | 4;
+
+/** Traits physiques, choisis une fois pour toutes. Chaque valeur est un identifiant de character.json. */
+export interface Appearance {
+  silhouetteId: string;
+  skinId: string;
+  hairStyleId: string;
+  hairColorId: string;
+  eyeColorId: string;
+  beardId: string;
+  glassesId: string;
+}
+
+/** Trait à choisir parmi des formes, dessinées dans l'interface, ou parmi des couleurs. */
+export interface TraitOption {
+  id: string;
+  name: string;
+  /** Couleurs du trait, de la plus claire à la plus sombre ; absentes pour une forme. */
+  colors?: string[];
+}
+
+export interface CharacterData {
+  silhouettes: TraitOption[];
+  skins: TraitOption[];
+  hairStyles: TraitOption[];
+  hairColors: TraitOption[];
+  eyeColors: TraitOption[];
+  beards: TraitOption[];
+  glasses: TraitOption[];
+  /** Les cheveux grisonnent entre ces deux âges. */
+  greying: { fromAge: number; toAge: number; color: string };
+}
+
+export type WardrobeSlot = 'outfit' | 'coat' | 'watch' | 'accessory';
+
+export interface WardrobeItem {
+  id: string;
+  slot: WardrobeSlot;
+  name: string;
+  description: string;
+  price: number;
+  /** Plaisir de l'achat, en points de moral, une seule fois. */
+  morale: number;
+  unlockLevel: UnlockLevel;
+  style: StyleTier;
+  /** Forme dessinée par l'interface, et ses couleurs. */
+  look: string;
+  colors: string[];
+}
+
+export interface WardrobeData {
+  /** Chances ajoutées par l'allure du joueur à ses démarches professionnelles et à ses rencontres. */
+  chanceBonus: Record<StyleTier, number>;
+  items: WardrobeItem[];
+}
+
+export interface Character {
+  /** null dans une partie d'avant les personnages, tant que le joueur ne s'est pas dessiné. */
+  appearance: Appearance | null;
+  ownedItemIds: string[];
+  /** Vêtement porté pour chaque emplacement ; il y a toujours une tenue. */
+  worn: Record<WardrobeSlot, string | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -536,8 +916,12 @@ export interface StartingProfile {
   cash: number;
   /** Revenus du travail nets avant impôt ; une moyenne pour un indépendant. */
   monthlyIncome: number;
+  /** Toutes les dépenses, logement et voiture compris. */
   monthlyExpenses: number;
   morale: number;
+  homeId: string;
+  carId: string | null;
+  outfitId: string;
   /** Résumé pour le joueur de ce qui l'aide et de ce qui le freine. */
   bonus: string;
   malus: string;
@@ -577,6 +961,7 @@ export interface CareerMove {
   raise?: CareerRaise;
   successes: EventOutcome[];
   failures: EventOutcome[];
+  scene: Scene;
 }
 
 export interface CareerData {
@@ -640,10 +1025,13 @@ export interface LifeGoal {
 /** Personnage créé par le joueur au début de la partie. */
 export interface Player {
   firstName: string;
-  /** Dessin choisi dans l'interface ; le moteur ne s'en sert pas. */
-  avatarId: string;
   profileId: string;
   goalId: string;
+}
+
+/** Tout ce que le joueur choisit avant de commencer. */
+export interface NewPlayer extends Player {
+  appearance: Appearance;
 }
 
 /** Contenu du jeu, chargé depuis src/data/. */
@@ -655,6 +1043,10 @@ export interface GameData {
   careers: CareerData;
   retirement: RetirementRules;
   hotels: HotelData;
+  privateLife: PrivateLifeData;
+  character: CharacterData;
+  wardrobe: WardrobeData;
+  scenes: SceneData;
 }
 
 // ---------------------------------------------------------------------------
@@ -730,6 +1122,8 @@ export interface RetirementReport {
   /** Premier mois compté dans ce bilan. */
   startMonth: number;
   netWorth: number;
+  /** Part du patrimoine immobilisée dans le logement du joueur : elle ne verse aucun revenu. */
+  homeEquity: number;
   monthlyExpenses: number;
   /** Gain de chaque actif après frais, impôt et inflation, du meilleur au pire. */
   gains: { assetId: string; amount: number }[];
@@ -944,6 +1338,8 @@ export interface ScheduledEvent {
   eventId: string;
   /** Hôtels de l'événement d'origine ; vide pour la vie personnelle. */
   hotelIds: string[];
+  /** Prénom de l'enfant dont parle cette histoire. */
+  child?: string;
 }
 
 /** Variation temporaire du salaire ou des dépenses. */
@@ -994,6 +1390,9 @@ export type JournalEvent =
   /** Le plan a cinq ans : ses gains échappent désormais à l'impôt sur le revenu. */
   | { kind: 'pea-matured' }
   | { kind: 'job-quit'; assetId: string }
+  | { kind: 'birth'; child: string }
+  | { kind: 'moved'; homeId: string }
+  | { kind: 'car'; carId: string; isLeased: boolean }
   | { kind: 'retirement'; netWorth: number; passiveNetWorth: number }
   | { kind: 'business-failed'; assetId: string; loss: number }
   | { kind: 'group-founded'; name: string }
@@ -1051,6 +1450,8 @@ export interface GameState {
   nextPropertyNumber: number;
   businesses: Business[];
   nextBusinessNumber: number;
+  privateLife: PrivateLife;
+  character: Character;
   /** Société séparée du patrimoine personnel ; null tant que le joueur ne l'a pas fondée. */
   hotelGroup: HotelGroup | null;
   /**
@@ -1062,7 +1463,10 @@ export interface GameState {
   marketSalary: number;
   /** Dernier mois où chaque démarche professionnelle a été tentée. */
   careerHistory: Record<string, number>;
-  /** Dépenses de vie mensuelles, hors variations temporaires. */
+  /**
+   * Dépenses du quotidien pour une personne seule au train de vie équilibré, hors variations
+   * temporaires. Le logement, la voiture et les enfants s'y ajoutent selon la vie privée.
+   */
   baseExpenses: number;
   /** De 0 à 100. */
   morale: number;
@@ -1074,6 +1478,8 @@ export interface GameState {
   pendingEventId: string | null;
   /** Hôtels que cet événement concerne ; vide pour un événement de la vie personnelle. */
   pendingEventHotelIds: string[];
+  /** Prénom de l'enfant dont parle cet événement. */
+  pendingEventChild: string | null;
   /** Dernier mois d'apparition de chaque événement. */
   eventHistory: Record<string, number>;
   lastReport: MonthlyReport | null;
@@ -1123,7 +1529,17 @@ export type ActionError =
   | 'no-clientele'
   | 'missing-amenities'
   | 'rating-too-low'
-  | 'already-hired';
+  | 'already-hired'
+  | 'home-too-small'
+  | 'home-unavailable'
+  | 'income-too-low'
+  | 'car-required'
+  | 'abroad'
+  | 'already-owned'
+  | 'not-owned'
+  | 'sell-home-first'
+  | 'partner-required'
+  | 'appearance-locked';
 
 export type ActionFailure = { ok: false; error: ActionError };
 export type ActionResult = { ok: true; state: GameState } | ActionFailure;

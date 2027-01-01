@@ -7,55 +7,20 @@ import type {
   GameData,
   GameState,
 } from '../types';
-import { getPlan, isLaunching } from './business';
+import { getStyleBonus } from './character';
 import { clamp, fail, getAge, getMarketGap, getMarketSalary, pickWeighted } from './common';
 import { triggerEffects } from './events';
 import { annualToMonthlyRate } from './finance';
-import { GAME_DATA, requireAsset } from './gameData';
+import { GAME_DATA } from './gameData';
 import { recordLifeCash } from './ledger';
 import { createRandom } from './market';
+import { MORALE_BASELINE } from './work';
 
-// Revenus du travail. Un salaire ne suit pas les prix tout seul : le joueur le compare
-// à ce que paie le marché, puis tente une démarche pour combler l'écart.
+// Carrière. Un salaire ne suit pas les prix tout seul : le joueur le compare à ce que paie
+// le marché, puis tente une démarche pour combler l'écart.
 
-/** Sans événement, le moral revient lentement vers ce niveau. */
-const MORALE_BASELINE = 60;
 /** Au-delà de cet écart avec le marché, les chances ne varient plus. */
 const MAX_CHANCE_GAP = 0.3;
-
-/** Part de son travail que le joueur assure en ce moment : une maladie ou un congé la réduisent. */
-export const getWorkCapacity = ({ modifiers }: GameState): number =>
-  modifiers.reduce((capacity, { salaryRate }) => capacity * (1 + salaryRate), 1);
-
-/** Ce que l'entreprise du joueur lui laisse de son salaire, et le moral qu'elle lui donne. */
-function getBusinessLife(
-  { businesses }: GameState,
-  data: GameData,
-): { salaryShare: number; moraleBaseline: number } {
-  const [business] = businesses;
-  if (!business) {
-    return { salaryShare: 1, moraleBaseline: MORALE_BASELINE };
-  }
-  const asset = requireAsset(data, business.assetId, 'business');
-  const { launchSalaryShare, salaryShare, launchMorale, morale } = getPlan(business, asset);
-  return isLaunching(business, asset)
-    ? { salaryShare: launchSalaryShare, moraleBaseline: launchMorale }
-    : { salaryShare, moraleBaseline: morale };
-}
-
-export const getMoraleBaseline = (state: GameState, data: GameData): number =>
-  getBusinessLife(state, data).moraleBaseline;
-
-/** Part de son salaire que le joueur touche : son entreprise peut lui prendre du temps de travail. */
-export const getSalaryShare = (state: GameState, data: GameData = GAME_DATA): number =>
-  getBusinessLife(state, data).salaryShare;
-
-/**
- * Revenus du travail attendus le mois prochain, avant impôt et variations temporaires comprises.
- * Pour un indépendant, c'est une moyenne : le montant réel est tiré au sort chaque mois.
- */
-export const getMonthlySalary = (state: GameState, data: GameData = GAME_DATA): number =>
-  state.baseSalary * getWorkCapacity(state) * getSalaryShare(state, data);
 
 // ---------------------------------------------------------------------------
 // Marché du travail
@@ -125,7 +90,8 @@ function getChance(move: CareerMove, state: GameState, data: GameData): number {
     move.chance +
       gapPoints * perGapPoint +
       (state.morale - MORALE_BASELINE) * perMoralePoint +
-      phases[state.market.phase],
+      phases[state.market.phase] +
+      getStyleBonus(state.character, data),
     min,
     max,
   );
@@ -156,6 +122,7 @@ export const getCareerOptions = (state: GameState, data: GameData = GAME_DATA): 
 function getMoveError(state: GameState, option: CareerOption | undefined): ActionError | null {
   if (state.status === 'bankrupt') return 'game-over';
   if (!option) return 'unknown-option';
+  if (state.privateLife.abroadUntil !== null) return 'abroad';
   if (option.monthsLeft > 0) return 'too-soon';
   if (option.cost > Math.max(0, state.cash)) return 'insufficient-funds';
   return null;

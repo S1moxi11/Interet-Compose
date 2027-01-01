@@ -8,26 +8,18 @@ import type {
   JournalEvent,
   LifeGoal,
   MonthlyReport,
+  NewPlayer,
   Player,
   Property,
-  WorkStatus,
 } from '../types';
 import { advanceBusiness, getExpectedProfit } from './business';
-import {
-  gainExperience,
-  getComebackSalary,
-  getMonthlySalary,
-  getMoraleBaseline,
-  getSalaryShare,
-  getWorkCapacity,
-  returnToWork,
-} from './career';
+import { gainExperience, getComebackSalary, returnToWork } from './career';
+import { createCharacter, isValidAppearance } from './character';
 import { clampMorale, fail, isPositiveAmount, normalizeName, remember, succeed, sum } from './common';
 import { applyEffect, openMonthlyEvent, triggerEffects } from './events';
 import {
   buildAmortizationSchedule,
   calculateDividendTax,
-  calculateMonthlyPayment,
   calculateMonthlyTax,
   compoundFutureValue,
   inflateCost,
@@ -41,6 +33,7 @@ import {
 } from './gameData';
 import { advanceHotelGroup, getBankConcern, getHotelContext } from './hotelGroup';
 import { createLedger, recordFlow, recordMonth } from './ledger';
+import { welcomeChild } from './lifeEffects';
 import {
   advanceMarket,
   createMarket,
@@ -48,6 +41,13 @@ import {
   nextGaussian,
   type RandomGenerator,
 } from './market';
+import { getLoanPayments, requestMortgage } from './mortgage';
+import {
+  createPrivateLife,
+  getExpenseBreakdown,
+  getHomeLoanPayment,
+  getHousingCost,
+} from './privateLife';
 import { celebrateRetirement } from './retirement';
 import { getProgress, getPurchaseError, updateUnlockedLevel } from './unlocks';
 import {
@@ -60,18 +60,14 @@ import {
   getPropertyProceeds,
   getSaleResult,
 } from './wealth';
-
-/**
- * Régularité des revenus du travail et part que la banque accepte de compter pour un crédit.
- * Avec une volatilité de 0,35, huit mois sur dix se situent entre 60 % et 147 % de la moyenne.
- */
-const WORK_RULES: Record<WorkStatus, { incomeVolatility: number; bankableShare: number }> = {
-  student: { incomeVolatility: 0, bankableShare: 0 },
-  employee: { incomeVolatility: 0, bankableShare: 1 },
-  freelance: { incomeVolatility: 0.35, bankableShare: 0.7 },
-  // Sans salaire ni bilans solides, une jeune entreprise ne rassure pas la banque.
-  founder: { incomeVolatility: 0, bankableShare: 0 },
-};
+import {
+  getBankableIncome,
+  getMonthlySalary,
+  getMoraleBaseline,
+  getSalaryShare,
+  getWorkCapacity,
+  WORK_RULES,
+} from './work';
 
 export const MAX_FIRST_NAME_LENGTH = 20;
 
@@ -80,9 +76,6 @@ const MORALE_DRIFT = 0.5;
 const OVERDRAFT_MORALE_PENALTY = 4;
 /** Voir la banque liquider son groupe hôtelier laisse des traces. */
 const GROUP_FAILURE_MORALE = -20;
-
-/** Les banques ne comptent que 70 % des loyers dans les revenus d'un emprunteur. */
-const RENT_SHARE_IN_DEBT_RATIO = 0.7;
 
 // ---------------------------------------------------------------------------
 // Outils
@@ -113,13 +106,18 @@ export function normalizeFirstName(input: string): string {
  */
 export function createInitialState(
   seed: number,
-  player: Player,
+  { appearance, ...player }: NewPlayer,
   data: GameData = GAME_DATA,
 ): GameState {
   const firstName = normalizeFirstName(player.firstName);
   const profile = findProfile(data, player);
-  if (!firstName || !profile || !getLifeGoal(player, data)) {
-    throw new RangeError(`Invalid player: ${JSON.stringify(player)}`);
+  if (
+    !firstName ||
+    !profile ||
+    !getLifeGoal(player, data) ||
+    !isValidAppearance(appearance, data)
+  ) {
+    throw new RangeError(`Invalid player: ${JSON.stringify({ ...player, appearance })}`);
   }
   // Les premiers tirages de la graine initialisent les autres suites de hasard.
   const seeds = createRandom(seed);
@@ -127,6 +125,8 @@ export function createInitialState(
   const hotelSeed = Math.floor(seeds.next() * 2 ** 32);
   const state: GameState = {
     player: { ...player, firstName },
+    privateLife: createPrivateLife(profile, data),
+    character: createCharacter(appearance, profile.outfitId),
     startAge: profile.age,
     workStatus: profile.workStatus,
     month: 0,
@@ -137,7 +137,7 @@ export function createInitialState(
     baseSalary: profile.monthlyIncome,
     marketSalary: profile.monthlyIncome,
     careerHistory: {},
-    baseExpenses: profile.monthlyExpenses,
+    baseExpenses: 0,
     morale: profile.morale,
     savings: {},
     holdings: {},
@@ -154,6 +154,7 @@ export function createInitialState(
     modifiers: [],
     pendingEventId: null,
     pendingEventHotelIds: [],
+    pendingEventChild: null,
     eventHistory: {},
     lastReport: null,
     history: [],
@@ -161,12 +162,42 @@ export function createInitialState(
     ledger: createLedger({ month: 0, priceLevel: 1 }, profile.cash),
     retirementReport: null,
   };
+  // Le profil annonce toutes ses dépenses : le quotidien est ce qui reste après le logement et la voiture.
+  state.baseExpenses =
+    profile.monthlyExpenses - sum(Object.values(getExpenseBreakdown(state, data)));
   return triggerEffects(state, profile.effects, [], data);
 }
 
 // ---------------------------------------------------------------------------
 // Tour de jeu
 // ---------------------------------------------------------------------------
+
+/** Paie la mensualité d'un crédit ; il devient null quand il est remboursé. */
+function payInstallment(loan: ActiveLoan | null) {
+  if (!loan) {
+    return { loan, payment: 0, interestPart: 0 };
+  }
+  const { terms, monthsPaid } = loan;
+  const { payment, interestPart } = buildAmortizationSchedule(terms)[monthsPaid];
+  const isPaidOff = monthsPaid + 1 === terms.durationMonths;
+  return { loan: isPaidOff ? null : { terms, monthsPaid: monthsPaid + 1 }, payment, interestPart };
+}
+
+/** Un mois dans la résidence principale : ce que l'achat coûte, moins le loyer qu'il épargne. */
+function settleHome(state: GameState, data: GameData) {
+  const { home } = state.privateLife;
+  if (!home.purchase) {
+    return { home, payment: 0, interestPart: 0, flows: {} };
+  }
+  const { loan, payment, interestPart } = payInstallment(home.purchase.loan);
+  const savedRent = getHousingCost(state, data, true) - getHousingCost(state, data);
+  return {
+    home: { ...home, purchase: { ...home.purchase, loan } },
+    payment,
+    interestPart,
+    flows: { [requireOnlyAsset(data, 'home').id]: savedRent - payment },
+  };
+}
 
 /** Loyers, charges et mensualités du mois pour tous les biens du joueur. */
 function settleProperties(state: GameState, data: GameData, random: RandomGenerator) {
@@ -186,18 +217,11 @@ function settleProperties(state: GameState, data: GameData, random: RandomGenera
     rent += received;
     propertyCharges += charges;
     rents[asset.id] = (rents[asset.id] ?? 0) + received;
-    flows[asset.id] = (flows[asset.id] ?? 0) + received - charges;
-
-    if (!property.loan) {
-      return property;
-    }
-    const { terms, monthsPaid } = property.loan;
-    const { payment, interestPart } = buildAmortizationSchedule(terms)[monthsPaid];
+    const { loan, payment, interestPart } = payInstallment(property.loan);
     loanPayments += payment;
     loanInterest += interestPart;
-    flows[asset.id] -= payment;
-    const isPaidOff = monthsPaid + 1 === terms.durationMonths;
-    return { ...property, loan: isPaidOff ? null : { terms, monthsPaid: monthsPaid + 1 } };
+    flows[asset.id] = (flows[asset.id] ?? 0) + received - charges - payment;
+    return { ...property, loan };
   });
 
   return { properties, rent, propertyCharges, loanPayments, loanInterest, rents, flows };
@@ -284,6 +308,15 @@ function rememberMonth(
 export const hasReachedGoal = ({ journal }: GameState, goalId: string): boolean =>
   journal.some((entry) => entry.kind === 'goal-reached' && entry.goalId === goalId);
 
+/** Fin d'un séjour à l'étranger sans cérémonie, si plus aucune carte ne peut raconter le retour. */
+const comeHome = (state: GameState): GameState => {
+  const { privateLife, month, pendingEventId } = state;
+  const { abroadUntil } = privateLife;
+  return abroadUntil !== null && abroadUntil < month && pendingEventId === null
+    ? { ...state, privateLife: { ...privateLife, abroadUntil: null } }
+    : state;
+};
+
 /** Joue un mois : revenus, impôt, dépenses, marché, puis tirage d'un éventuel événement. */
 export function advanceMonth(state: GameState, data: GameData = GAME_DATA): ActionResult {
   if (state.status === 'bankrupt') {
@@ -300,15 +333,17 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   const month = state.month + 1;
 
   // 1. Mouvements du compte courant, aux prix du début du mois.
-  const { properties, rent, propertyCharges, loanPayments, ...estate } = settleProperties(
+  const { properties, rent, propertyCharges, ...estate } = settleProperties(
     state,
     data,
     lifeRandom,
   );
+  const { home, ...residence } = settleHome(state, data);
+  const loanPayments = estate.loanPayments + residence.payment;
   const { businesses, failedBusinesses, businessProfit, failureMorale, ...company } =
     settleBusinesses(state, data, lifeRandom);
   const salary = drawSalary(state, data, lifeRandom);
-  const livingExpenses = getMonthlyExpenses(state);
+  const livingExpenses = getMonthlyExpenses(state, data);
   const incomeTax = calculateMonthlyTax(salary, rent, state.market.priceLevel);
   const tax = incomeTax + calculateDividendTax(businessProfit);
   const overdraftFees =
@@ -372,6 +407,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     ...state,
     month,
     market,
+    privateLife: { ...state.privateLife, home },
     cash: state.cash + regularCashFlow,
     savings,
     properties,
@@ -400,10 +436,10 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
       salary,
       jobIncome: salaryShare > 0 ? salary / salaryShare : getComebackSalary(state, data),
       eventCash,
-      assetFlows: { ...company.flows, ...Object.fromEntries(estateFlows) },
+      assetFlows: { ...company.flows, ...Object.fromEntries(estateFlows), ...residence.flows },
       taxes: tax,
       overdraftFees,
-      loanInterest: estate.loanInterest,
+      loanInterest: estate.loanInterest + residence.interestPart,
     },
     data,
   );
@@ -412,11 +448,11 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     next,
   );
 
-  // 5. Conséquences différées des anciens choix, puis moral.
+  // 5. Naissances, conséquences différées des anciens choix, puis moral.
   next = dueEffects.reduce(
     (current, { effect, hotelIds = [] }) =>
       applyEffect(current, effect, 'consequence', hotelIds, data),
-    next,
+    welcomeChild(next, data),
   );
   const moraleGap = getMoraleBaseline(next, data) - next.morale;
   const moraleDrift = Math.sign(moraleGap) * Math.min(Math.abs(moraleGap), MORALE_DRIFT);
@@ -432,7 +468,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
   // 7. Déblocages et événement du mois.
   if (!isBankrupt) {
     next.unlockedLevel = updateUnlockedLevel(next.unlockedLevel, getPlayerMetrics(next, data));
-    next = openMonthlyEvent(next, data, lifeRandom);
+    next = comeHome(openMonthlyEvent(next, data, lifeRandom));
   }
 
   next.randomStates = {
@@ -566,44 +602,24 @@ export function buyProperty(
     return fail(error);
   }
 
-  const principal = price - downPayment;
-  let loan: ActiveLoan | null = null;
-  if (principal > 0) {
-    const { annualRate, maxDurationMonths, minDownPaymentRate, maxDebtRatio } = asset.loan;
-    if (downPayment < price * minDownPaymentRate) {
-      return fail('down-payment-too-low');
-    }
-    if (
-      !Number.isInteger(durationMonths) ||
-      durationMonths < 1 ||
-      durationMonths > maxDurationMonths
-    ) {
-      return fail('invalid-loan-duration');
-    }
-
-    loan = { terms: { principal, annualRate, durationMonths }, monthsPaid: 0 };
-    const loans = [...state.properties.map((property) => property.loan), loan];
-    const payments = sum(
-      loans.map((current) => (current ? calculateMonthlyPayment(current.terms) : 0)),
-    );
-    const rents = sum(
-      [assetId, ...state.properties.map((property) => property.assetId)].map(
-        (id) => requireAsset(data, id, 'realEstate').monthlyRent * state.market.priceLevel,
-      ),
-    );
-    const bankableIncome =
-      getMonthlySalary(state, data) * WORK_RULES[state.workStatus].bankableShare +
-      rents * RENT_SHARE_IN_DEBT_RATIO;
-    if (payments > bankableIncome * maxDebtRatio) {
-      return fail('debt-ratio-exceeded');
-    }
+  // La banque compte aussi les loyers à venir du bien acheté.
+  const rentedAssetIds = [assetId, ...state.properties.map((property) => property.assetId)];
+  const mortgage = requestMortgage(asset.loan, {
+    price,
+    downPayment,
+    durationMonths,
+    otherPayments: getLoanPayments(state),
+    income: getBankableIncome(state, data, rentedAssetIds),
+  });
+  if (mortgage.error) {
+    return fail(mortgage.error);
   }
 
   const property: Property = {
     id: `property-${state.nextPropertyNumber}`,
     assetId,
     costBasis: price + notaryFees,
-    loan,
+    loan: mortgage.loan,
   };
   const paid = downPayment + notaryFees;
   const next = recordFlow(
@@ -618,7 +634,7 @@ export function buyProperty(
     { fees: notaryFees },
   );
   return succeed(
-    remember(next, { kind: 'purchase', assetId, amount: price, borrowed: principal }),
+    remember(next, { kind: 'purchase', assetId, amount: price, borrowed: price - downPayment }),
   );
 }
 
@@ -666,7 +682,7 @@ export function getLaunchReserve(
   const asset = requireAsset(data, assetId, 'business');
   const { priceLevel } = state.market;
   const { targetMonthlyProfit, rampUpMonths } = asset.commitments[commitment];
-  const expenses = getMonthlyExpenses(state);
+  const expenses = getMonthlyExpenses(state, data) + getHomeLoanPayment(state);
   let balance = 0;
   let lowest = 0;
   for (let monthsActive = 0; monthsActive < rampUpMonths; monthsActive++) {
@@ -728,6 +744,8 @@ export function startBusiness(
       ...state,
       cash: state.cash - cost,
       workStatus: isFullTime ? 'founder' : state.workStatus,
+      // Quitter son emploi met fin à la mission à l'étranger qu'il avait donnée.
+      privateLife: isFullTime ? { ...state.privateLife, abroadUntil: null } : state.privateLife,
       businesses: [...state.businesses, business],
       nextBusinessNumber: state.nextBusinessNumber + 1,
     },

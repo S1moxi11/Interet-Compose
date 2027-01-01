@@ -1,18 +1,32 @@
 import { createInitialState } from '../src/core/engine';
 import { GAME_DATA } from '../src/core/gameData';
+import type { RandomGenerator } from '../src/core/market';
 import type {
   ActionFailure,
   BusinessAsset,
   BusinessPlan,
   GameData,
   GameState,
+  HomeModel,
   Hotel,
   HotelGroup,
   HotelListing,
   HotelLoan,
-  Player,
+  NewPlayer,
   StartingProfile,
 } from '../src/types';
+
+/** Logement gratuit : les dépenses d'un joueur de test sont exactement celles de son quotidien. */
+const FREE_HOME: HomeModel = {
+  id: 'free-home',
+  name: 'Test',
+  description: 'Test',
+  tenure: 'tenant',
+  building: 'flat',
+  capacity: 2,
+  monthlyRent: 0,
+  morale: 0,
+};
 
 /** Salarié sans bonus ni malus : les autres tests ne dépendent pas de l'équilibrage des profils. */
 const PLAIN_PROFILE: StartingProfile = {
@@ -25,16 +39,27 @@ const PLAIN_PROFILE: StartingProfile = {
   monthlyIncome: 1_800,
   monthlyExpenses: 1_300,
   morale: 60,
+  homeId: FREE_HOME.id,
+  carId: null,
+  outfitId: 'white-tee',
   bonus: 'Aucun',
   malus: 'Aucun',
   effects: [],
 };
 
-export const PLAYER: Player = {
+export const PLAYER: NewPlayer = {
   firstName: 'Camille',
-  avatarId: 'compass',
   profileId: PLAIN_PROFILE.id,
   goalId: 'security',
+  appearance: {
+    silhouetteId: 'neutral',
+    skinId: 'olive',
+    hairStyleId: 'short',
+    hairColorId: 'brown',
+    eyeColorId: 'brown',
+    beardId: 'none',
+    glassesId: 'none',
+  },
 };
 
 /** Mêmes actifs que le jeu, sans événement aléatoire ; `effects` sont les effets de départ. */
@@ -42,6 +67,10 @@ export const quietDataWith = (profile: Partial<StartingProfile> = {}): GameData 
   ...GAME_DATA,
   events: [],
   profiles: [{ ...PLAIN_PROFILE, ...profile }],
+  privateLife: {
+    ...GAME_DATA.privateLife,
+    homes: [FREE_HOME, ...GAME_DATA.privateLife.homes],
+  },
 });
 
 export const quietData = quietDataWith();
@@ -73,6 +102,11 @@ export function unwrap<T extends { ok: true }>(result: T | ActionFailure): T {
   }
   return result as T;
 }
+
+export const pick = <T>(items: readonly T[], random: RandomGenerator): T =>
+  items[Math.floor(random.next() * items.length)];
+export const chance = (probability: number, random: RandomGenerator): boolean =>
+  random.next() < probability;
 
 export const refusal = (error: ActionFailure['error']): ActionFailure => ({ ok: false, error });
 

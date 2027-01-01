@@ -9,6 +9,8 @@ interface DialogProps {
   eyebrow?: ReactNode;
   /** Filet coloré en haut de la fenêtre : bonne occasion ou coup dur. */
   accent?: keyof typeof ACCENTS;
+  /** Illustration sur toute la largeur, au-dessus du titre. */
+  banner?: ReactNode;
   /** Appelé avec Échap ou le geste retour. */
   onClose: () => void;
   /** Panneau à lire plutôt qu'à répondre : collé à droite sur ordinateur, avec un bouton Fermer. */
@@ -32,6 +34,7 @@ export function Dialog({
   title,
   eyebrow,
   accent = 'neutral',
+  banner,
   onClose,
   isDrawer = false,
   isWide = false,
@@ -70,6 +73,7 @@ export function Dialog({
       }}
       className={`mx-0 mt-auto mb-0 w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl border-t bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink backdrop:animate-fade backdrop:bg-black/70 backdrop:backdrop-blur-sm ${ACCENTS[accent]} ${LAYOUTS[isDrawer ? 'drawer' : 'modal']} ${isDrawer ? (isWide ? 'sm:max-w-xl' : 'sm:max-w-md') : ''}`}
     >
+      {banner && <div className="-mx-6 -mt-6 mb-5 sm:-mx-8 sm:-mt-8 sm:mb-6">{banner}</div>}
       {/* L'en-tête d'un tiroir reste visible : son bouton Fermer sert à tout moment. */}
       <header
         className={

@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { getItem } from '../core/character';
 import { MAX_FIRST_NAME_LENGTH, normalizeFirstName } from '../core/engine';
 import { GAME_DATA } from '../core/gameData';
-import type { LifeGoal, Player, StartingProfile } from '../types';
-import { Avatar, AVATARS } from './components/Avatar';
+import type { Appearance, LifeGoal, NewPlayer, StartingProfile } from '../types';
+import { CharacterPreview, drawAppearance, TraitEditor } from './character/CharacterEditor';
+import { Portrait } from './character/Portrait';
 import { Button } from './components/Button';
 import { SaveImport } from './components/SaveImport';
 import { formatEuros, formatGameDate } from './format';
 
 const STEPS = [
   {
-    title: 'Comment t’appelles-tu\u00a0?',
-    hint: 'C’est ton histoire. Donne-lui un nom et un visage.',
+    title: 'Qui es-tu\u00a0?',
+    hint: 'Un prénom, un visage. Tes traits ne changeront plus\u00a0; tes vêtements, si.',
   },
   {
     title: 'D’où pars-tu\u00a0?',
@@ -23,8 +25,11 @@ const STEPS = [
 ];
 const LAST_STEP = STEPS.length - 1;
 
+/** Tenue et âge du portrait, tant que le point de départ n'est pas choisi. */
+const DRAFT = { outfitId: 'white-tee', age: 23 };
+
 interface OnboardingProps {
-  onStart: (player: Player) => void;
+  onStart: (player: NewPlayer) => void;
   /** Partie en cours, que la nouvelle remplacera. */
   current?: { month: number; onKeep: () => void };
 }
@@ -33,7 +38,7 @@ interface OnboardingProps {
 export function Onboarding({ onStart, current }: OnboardingProps) {
   const [step, setStep] = useState(0);
   const [firstName, setFirstName] = useState('');
-  const [avatarId, setAvatarId] = useState(AVATARS[0].id);
+  const [appearance, setAppearance] = useState(drawAppearance);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [goalId, setGoalId] = useState<string | null>(null);
 
@@ -47,7 +52,7 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
     if (step < LAST_STEP) {
       setStep(step + 1);
     } else if (profileId && goalId) {
-      onStart({ firstName, avatarId, profileId, goalId });
+      onStart({ firstName, appearance, profileId, goalId });
     }
   };
 
@@ -66,22 +71,16 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
 
       {/* La clé rejoue l'animation à chaque écran. */}
       <div key={step} className="animate-rise pt-6 pb-40 sm:pt-14">
-        <StepTitle {...STEPS[step]} />
-        {step === 0 && (
+        {step === 0 ? (
           <Identity
             firstName={firstName}
-            avatarId={avatarId}
+            appearance={appearance}
+            canImport={!current}
             onNameChange={setFirstName}
-            onAvatarChange={setAvatarId}
+            onAppearanceChange={setAppearance}
           />
-        )}
-        {step === 0 && !current && (
-          <div className="mt-12 max-w-md border-t border-line pt-6">
-            <p className="mb-4 text-sm text-pretty text-ink-soft">
-              Tu as déjà commencé ailleurs&nbsp;? Reprends ta partie avec son fichier d’export.
-            </p>
-            <SaveImport current={null} />
-          </div>
+        ) : (
+          <StepTitle {...STEPS[step]} />
         )}
         {step === 1 && (
           <CardGroup label={STEPS[1].title} className="lg:grid-cols-3 lg:gap-y-0">
@@ -93,7 +92,7 @@ export function Onboarding({ onStart, current }: OnboardingProps) {
                 onCheck={() => setProfileId(profile.id)}
                 className="lg:row-span-4 lg:grid lg:grid-rows-subgrid"
               >
-                <ProfileContent profile={profile} />
+                <ProfileContent profile={profile} appearance={appearance} />
               </ChoiceCard>
             ))}
           </CardGroup>
@@ -188,49 +187,53 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
 
 interface IdentityProps {
   firstName: string;
-  avatarId: string;
+  appearance: Appearance;
+  canImport: boolean;
   onNameChange: (firstName: string) => void;
-  onAvatarChange: (avatarId: string) => void;
+  onAppearanceChange: (appearance: Appearance) => void;
 }
 
-function Identity({ firstName, avatarId, onNameChange, onAvatarChange }: IdentityProps) {
+/** Le prénom, puis les traits. Sur un grand écran, le portrait se tient à côté des réglages. */
+function Identity({
+  firstName,
+  appearance,
+  canImport,
+  onNameChange,
+  onAppearanceChange,
+}: IdentityProps) {
+  const editor = { appearance, onChange: onAppearanceChange, ...DRAFT };
   return (
-    <div className="mt-10 max-w-md">
-      <input
-        type="text"
-        aria-label="Prénom"
-        placeholder="Ton prénom"
-        autoComplete="given-name"
-        autoCapitalize="words"
-        spellCheck={false}
-        enterKeyHint="next"
-        maxLength={MAX_FIRST_NAME_LENGTH}
-        value={firstName}
-        onChange={(event) => onNameChange(event.target.value)}
-        className="w-full border-b border-line bg-transparent py-3 text-2xl font-medium transition-colors outline-none placeholder:text-ink-soft/50 focus:border-ink"
-      />
-      <fieldset className="mt-10">
-        <legend className="mb-4 text-sm text-ink-soft">Ton avatar</legend>
-        <div className="grid grid-cols-6 gap-3">
-          {AVATARS.map(({ id, label }) => (
-            <label key={id} className="cursor-pointer">
-              <input
-                type="radio"
-                name="avatar"
-                aria-label={label}
-                checked={id === avatarId}
-                onChange={() => onAvatarChange(id)}
-                className="peer sr-only"
-              />
-              <Avatar
-                avatarId={id}
-                firstName={firstName}
-                className="aspect-square w-full text-lg ring-ink ring-offset-3 ring-offset-canvas transition duration-200 ease-soft peer-checked:ring-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-6 peer-focus-visible:outline-ink-soft"
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <div className="grid max-w-md grid-cols-1 gap-y-8 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr] lg:gap-x-16">
+      <div>
+        <StepTitle {...STEPS[0]} />
+        <input
+          type="text"
+          aria-label="Prénom"
+          placeholder="Ton prénom"
+          autoComplete="given-name"
+          autoCapitalize="words"
+          spellCheck={false}
+          enterKeyHint="next"
+          maxLength={MAX_FIRST_NAME_LENGTH}
+          value={firstName}
+          onChange={(event) => onNameChange(event.target.value)}
+          className="mt-8 w-full border-b border-line bg-transparent py-3 text-2xl font-medium transition-colors outline-none placeholder:text-ink-soft/50 focus:border-ink"
+        />
+      </div>
+      <div className="-mb-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0">
+        <CharacterPreview {...editor} className="lg:h-128" />
+      </div>
+      <div className="lg:col-start-1">
+        <TraitEditor {...editor} />
+        {canImport && (
+          <div className="mt-12 border-t border-line pt-6">
+            <p className="mb-4 text-sm text-pretty text-ink-soft">
+              Tu as déjà commencé ailleurs&nbsp;? Reprends ta partie avec son fichier d’export.
+            </p>
+            <SaveImport current={null} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -269,7 +272,12 @@ function ChoiceCard({ name, isChecked, onCheck, className = '', children }: Choi
   );
 }
 
-function ProfileContent({ profile }: { profile: StartingProfile }) {
+interface ProfileContentProps {
+  profile: StartingProfile;
+  appearance: Appearance;
+}
+
+function ProfileContent({ profile, appearance }: ProfileContentProps) {
   const facts = [
     { label: 'Capital', amount: profile.cash },
     { label: 'Revenus', amount: profile.monthlyIncome },
@@ -277,11 +285,17 @@ function ProfileContent({ profile }: { profile: StartingProfile }) {
   ];
   return (
     <>
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-lg font-medium">{profile.name}</span>
-        <span className="shrink-0 text-sm text-ink-soft">{profile.age} ans</span>
+      <span className="flex items-center gap-4">
+        <Portrait
+          look={{ appearance, items: [getItem(profile.outfitId)], age: profile.age }}
+          className="size-16 rounded-2xl"
+        />
+        <span>
+          <span className="block text-lg leading-snug font-medium text-balance">{profile.name}</span>
+          <span className="text-sm text-ink-soft">{profile.age} ans</span>
+        </span>
       </span>
-      <span className="mt-1.5 text-sm text-pretty text-ink-soft">{profile.description}</span>
+      <span className="mt-4 text-sm text-pretty text-ink-soft">{profile.description}</span>
       <span className="my-5 grid grid-cols-3 gap-3 border-y border-line py-4">
         {facts.map(({ label, amount }) => (
           <span key={label}>

@@ -1,9 +1,11 @@
 import { getCareerOptions, makeCareerMove } from '../core/career';
+import { getDefaultAppearance } from '../core/character';
 import { advanceMonth, createInitialState, depositToSavings } from '../core/engine';
 import { chooseEventOption, getAvailableChoices } from '../core/events';
 import { GAME_DATA } from '../core/gameData';
 import { getStarterBudget } from '../core/hotelActions';
 import { buySecurity, sellSecurity } from '../core/securities';
+import { getMonthlyExpenses } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';
 import type { ActionResult, GameState, UnlockLevel } from '../types';
 
@@ -43,9 +45,9 @@ function boostCareer(state: GameState): GameState {
 function createDemoGame(): GameState {
   let state = createInitialState(SEED, {
     firstName: 'Camille',
-    avatarId: 'compass',
     profileId: GAME_DATA.profiles[1].id,
     goalId: 'hotel-empire',
+    appearance: getDefaultAppearance(),
   });
   while (!isReady(state) && state.status === 'playing') {
     if (state.pendingEventId) {
@@ -53,7 +55,7 @@ function createDemoGame(): GameState {
       state = apply(state, chooseEventOption(state, choices[choices.length - 1].id));
     }
     state = boostCareer(state);
-    const spare = state.cash - state.baseExpenses;
+    const spare = state.cash - getMonthlyExpenses(state);
     if (spare > 0) {
       const saved = depositToSavings(state, SAVINGS_ID, spare);
       state = apply(state, saved.ok ? saved : buySecurity(state, ETF_ID, spare));

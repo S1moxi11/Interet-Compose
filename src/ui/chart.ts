@@ -53,11 +53,14 @@ export function getVerticalPosition(value: number, values: number[]): number {
     : VERTICAL_MARGIN + (1 - (value - min) / spread) * (100 - 2 * VERTICAL_MARGIN);
 }
 
-/** Place une série dans un carré de 100 × 100. Il faut au moins deux valeurs. */
-export function buildChart(values: number[]): ChartGeometry {
+/**
+ * Place une série dans un carré de 100 × 100. Il faut au moins deux valeurs. `scale` contient les
+ * valeurs de toutes les séries du même dessin, pour qu'elles partagent leur échelle.
+ */
+export function buildChart(values: number[], scale = values): ChartGeometry {
   const positions = values.map((value, index) => ({
     x: (index / (values.length - 1)) * 100,
-    y: getVerticalPosition(value, values),
+    y: getVerticalPosition(value, scale),
   }));
   const linePath = positions
     .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)

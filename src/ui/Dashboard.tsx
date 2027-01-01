@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { getMonthlySalary } from '../core/career';
 import { chooseLifeGoal, getLifeGoal, hasReachedGoal } from '../core/engine';
 import { calculateMonthlyTax } from '../core/finance';
 import { GAME_DATA } from '../core/gameData';
 import { getHotelContext } from '../core/hotelGroup';
 import { getProgress, getUnlockProgress, MAX_LEVEL } from '../core/unlocks';
 import { getMonthlyExpenses, getPlayerMetrics } from '../core/wealth';
+import { getMonthlySalary } from '../core/work';
 import { useGameStore } from '../store/gameStore';
 import type {
   CheckingAsset,
@@ -33,6 +33,8 @@ import {
 } from './format';
 import { BankNotice } from './hotels/BankNotice';
 import { listUnlockedNames } from './journalText';
+import { ProfileCard } from './profile/ProfileCard';
+import type { ProfileTab } from './profile/ProfileDrawer';
 
 const checkingAccount = GAME_DATA.assets.find(
   (asset): asset is CheckingAsset => asset.kind === 'checking',
@@ -42,9 +44,10 @@ interface DashboardProps {
   game: GameState;
   history: MonthlySnapshot[];
   onOpenHotels: () => void;
+  onOpenProfile: (tab: ProfileTab) => void;
 }
 
-export function Dashboard({ game, history, onOpenHotels }: DashboardProps) {
+export function Dashboard({ game, history, onOpenHotels, onOpenProfile }: DashboardProps) {
   const { hotelGroup, market } = game;
   return (
     <div className="flex flex-col gap-4">
@@ -88,6 +91,7 @@ export function Dashboard({ game, history, onOpenHotels }: DashboardProps) {
       ) : (
         <StartingBudget game={game} />
       )}
+      <ProfileCard game={game} onOpenProfile={onOpenProfile} />
       <SituationCard game={game} />
       {game.unlockedLevel < MAX_LEVEL && <NextLevel game={game} />}
       <LifeGoalCard game={game} />

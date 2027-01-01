@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getAge } from '../core/common';
 import { isBankAlarmed } from '../core/engine';
 import { GAME_DATA } from '../core/gameData';
@@ -16,10 +16,13 @@ import { Header } from './Header';
 import { HotelsView } from './hotels/HotelsView';
 import { LifeLog } from './LifeLog';
 import { Portfolio } from './Portfolio';
+import { ProfileDrawer, type ProfileTab } from './profile/ProfileDrawer';
 import { RetirementNotice, RetirementReport } from './RetirementReport';
+import { preloadScenes } from './scenes/SceneBanner';
 import { Settings } from './Settings';
 
 type Tab = 'dashboard' | 'portfolio' | 'hotels';
+type Panel = 'profile' | 'journal' | 'report' | 'settings';
 
 const FINANCE_TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Tableau de bord' },
@@ -55,9 +58,11 @@ export function Game({ game, onRestart }: GameProps) {
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [isEventPostponed, setIsEventPostponed] = useState(false);
-  const [openPanel, setOpenPanel] = useState<'journal' | 'report' | 'settings' | null>(null);
+  const [openPanel, setOpenPanel] = useState<Panel | null>(null);
+  const [profileTab, setProfileTab] = useState<ProfileTab>('life');
   const [hasReadReport, setHasReadReport] = useState(false);
 
+  useEffect(preloadScenes, []);
   const history = useMemo(() => getHistory(game), [game]);
   const report = game.retirementReport;
   const isBankrupt = game.status === 'bankrupt';
@@ -67,6 +72,10 @@ export function Game({ game, onRestart }: GameProps) {
 
   const openJournal = () => setOpenPanel('journal');
   const closePanel = () => setOpenPanel(null);
+  const openProfile = (tab: ProfileTab) => {
+    setProfileTab(tab);
+    setOpenPanel('profile');
+  };
   const openReport = () => {
     setOpenPanel('report');
     setHasReadReport(true);
@@ -104,6 +113,7 @@ export function Game({ game, onRestart }: GameProps) {
     <div className="min-h-dvh">
       <Header
         game={game}
+        onOpenProfile={() => openProfile('life')}
         onOpenJournal={openJournal}
         onOpenSettings={() => setOpenPanel('settings')}
         navigation={
@@ -141,6 +151,7 @@ export function Game({ game, onRestart }: GameProps) {
                 game={game}
                 history={history}
                 onOpenHotels={() => selectTab('hotels')}
+                onOpenProfile={openProfile}
               />
             </div>
             <div className={`min-w-0 animate-rise ${tab === 'portfolio' ? '' : 'hidden lg:block'}`}>
@@ -182,7 +193,9 @@ export function Game({ game, onRestart }: GameProps) {
         ))}
       </nav>
 
-      {openPanel === 'journal' ? (
+      {openPanel === 'profile' ? (
+        <ProfileDrawer game={game} initialTab={profileTab} onClose={closePanel} />
+      ) : openPanel === 'journal' ? (
         <LifeLog game={game} onOpenReport={openReport} onClose={closePanel} />
       ) : openPanel === 'report' && report ? (
         <RetirementReport game={game} report={report} onClose={closePanel} />
@@ -191,7 +204,7 @@ export function Game({ game, onRestart }: GameProps) {
       ) : isBankrupt ? (
         <BankruptDialog game={game} onRestart={onRestart} onOpenJournal={openJournal} />
       ) : resolvedEvent ? (
-        <OutcomeModal key="outcome" resolved={resolvedEvent} />
+        <OutcomeModal key="outcome" resolved={resolvedEvent} game={game} />
       ) : game.pendingEventId && !isEventPostponed ? (
         <EventModal
           key={`${game.pendingEventId}-${game.month}`}
@@ -216,7 +229,7 @@ function FastForwardButton({ isDisabled, onClick }: { isDisabled: boolean; onCli
     >
       <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5">
         <path
-          d="m4.500 5 5 5-5 5m6-10 5 5-5 5"
+          d="m4.5 5 5 5-5 5m6-10 5 5-5 5"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

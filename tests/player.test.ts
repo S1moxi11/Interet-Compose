@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMonthlySalary } from '../src/core/career';
+import { getMonthlySalary } from '../src/core/work';
 import {
   advanceMonth,
   buyProperty,
@@ -58,17 +58,24 @@ describe('création du personnage', () => {
     '%s fixe le capital, les revenus, les dépenses, le moral et l’âge',
     (id, profile) => {
       const state = begin(id);
+      const { appearance, ...player } = PLAYER;
       expect(state).toMatchObject({
-        player: { ...PLAYER, profileId: id },
+        player: { ...player, profileId: id },
+        character: { appearance, worn: { outfit: profile.outfitId } },
         startAge: profile.age,
         workStatus: profile.workStatus,
         cash: profile.cash,
         baseSalary: profile.monthlyIncome,
-        baseExpenses: profile.monthlyExpenses,
         morale: profile.morale,
         unlockedLevel: 1,
       });
       expect(getNetWorth(state)).toBe(profile.cash);
+      // Le logement et la voiture sont compris dans les dépenses annoncées.
+      expect(getMonthlyExpenses({ ...state, modifiers: [] })).toBeCloseTo(
+        profile.monthlyExpenses,
+        8,
+      );
+      expect(state.baseExpenses).toBeGreaterThan(400);
     },
   );
 
@@ -81,6 +88,7 @@ describe('création du personnage', () => {
     ['sans prénom', { firstName: '   ' }],
     ['au profil inconnu', { profileId: 'king' }],
     ['à l’objectif inconnu', { profileId: 'student', goalId: 'moon' }],
+    ['aux cheveux inconnus', { appearance: { ...PLAYER.appearance, hairStyleId: 'flame' } }],
   ])('refuse un personnage %s', (_label, change) => {
     const player = { ...PLAYER, profileId: 'student', ...change };
     expect(() => createInitialState(1, player)).toThrow(RangeError);
@@ -104,14 +112,22 @@ describe('bonus et malus de départ', () => {
     const after = play(before, 1);
     expect(after.baseSalary).toBeCloseTo(1_050 * (1 + effects[0].salaryRate!), 8);
     expect(after.workStatus).toBe('employee');
-    expect(after.baseExpenses - before.baseExpenses).toBeGreaterThan(500);
+    // Plus de chambre étudiante ni de petits tarifs : 520 € de plus par mois, aux prix du jour.
+    const realExpenses = (state: GameState) =>
+      getMonthlyExpenses(state) / state.market.priceLevel;
+    expect(after.privateLife.home.homeId).toBe('studio');
+    expect(realExpenses(before)).toBeCloseTo(850, 6);
+    // Les 220 € du quotidien sont ceux du départ : l'inflation de deux ans en grignote un peu.
+    expect(realExpenses(after)).toBeGreaterThan(1_355);
+    expect(realExpenses(after)).toBeLessThan(1_370);
     expect(play(after, 24).baseSalary).toBe(after.baseSalary);
   });
 
   it('fait rembourser le prêt étudiant du premier CDI pendant 36 mois exactement', () => {
     const start = begin('first-job');
     expect(getMonthlyExpenses(start)).toBe(1_300);
-    const extra = (state: GameState) => getMonthlyExpenses(state) - state.baseExpenses;
+    const extra = (state: GameState) =>
+      getMonthlyExpenses(state) - getMonthlyExpenses({ ...state, modifiers: [] });
     expect(extra(play(start, 35))).toBeCloseTo(80, 8);
     expect(extra(play(start, 36))).toBe(0);
   });

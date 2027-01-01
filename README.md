@@ -8,12 +8,13 @@ Gratuit, sans compte ni installation, sur ordinateur comme sur téléphone. Ta p
 
 ## Comment jouer
 
-1. **Crée ton personnage.** Études avec bourse, premier CDI ou reconversion en freelance : chaque départ a ses forces et ses pièges.
+1. **Crée ton personnage.** Donne-lui un prénom et un visage, puis un départ : études avec bourse, premier CDI ou reconversion en freelance. Chacun a ses forces et ses pièges. Ses traits ne changeront plus ; il vieillira avec toi.
 2. **Choisis un objectif.** Sécurité, indépendance financière, empire immobilier ou empire hôtelier.
 3. **Avance mois par mois.** Les prix augmentent, les marchés montent ou s'effondrent, et la vie s'en mêle : une panne de voiture, un licenciement, un petit héritage. Certains choix se rappellent à toi des années plus tard.
-4. **Fais avancer ta carrière.** Ton salaire ne suit pas les prix tout seul : demande une augmentation, change d'entreprise ou forme-toi.
-5. **Débloque de nouveaux placements** à mesure que ton patrimoine grandit.
-6. **Fais le bilan à 65 ans.** Ce qui a rapporté, ce que tu as payé, et ce qu'aurait donné la stratégie la plus simple. Puis continue aussi longtemps que tu veux.
+4. **Choisis ta vie.** Vivre à deux ou en solo, fonder une famille, louer ou acheter, prendre une voiture ou s'en passer, t'habiller en jean ou sur mesure : tout a un prix, et les événements suivent la vie que tu mènes.
+5. **Fais avancer ta carrière.** Ton salaire ne suit pas les prix tout seul : demande une augmentation, change d'entreprise ou forme-toi.
+6. **Débloque de nouveaux placements** à mesure que ton patrimoine grandit.
+7. **Fais le bilan à 65 ans.** Ce qui a rapporté, ce que tu as payé, et ce qu'aurait donné la stratégie la plus simple. Puis continue aussi longtemps que tu veux.
 
 | Niveau | Ce qui se débloque |
 | :---: | --- |
@@ -40,12 +41,12 @@ npm install
 npm run dev
 ```
 
-Ouvre ensuite <http://localhost:5173>. Pour essayer les hôtels sans attendre, ouvre plutôt <http://localhost:5173/?demo> : c'est une partie d'essai, enregistrée à part.
+Ouvre ensuite <http://localhost:5173>. Pour essayer les hôtels sans attendre, ouvre plutôt <http://localhost:5173/?demo> : c'est une partie d'essai, enregistrée à part. Et <http://localhost:5173/?gallery> montre tous les dessins du jeu sur une seule page.
 
 `npm run test` lance les tests, et `npm run build` compile le jeu.
 
 ## Technique
 
-React, TypeScript, Vite, Tailwind CSS et Zustand. Le moteur de simulation (`src/core/`) est séparé de l'interface et vérifié par plus de 850 tests. Chaque changement poussé sur `main` est testé, puis mis en ligne automatiquement.
+React, TypeScript, Vite, Tailwind CSS et Zustand. Les personnages et les scènes des 243 événements sont dessinés en SVG ; quinze images de logements, de voitures, d'hôtels et de lauriers viennent de Blender (`tools/blender/`). Le moteur de simulation (`src/core/`) est séparé de l'interface et vérifié par plus de 1 100 tests. Chaque changement poussé sur `main` est testé, puis mis en ligne automatiquement.
 
 L'architecture et toutes les règles du jeu sont dans [`CLAUDE.md`](CLAUDE.md).

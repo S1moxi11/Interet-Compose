@@ -10,31 +10,24 @@ import { GAME_DATA } from '../src/core/gameData';
 import { areValidPolicies, PRICE_RANGE } from '../src/core/hotel';
 import { getPlayerMetrics } from '../src/core/wealth';
 import glossary from '../src/data/glossary.json';
-import type { BusinessPlan, EventEffect, HotelEffect, LifeEvent, WorkStatus } from '../src/types';
+import type { BusinessPlan, EventConditions, LifeEvent, WorkStatus } from '../src/types';
 import { formatEuros, formatPercent } from '../src/ui/format';
+import { expectCleanText, expectValidEffect, hasConsequence, ids, isRate } from './dataChecks';
 import { PLAYER } from './fixtures';
 
 // TypeScript ne vérifie pas le contenu des JSON : ces tests le font à sa place.
 
 const { assets, events, profiles, goals, hotels, careers, retirement } = GAME_DATA;
-const ids = (items: { id: string }[]) => items.map(({ id }) => id);
-const isRate = (value: number) => value >= 0 && value < 1;
-
-/** Apostrophes droites, tirets longs, espaces en trop ou sécables : tout ce qu'un texte évite. */
-function expectCleanText(text: string, source: string): void {
-  expect(text, source).not.toMatch(/['"—]| {2}|^\s|\s$/);
-  // Espace insécable avant la ponctuation double et les unités, et après «.
-  expect(text, source).not.toMatch(/[^\u00a0][:;?!%»€](?!\d)|«[^\u00a0]| [:;?!%»€]/);
-}
 
 describe('assets.json', () => {
-  it('contient les neuf actifs prévus, avec des identifiants uniques', () => {
+  it('contient les dix actifs prévus, avec des identifiants uniques', () => {
     expect(ids(assets)).toEqual([
       'checking-account',
       'regulated-savings',
       'world-etf',
       'single-stock',
       'rental-apartment',
+      'main-home',
       'equity-savings-plan',
       'crypto',
       'own-company',
@@ -48,7 +41,7 @@ describe('assets.json', () => {
       ids(assets.filter(({ unlockLevel }) => unlockLevel === level));
     expect(idsAtLevel(1)).toEqual(['checking-account', 'regulated-savings']);
     expect(idsAtLevel(2)).toEqual(['world-etf', 'single-stock']);
-    expect(idsAtLevel(3)).toEqual(['rental-apartment']);
+    expect(idsAtLevel(3)).toEqual(['rental-apartment', 'main-home']);
     expect(idsAtLevel(4)).toEqual(['equity-savings-plan', 'crypto', 'own-company']);
     expect(idsAtLevel(5)).toEqual(['hotel-group']);
   });
@@ -82,6 +75,20 @@ describe('assets.json', () => {
             asset.loan.maxDebtRatio,
           ]) {
             expect(isRate(rate)).toBe(true);
+          }
+          break;
+        case 'home':
+          // Son prix suit celui d'un autre logement, dont le cours est simulé.
+          expect(assets.find(({ id }) => id === asset.priceAssetId)?.kind).toBe('realEstate');
+          for (const rate of [
+            asset.notaryFeeRate,
+            asset.resaleFeeRate,
+            asset.buyOutFeeRate,
+            asset.loan.annualRate,
+            asset.loan.minDownPaymentRate,
+            asset.loan.maxDebtRatio,
+          ]) {
+            expect(rate > 0 && isRate(rate)).toBe(true);
           }
           break;
         case 'pea':
@@ -144,9 +151,9 @@ describe('events.json et hotelEvents.json', () => {
     ]),
   ];
 
-  it('contient plus de 45 événements de vie et plus de 30 d’hôtels, tous différents', () => {
-    expect(events.filter(({ scope }) => !scope).length).toBeGreaterThan(45);
-    expect(events.filter(({ scope }) => scope).length).toBeGreaterThan(30);
+  it('contient plus de 150 événements de vie et plus de 50 d’hôtels, tous différents', () => {
+    expect(events.filter(({ scope }) => !scope).length).toBeGreaterThan(150);
+    expect(events.filter(({ scope }) => scope).length).toBeGreaterThan(50);
     expect(new Set(ids(events)).size).toBe(events.length);
   });
 
@@ -176,13 +183,24 @@ describe('events.json et hotelEvents.json', () => {
   });
 
   it('donne une origine à chaque suite, dans le même monde qu’elle', () => {
+    const { moves, family, carRules } = GAME_DATA.privateLife;
+    // Une naissance, une location ou une démarche privée programme aussi ses propres cartes.
+    const lifeStories = new Set([
+      ...family.milestones.map(({ eventId }) => eventId),
+      carRules.returnEventId,
+      ...moves.flatMap(({ successes, failures }) =>
+        [...successes, ...failures].flatMap(({ followUps = [] }) =>
+          followUps.map(({ eventId }) => eventId),
+        ),
+      ),
+    ]);
     for (const event of events.filter(({ weight }) => weight === undefined)) {
       const origins = events.filter(({ choices }) =>
         choices.some(({ outcomes }) =>
           outcomes.some((outcome) => outcome.followUps?.some(({ eventId }) => eventId === event.id)),
         ),
       );
-      expect(origins.length, event.id).toBeGreaterThan(0);
+      expect(origins.length > 0 || lifeStories.has(event.id), event.id).toBe(true);
       for (const origin of origins) {
         expect(origin.scope, event.id).toBe(event.scope);
       }
@@ -232,13 +250,24 @@ describe('events.json et hotelEvents.json', () => {
     }
   });
 
-  it('ne nomme un hôtel que si l’événement en concerne un seul', () => {
+  it('ne nomme un hôtel, la personne aimée ou un enfant que si la carte en parle', () => {
     for (const event of events) {
       const texts = getTexts(event);
       const isNamed = texts.some((text) => text.includes('{hotel}'));
       expect(isNamed && event.scope !== 'hotel', event.id).toBe(false);
+      const { love, childAge } = event.conditions ?? {};
+      const mentions = (token: string) => texts.some((text) => text.includes(token));
+      const meetsSomeone = event.choices.some(({ outcomes }) =>
+        outcomes.some(({ effects }) => effects.some(({ life }) => life?.love)),
+      );
+      if (mentions('{partner}')) {
+        expect((love && !love.includes('single')) || meetsSomeone, event.id).toBe(true);
+      }
+      if (mentions('{child}')) {
+        expect(childAge, event.id).toBeDefined();
+      }
       // Aucune autre accolade : ce serait un texte à remplacer oublié.
-      expect(texts.join(' ').replaceAll('{hotel}', '')).not.toMatch(/[{}]/);
+      expect(texts.join(' ').replace(/\{(hotel|partner|child)\}/g, '')).not.toMatch(/[{}]/);
     }
   });
 
@@ -257,6 +286,8 @@ describe('events.json et hotelEvents.json', () => {
     expect(reminders.map(({ conditions }) => conditions?.workStatus).sort()).toEqual([
       'employee',
       'employee',
+      'employee',
+      'freelance',
       'freelance',
       'freelance',
     ]);
@@ -277,9 +308,21 @@ describe('events.json et hotelEvents.json', () => {
       const changesBusiness = event.choices.some(({ outcomes }) =>
         outcomes.some(({ effects }) => effects.some(({ businessRate }) => businessRate)),
       );
-      expect(changesBusiness, event.id).toBe(event.conditions?.ownsBusiness ?? false);
+      if (changesBusiness) {
+        expect(event.conditions?.ownsBusiness, event.id).toBe(true);
+      }
     }
-    expect(events.filter(({ conditions }) => conditions?.ownsBusiness).length).toBeGreaterThan(4);
+  });
+
+  it('garde de quoi raconter chaque façon de vivre', () => {
+    const count = (fits: (conditions: EventConditions) => unknown) =>
+      events.filter(({ weight, conditions = {} }) => weight && fits(conditions)).length;
+    expect(count(({ ownsBusiness }) => ownsBusiness)).toBeGreaterThanOrEqual(12);
+    expect(count(({ lifestyleIds }) => lifestyleIds?.includes('lavish'))).toBeGreaterThanOrEqual(5);
+    expect(count(({ lifestyleIds }) => lifestyleIds?.includes('frugal'))).toBeGreaterThanOrEqual(4);
+    expect(count(({ love }) => love && !love.includes('single'))).toBeGreaterThanOrEqual(12);
+    expect(count(({ love }) => love?.includes('single'))).toBeGreaterThanOrEqual(8);
+    expect(count(({ childAge }) => childAge)).toBeGreaterThanOrEqual(9);
   });
 
   it.each(events.map((event) => [event.id, event] as const))('%s est valide', (_id, event) => {
@@ -296,8 +339,10 @@ describe('events.json et hotelEvents.json', () => {
       expect(cooldownMonths ?? Infinity).toBeGreaterThanOrEqual(event.id === 'burnout' ? 12 : 36);
     }
 
+    // Des variantes selon la vie du joueur peuvent s'ajouter : `coherence.test.ts` compte celles
+    // qu'il voit vraiment.
     expect(event.choices.length).toBeGreaterThanOrEqual(2);
-    expect(event.choices.length).toBeLessThanOrEqual(3);
+    expect(event.choices.filter(({ conditions }) => !conditions).length).toBeLessThanOrEqual(3);
     expect(new Set(ids(event.choices)).size).toBe(event.choices.length);
 
     for (const choice of event.choices) {
@@ -344,9 +389,12 @@ describe('profiles.json', () => {
 
   it('annonce au joueur les vrais montants des bonus et malus', () => {
     const [student, firstJob, freelance] = profiles;
-    expect(student.malus.replace(/\s/g, ' ')).toContain(
-      `+${student.effects[0].monthlyExpenses} €`,
-    );
+    // La fin des études change aussi de loyer : le joueur voit la hausse entière.
+    const rent = (homeId: string) =>
+      GAME_DATA.privateLife.homes.find(({ id }) => id === homeId)!.monthlyRent;
+    const { monthlyExpenses = 0, life } = student.effects[0];
+    const extraRent = rent(life!.home!.id) - rent(student.homeId);
+    expect(student.malus.replace(/\s/g, ' ')).toContain(`+${monthlyExpenses + extraRent} €`);
     expect(student.bonus).toContain(`${student.effects[0].delayMonths! / 12} ans`);
     expect(student.effects[0].salaryRate).toBeGreaterThan(1);
     expect(firstJob.malus.replace(/\s/g, ' ')).toContain(
@@ -626,13 +674,6 @@ describe('hotels.json', () => {
   });
 });
 
-function hasConsequence(effect: EventEffect): boolean {
-  const { cash, salaryRate, businessRate, monthlyExpenses, morale, hotel } = effect;
-  return [cash, salaryRate, businessRate, monthlyExpenses, morale, hotel].some(
-    (value) => value !== undefined,
-  );
-}
-
 function expectValidPlan(plan: BusinessPlan): void {
   expect(plan.name).not.toBe('');
   expect(plan.description).not.toBe('');
@@ -652,55 +693,4 @@ function expectValidPlan(plan: BusinessPlan): void {
   ]) {
     expect(isRate(rate)).toBe(true);
   }
-}
-
-function expectValidEffect(effect: EventEffect): void {
-  const allowedKeys = [
-    'delayMonths',
-    'durationMonths',
-    'cash',
-    'salaryRate',
-    'skillRate',
-    'businessRate',
-    'monthlyExpenses',
-    'morale',
-  ];
-  const { memory, workStatus, hotel, ...amounts } = effect;
-  if (hotel) {
-    expectValidHotelEffect(hotel);
-  }
-  expect(memory).not.toBe('');
-  expect([undefined, 'student', 'employee', 'freelance']).toContain(workStatus);
-  for (const [key, value] of Object.entries(amounts)) {
-    expect(allowedKeys).toContain(key);
-    expect(Number.isFinite(value) && value !== 0, key).toBe(true);
-  }
-  for (const months of [effect.delayMonths, effect.durationMonths]) {
-    if (months !== undefined) {
-      expect(Number.isInteger(months) && months > 0).toBe(true);
-    }
-  }
-  if (effect.salaryRate !== undefined) {
-    // Un salaire peut doubler ou s'arrêter quelques mois, mais jamais devenir négatif.
-    expect(effect.salaryRate).toBeGreaterThanOrEqual(effect.durationMonths ? -1 : -0.5);
-    expect(effect.salaryRate).toBeLessThan(1.5);
-  }
-}
-
-function expectValidHotelEffect(effect: HotelEffect): void {
-  const allowedKeys = ['nights', 'rating', 'condition', 'demandRate', 'demandMonths'];
-  const entries = Object.entries(effect);
-  expect(entries.length).toBeGreaterThan(0);
-  for (const [key, value] of entries) {
-    expect(allowedKeys).toContain(key);
-    expect(Number.isFinite(value) && value !== 0, key).toBe(true);
-  }
-  const { nights = 0, rating = 0, condition = 0, demandRate = 0, demandMonths } = effect;
-  // Aucun événement ne ruine un hôtel à lui seul.
-  expect(Math.abs(nights)).toBeLessThanOrEqual(15);
-  expect(Math.abs(rating)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs(condition)).toBeLessThanOrEqual(0.1);
-  expect(demandRate).toBeGreaterThan(-1);
-  // Une variation de la demande a toujours une durée.
-  expect(demandMonths !== undefined).toBe(demandRate !== 0);
 }

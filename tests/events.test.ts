@@ -28,6 +28,7 @@ const card = (id: string, overrides: Partial<LifeEvent> = {}): LifeEvent => ({
   title: id,
   description: id,
   tone: 'routine',
+  category: 'work',
   weight: 1,
   cooldownMonths: 1,
   choices: [{ id: 'yes', label: 'Oui', outcomes: [outcome()] }],
@@ -245,6 +246,25 @@ describe('tirage au sort des événements', () => {
     expect(draws).not.toContain('latest');
   });
 
+  it('garde leur place aux cartes d’hôtel, quel que soit le nombre de cartes de vie', () => {
+    const measureShare = (lifeCards: number) => {
+      const data = withEvents(
+        card('visit', { scope: 'hotel' }),
+        card('wages', { scope: 'group' }),
+        ...Array.from({ length: lifeCards }, (_, index) => card(`life-${index}`)),
+      );
+      const hotelGroup = createTestGroup({ hotels: [createTestHotel()] });
+      const draws = Array.from({ length: 4_000 }, (_, seed) => {
+        const state = start(data, { ...createInitialState(seed, PLAYER, data), unlockedLevel: 5, hotelGroup });
+        return nextMonth(state, data).pendingEventId;
+      }).filter((id) => id !== null);
+      return draws.filter((id) => !id.startsWith('life')).length / draws.length;
+    };
+    expect(measureShare(1)).toBeCloseTo(0.6, 1);
+    expect(measureShare(60)).toBeCloseTo(0.6, 1);
+    expect(measureShare(0)).toBe(1);
+  }, 30_000);
+
   it('attend l’âge prévu', () => {
     const data = withEvents(card('adult', { conditions: { minAge: 30, maxAge: 32 } }));
     const { cards } = play(start(data, { startAge: 28 }), data, 120);
@@ -272,8 +292,19 @@ describe('cinquante ans avec les vraies cartes', () => {
   const lives = Array.from({ length: 12 }, (_, seed) => live(seed));
 
   it('ne montre jamais la même carte coup sur coup', () => {
+    // Une question que le joueur a lui-même remise à plus tard peut revenir, un an après.
+    const canReturn = (id: string) =>
+      GAME_DATA.events
+        .find((event) => event.id === id)!
+        .choices.some(({ outcomes }) =>
+          outcomes.some(({ followUps = [] }) => followUps.some(({ eventId }) => eventId === id)),
+        );
     for (const { cards } of lives) {
-      cards.slice(1).forEach(({ id }, index) => expect(id).not.toBe(cards[index].id));
+      cards.slice(1).forEach(({ id }, index) => {
+        if (!canReturn(id)) {
+          expect(id).not.toBe(cards[index].id);
+        }
+      });
     }
   });
 

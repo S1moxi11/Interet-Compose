@@ -42,6 +42,17 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'pea-too-young': 'Avant ses cinq ans, un retrait fermerait ton PEA.',
   'not-listed': 'Un PEA n’accepte que des titres cotés en bourse.',
   'too-soon': 'Il est encore trop tôt pour retenter ta chance.',
+  'home-too-small': 'Ce logement est trop petit pour ton foyer.',
+  'home-unavailable': 'Ce logement n’est pas pour toi en ce moment.',
+  'income-too-low':
+    'Dossier refusé\u00a0: il faut gagner au moins trois fois ce loyer, ou avoir une solide épargne.',
+  'car-required': 'Impossible de vivre ici sans voiture.',
+  abroad: 'Cela attendra ton retour de l’étranger.',
+  'already-owned': 'Tu l’as déjà.',
+  'not-owned': 'Tu n’en as pas.',
+  'sell-home-first': 'Vends d’abord ton logement actuel.',
+  'partner-required': 'Il faut vivre à deux pour acheter à deux.',
+  'appearance-locked': 'Tes traits ne changent plus une fois la partie commencée.',
 };
 
 /** Ce qu'une vente retire du prix : sans gain, il n'y a pas d'impôt. */

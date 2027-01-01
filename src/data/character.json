@@ -1,0 +1,213 @@
+{
+  "silhouettes": [
+    {
+      "id": "feminine",
+      "name": "Féminine"
+    },
+    {
+      "id": "masculine",
+      "name": "Masculine"
+    },
+    {
+      "id": "neutral",
+      "name": "Neutre"
+    }
+  ],
+  "skins": [
+    {
+      "id": "porcelain",
+      "name": "Porcelaine",
+      "colors": ["#F2D9CA", "#D9B5A2", "#B97868"]
+    },
+    {
+      "id": "light",
+      "name": "Claire",
+      "colors": ["#EAC6AB", "#CC9E82", "#AD6A58"]
+    },
+    {
+      "id": "golden",
+      "name": "Dorée",
+      "colors": ["#DDB088", "#B98A62", "#99573F"]
+    },
+    {
+      "id": "olive",
+      "name": "Olive",
+      "colors": ["#C99C70", "#A27850", "#844A34"]
+    },
+    {
+      "id": "tan",
+      "name": "Hâlée",
+      "colors": ["#AE7C52", "#875B39", "#6E3628"]
+    },
+    {
+      "id": "brown",
+      "name": "Brune",
+      "colors": ["#8A5C3D", "#674229", "#4E241C"]
+    },
+    {
+      "id": "deep",
+      "name": "Ébène",
+      "colors": ["#5F3E2B", "#432A1C", "#321512"]
+    }
+  ],
+  "hairStyles": [
+    {
+      "id": "short",
+      "name": "Court"
+    },
+    {
+      "id": "side-part",
+      "name": "Raie de côté"
+    },
+    {
+      "id": "swept",
+      "name": "Mèche haute"
+    },
+    {
+      "id": "curly",
+      "name": "Bouclé"
+    },
+    {
+      "id": "afro",
+      "name": "Afro"
+    },
+    {
+      "id": "buzz",
+      "name": "Rasé"
+    },
+    {
+      "id": "bald",
+      "name": "Crâne nu"
+    },
+    {
+      "id": "bob",
+      "name": "Carré"
+    },
+    {
+      "id": "long",
+      "name": "Long"
+    },
+    {
+      "id": "wavy",
+      "name": "Ondulé"
+    },
+    {
+      "id": "bun",
+      "name": "Chignon"
+    },
+    {
+      "id": "braids",
+      "name": "Tresses"
+    },
+    {
+      "id": "headscarf",
+      "name": "Foulard",
+      "colors": ["#66738A", "#8794AA"]
+    }
+  ],
+  "hairColors": [
+    {
+      "id": "black",
+      "name": "Noir",
+      "colors": ["#1D1B1E", "#37343A"]
+    },
+    {
+      "id": "brown",
+      "name": "Brun",
+      "colors": ["#3B2A22", "#57402F"]
+    },
+    {
+      "id": "chestnut",
+      "name": "Châtain",
+      "colors": ["#694632", "#87604A"]
+    },
+    {
+      "id": "auburn",
+      "name": "Roux",
+      "colors": ["#94482B", "#B4633F"]
+    },
+    {
+      "id": "blond",
+      "name": "Blond",
+      "colors": ["#C4A067", "#DBBE89"]
+    },
+    {
+      "id": "platinum",
+      "name": "Blond clair",
+      "colors": ["#DFCBA4", "#EFE1C4"]
+    },
+    {
+      "id": "grey",
+      "name": "Gris",
+      "colors": ["#8E8E94", "#ABABB1"]
+    }
+  ],
+  "eyeColors": [
+    {
+      "id": "brown",
+      "name": "Bruns",
+      "colors": ["#4A3024"]
+    },
+    {
+      "id": "hazel",
+      "name": "Noisette",
+      "colors": ["#7C5C35"]
+    },
+    {
+      "id": "green",
+      "name": "Verts",
+      "colors": ["#4E7A60"]
+    },
+    {
+      "id": "blue",
+      "name": "Bleus",
+      "colors": ["#4A7090"]
+    },
+    {
+      "id": "grey",
+      "name": "Gris",
+      "colors": ["#6F7982"]
+    }
+  ],
+  "beards": [
+    {
+      "id": "none",
+      "name": "Aucune"
+    },
+    {
+      "id": "stubble",
+      "name": "De trois jours"
+    },
+    {
+      "id": "short",
+      "name": "Courte"
+    },
+    {
+      "id": "full",
+      "name": "Fournie"
+    },
+    {
+      "id": "moustache",
+      "name": "Moustache"
+    }
+  ],
+  "glasses": [
+    {
+      "id": "none",
+      "name": "Aucune"
+    },
+    {
+      "id": "round",
+      "name": "Rondes"
+    },
+    {
+      "id": "square",
+      "name": "Carrées"
+    },
+    {
+      "id": "thin",
+      "name": "Fines"
+    }
+  ],
+  "greying": { "fromAge": 42, "toAge": 72, "color": "#C9C9CE" }
+}

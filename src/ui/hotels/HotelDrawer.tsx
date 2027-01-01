@@ -10,6 +10,7 @@ import type { GameState, Hotel, HotelGroup } from '../../types';
 import { Dialog } from '../components/Dialog';
 import { MonthBars } from '../components/MonthBars';
 import { PillTabs } from '../components/PillTabs';
+import { Render } from '../components/Render';
 import { SignedValue } from '../components/SignedValue';
 import {
   formatRating,
@@ -17,6 +18,7 @@ import {
   formatSignedShortEuros,
   formatWholePercent,
 } from '../format';
+import { getHotelRender } from '../renders';
 import { HotelFinancePanel } from './HotelFinancePanel';
 import { describePlace, describeStatus, getStyleName } from './hotelText';
 import { Laurels } from './Laurels';
@@ -58,6 +60,11 @@ export function HotelDrawer({ game, group, hotel, context, onClose }: HotelDrawe
         <Laurels count={hotel.laurels} />
       </p>
       {status && <p className="mt-2 text-sm font-medium">{status}</p>}
+      {/* Un hôtel en construction n'est encore qu'un projet. */}
+      <Render
+        name={getHotelRender(hotel.stars)}
+        className={`mt-5 ${isUnopened ? 'opacity-40' : ''}`}
+      />
       {!isUnopened && <KeyFigures hotel={hotel} context={context} month={game.month} />}
       <PillTabs
         label="Sujet"

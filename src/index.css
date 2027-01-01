@@ -20,6 +20,12 @@
   --color-loss: #ff5a4f;
   --color-loss-soft: #2b1715;
 
+  /* Gris des objets dessinés dans les scènes, de la lumière à l'ombre. */
+  --color-prop-light: color-mix(in oklab, var(--color-ink) 90%, var(--color-canvas));
+  --color-prop: color-mix(in oklab, var(--color-ink-soft) 88%, var(--color-ink));
+  --color-prop-shade: color-mix(in oklab, var(--color-ink-soft) 62%, var(--color-canvas));
+  --color-prop-dark: #29292d;
+
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --animate-rise: rise 380ms var(--ease-soft) backwards;
@@ -29,6 +35,33 @@
   --animate-fade: fade 280ms ease-out backwards;
   --animate-reveal: reveal 900ms var(--ease-soft) backwards;
   --animate-halo: halo 900ms ease-out both;
+
+  /* Boucles du personnage et des scènes : toujours avec `motion-safe:`, jamais seules. */
+  --animate-blink: blink 5.2s linear infinite;
+  --animate-breathe: breathe 4.6s ease-in-out infinite;
+  --animate-sway: sway 4.6s ease-in-out infinite;
+  --animate-hover: hover 3.4s ease-in-out infinite alternate;
+  --animate-swing: swing 2.8s ease-in-out infinite alternate;
+  --animate-shiver: shiver 2.8s linear infinite;
+  --animate-rumble: rumble 280ms linear infinite;
+  --animate-glow: glow 2.4s ease-in-out infinite alternate;
+  --animate-flicker: flicker 1.6s ease-in-out infinite;
+  --animate-beat: beat 1.9s ease-in-out infinite;
+  --animate-drip: drip 2.2s ease-in infinite;
+  --animate-steam: steam 3.4s ease-out infinite;
+  --animate-turn: turn 14s linear infinite;
+  --animate-rain: rain 900ms linear infinite;
+  --animate-snow: snow 11s linear infinite;
+  --animate-drive: drive 1.6s linear infinite;
+  --animate-drift: drift 15s ease-in-out infinite alternate;
+
+  /* Mises en place d'une scène, jouées une fois. */
+  --animate-enter: enter 560ms var(--ease-soft) 60ms backwards;
+  --animate-place: place 520ms var(--ease-soft) 200ms backwards;
+  --animate-draw: draw 1300ms var(--ease-soft) 480ms backwards;
+  --animate-grow: grow 900ms var(--ease-soft) 340ms backwards;
+  --animate-emerge: emerge 900ms var(--ease-soft) 620ms backwards;
+  --animate-unfold: unfold 420ms var(--ease-soft) 340ms backwards;
 
   @keyframes rise {
     from {
@@ -64,6 +97,179 @@
     }
     to {
       clip-path: inset(0);
+    }
+  }
+  @keyframes blink {
+    0%,
+    94%,
+    100% {
+      scale: 1;
+    }
+    97% {
+      scale: 1 0.08;
+    }
+  }
+  @keyframes breathe {
+    50% {
+      translate: 0 0.7px;
+    }
+  }
+  @keyframes sway {
+    50% {
+      translate: 0 1.6px;
+    }
+  }
+  @keyframes hover {
+    to {
+      translate: 0 -3px;
+    }
+  }
+  @keyframes swing {
+    from {
+      rotate: -5deg;
+    }
+    to {
+      rotate: 5deg;
+    }
+  }
+  /* Une secousse, puis un long repos : téléphone, frigo, cloche. */
+  @keyframes shiver {
+    0%,
+    72%,
+    100% {
+      rotate: 0deg;
+    }
+    76%,
+    84%,
+    92% {
+      rotate: -2.5deg;
+    }
+    80%,
+    88%,
+    96% {
+      rotate: 2.5deg;
+    }
+  }
+  @keyframes rumble {
+    50% {
+      translate: 0 0.7px;
+    }
+  }
+  @keyframes glow {
+    to {
+      opacity: 0.35;
+    }
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      scale: 1;
+    }
+    30% {
+      scale: 0.9 1.1;
+    }
+    60% {
+      scale: 1.05 0.92;
+    }
+  }
+  @keyframes beat {
+    0%,
+    40%,
+    100% {
+      scale: 1;
+    }
+    12%,
+    28% {
+      scale: 1.08;
+    }
+    20% {
+      scale: 1.02;
+    }
+  }
+  @keyframes drip {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    85% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      translate: 0 var(--fall, 44px);
+    }
+  }
+  @keyframes steam {
+    from {
+      opacity: 0;
+      translate: 0 5px;
+    }
+    40% {
+      opacity: 0.7;
+    }
+    to {
+      opacity: 0;
+      translate: 0 -9px;
+    }
+  }
+  @keyframes turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes rain {
+    to {
+      translate: -9px 36px;
+    }
+  }
+  @keyframes snow {
+    to {
+      translate: -8px 78px;
+    }
+  }
+  @keyframes drive {
+    to {
+      stroke-dashoffset: -48;
+    }
+  }
+  @keyframes drift {
+    to {
+      translate: 14px 0;
+    }
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      translate: 0 12%;
+    }
+  }
+  @keyframes place {
+    from {
+      opacity: 0;
+      translate: 0 6%;
+      scale: 0.86;
+    }
+  }
+  /* Trace une ligne. Elle a besoin de `pathLength={1}` et de `strokeDasharray={1}`. */
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes grow {
+    from {
+      scale: 1 0;
+    }
+  }
+  /* Un papier sort de son enveloppe, de l'imprimante ou d'un tiroir. */
+  @keyframes emerge {
+    from {
+      translate: 0 var(--from, 26px);
+    }
+  }
+  @keyframes unfold {
+    from {
+      scale: 1 0;
     }
   }
   /* Onde autour du dernier point d'une courbe. */
@@ -121,6 +327,25 @@
   }
 }
 
+/* Rangée qui défile au doigt, sans barre : ses éléments coupés montrent qu'il y a une suite. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
+/* Pivot d'un morceau de dessin SVG : son propre cadre, et non celui de l'image entière. */
+@utility pivot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@utility pivot-top {
+  transform-box: fill-box;
+  transform-origin: top;
+}
+@utility pivot-bottom {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
@@ -151,6 +376,7 @@
     ::before,
     ::after,
     ::backdrop {
+      animation-delay: 0ms !important;
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }

@@ -9,16 +9,20 @@
     "monthlyIncome": 1050,
     "monthlyExpenses": 850,
     "morale": 65,
+    "homeId": "student-room",
+    "carId": null,
+    "outfitId": "grey-hoodie",
     "bonus": "Diplôme dans 2 ans : tes revenus font plus que doubler",
-    "malus": "Le diplôme met fin aux tarifs étudiants : +520 € de dépenses par mois",
+    "malus": "Le diplôme met fin à la chambre étudiante et aux petits tarifs : +520 € de dépenses par mois",
     "effects": [
       {
         "delayMonths": 24,
         "salaryRate": 1.05,
         "skillRate": 1.05,
-        "monthlyExpenses": 520,
+        "monthlyExpenses": 220,
         "morale": 10,
         "workStatus": "employee",
+        "life": { "home": { "id": "studio", "onlyFrom": "student-room" } },
         "memory": "Diplôme en poche, tu signes ton premier vrai contrat."
       }
     ]
@@ -33,6 +37,9 @@
     "monthlyIncome": 1800,
     "monthlyExpenses": 1220,
     "morale": 60,
+    "homeId": "studio",
+    "carId": null,
+    "outfitId": "linen-shirt",
     "bonus": "Revenus réguliers, que la banque compte en entier pour un crédit",
     "malus": "Un prêt étudiant à finir : 80 € par mois pendant 3 ans",
     "effects": [{ "durationMonths": 36, "monthlyExpenses": 80 }]
@@ -47,6 +54,9 @@
     "monthlyIncome": 2300,
     "monthlyExpenses": 1550,
     "morale": 60,
+    "homeId": "apartment",
+    "carId": "city",
+    "outfitId": "overshirt",
     "bonus": "12 000 € d’économies pour démarrer",
     "malus": "Revenus en dents de scie, dont la banque ne compte que 70 %",
     "effects": []

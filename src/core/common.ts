@@ -101,3 +101,12 @@ export const nameHotel = (text: string, [hotel]: { name: string }[]): string =>
         return preposition === 'À' ? `${words[0].toUpperCase()}${words.slice(1)}` : words;
       })
     : text;
+
+/** Remplace {partner} et {child} par leurs prénoms, quand on les connaît. */
+export const namePeople = (
+  text: string,
+  { partner, child }: { partner?: string | null; child?: string | null },
+): string =>
+  text.replace(/\{(partner|child)\}/g, (token, person) =>
+    (person === 'partner' ? partner : child) ?? token,
+  );

@@ -1,11 +1,15 @@
 import assetsJson from '../data/assets.json';
 import careersJson from '../data/careers.json';
+import characterJson from '../data/character.json';
 import eventsJson from '../data/events.json';
 import goalsJson from '../data/goals.json';
 import hotelEventsJson from '../data/hotelEvents.json';
 import hotelsJson from '../data/hotels.json';
+import privateLifeJson from '../data/privateLife.json';
 import profilesJson from '../data/profiles.json';
 import retirementRules from '../data/retirement.json';
+import scenesJson from '../data/scenes.json';
+import wardrobeJson from '../data/wardrobe.json';
 import type {
   AssetDefinition,
   CareerData,
@@ -14,7 +18,10 @@ import type {
   LifeEvent,
   LifeGoal,
   MarketAsset,
+  PrivateLifeData,
+  SceneData,
   StartingProfile,
+  WardrobeData,
 } from '../types';
 
 /** Contenu officiel du jeu. Les tests peuvent passer leurs propres données aux fonctions. */
@@ -27,6 +34,10 @@ export const GAME_DATA: GameData = {
   retirement: retirementRules,
   // Le JSON décrit des listes là où les types attendent des paires (« roomRange »).
   hotels: hotelsJson as unknown as HotelData,
+  privateLife: privateLifeJson as PrivateLifeData,
+  character: characterJson,
+  wardrobe: wardrobeJson as WardrobeData,
+  scenes: scenesJson as SceneData,
 };
 
 export type AssetOfKind<K extends AssetDefinition['kind']> = Extract<AssetDefinition, { kind: K }>;
@@ -55,7 +66,7 @@ export function requireAsset<K extends AssetDefinition['kind']>(
 }
 
 /** Actif dont il n'existe qu'un modèle dans le jeu. */
-export function requireOnlyAsset<K extends 'checking' | 'pea' | 'hotelGroup'>(
+export function requireOnlyAsset<K extends 'checking' | 'pea' | 'home' | 'hotelGroup'>(
   data: GameData,
   kind: K,
 ): AssetOfKind<K> {

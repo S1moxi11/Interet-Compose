@@ -35,10 +35,17 @@ export const getCategoryName = (stars: HotelStars): string =>
 export const getDestinationName = (destinationId: string): string =>
   GAME_DATA.hotels.destinations.find(({ id }) => id === destinationId)?.name ?? '';
 
+const getHomeName = (homeId: string): string =>
+  GAME_DATA.privateLife.homes.find(({ id }) => id === homeId)?.name ?? '';
+
+const getCarName = (carId: string): string =>
+  GAME_DATA.privateLife.cars.find(({ id }) => id === carId)?.name ?? '';
+
 /** Moments qui arrivent d'eux-mêmes à la fin d'un mois, sans décision du joueur. */
 export const isNews = (entry: JournalEntry): boolean => {
   switch (entry.kind) {
     case 'consequence':
+    case 'birth':
     case 'level-up':
     case 'goal-reached':
     case 'pea-matured':
@@ -109,10 +116,28 @@ export function describeEntry(entry: JournalEntry, player: Player | null): Journ
         detail: 'Ton entreprise devient ton métier.',
         tone: 'neutral',
       };
+    case 'birth':
+      return {
+        title: `Bienvenue à ${entry.child}`,
+        detail: 'Ton foyer compte une personne de plus.',
+        tone: 'good',
+      };
+    case 'moved':
+      return { title: 'Tu changes de logement', detail: `${getHomeName(entry.homeId)}.`, tone: 'neutral' };
+    case 'car':
+      return {
+        title: entry.isLeased ? 'Tu loues une voiture' : 'Tu achètes une voiture',
+        detail: `${getCarName(entry.carId)}.`,
+        tone: 'neutral',
+      };
     case 'retirement':
       return {
         title: 'Ton bilan de retraite',
-        detail: `${formatShortEuros(entry.netWorth)} de patrimoine. Un livret et un ETF en auraient donné ${formatShortEuros(entry.passiveNetWorth)}.`,
+        detail: `${formatShortEuros(entry.netWorth)} de patrimoine. ${
+          entry.passiveNetWorth < 0
+            ? 'Un livret et un ETF n’auraient pas suffi à payer ta vie.'
+            : `Un livret et un ETF en auraient donné ${formatShortEuros(entry.passiveNetWorth)}.`
+        }`,
         tone: entry.netWorth >= entry.passiveNetWorth ? 'good' : 'neutral',
       };
     case 'business-failed':
@@ -234,8 +259,9 @@ function describePurchase(entry: JournalEntry & { kind: 'purchase' }): JournalTe
   const amount = formatEuros(entry.amount);
   switch (asset?.kind) {
     case 'realEstate':
+    case 'home':
       return {
-        title: 'Tu achètes un logement',
+        title: asset.kind === 'home' ? 'Tu achètes ton logement' : 'Tu achètes un logement',
         detail:
           entry.borrowed > 0
             ? `${asset.name}, ${amount} dont ${formatEuros(entry.borrowed)} à crédit.`
@@ -258,6 +284,8 @@ function describeSale(assetId: string): string {
   switch (asset?.kind) {
     case 'realEstate':
       return 'Tu vends un logement';
+    case 'home':
+      return 'Tu vends ton logement';
     case 'business':
       return 'Tu vends ton entreprise';
     default:

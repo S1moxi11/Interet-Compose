@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameState, Player } from '../src/types';
+import type { GameState, NewPlayer } from '../src/types';
+import { PLAYER as TEST_PLAYER } from './fixtures';
 
-const PLAYER: Player = {
-  firstName: 'Camille',
-  avatarId: 'leaf',
-  profileId: 'freelance',
-  goalId: 'freedom',
-};
+const PLAYER: NewPlayer = { ...TEST_PLAYER, profileId: 'freelance', goalId: 'freedom' };
+/** Le même, tel que la partie le garde : ses traits sont ceux du personnage. */
+const { appearance: APPEARANCE, ...IDENTITY } = PLAYER;
 
 /** localStorage en mémoire : les tests tournent sans navigateur. */
 function createMemoryStorage(): Storage {
@@ -240,6 +238,56 @@ const LONG_GAME = startLongGame({
   passive: { savings: 15_000, security: { units: 0, costBasis: 0 } },
 });
 
+/**
+ * Ce que la version 8 ajoute : une vie privée, supposée d'après le profil et les souvenirs, et un
+ * personnage que le joueur dessinera lui-même. Le loyer sort des dépenses du quotidien.
+ */
+const startPrivateLife = (
+  { homeId, car, outfitId }: { homeId: string; car: object | null; outfitId: string },
+  dailyExpenses: number,
+) => ({
+  baseExpenses: expect.closeTo(dailyExpenses, 6),
+  privateLife: {
+    love: 'single',
+    loveSince: 0,
+    partner: null,
+    pastPartners: [],
+    children: [],
+    expectedBirth: null,
+    home: { homeId, sinceMonth: 0, purchase: null },
+    car,
+    dogSince: null,
+    lifestyleId: 'balanced',
+    father: 'well',
+    abroadUntil: null,
+    moveHistory: {},
+  },
+  character: {
+    appearance: null,
+    ownedItemIds: [outfitId],
+    worn: { outfit: outfitId, coat: null, watch: null, accessory: null },
+  },
+  pendingEventChild: null,
+});
+
+/** Sans personnage : le studio d'une personne seule, dont le loyer valait déjà 540 € × 1,05. */
+const QUIET_LIFE = startPrivateLife(
+  { homeId: 'studio', car: null, outfitId: 'linen-shirt' },
+  1_365 - 540 * 1.05,
+);
+/** En freelance : l'appartement et la citadine du profil, à 800 et 150 € par mois. */
+const FREELANCE_LIFE = {
+  ...startPrivateLife(
+    {
+      homeId: 'apartment',
+      car: { carId: 'city', sinceMonth: -60, price: 9_500, lease: null },
+      outfitId: 'overshirt',
+    },
+    1_365 - 950 * 1.05,
+  ),
+  player: { firstName: 'Camille', profileId: 'freelance', goalId: 'real-estate' },
+};
+
 beforeEach(() => {
   vi.stubGlobal('localStorage', createMemoryStorage());
 });
@@ -275,9 +323,11 @@ describe('gameStore', () => {
 
   it('commence une partie avec le personnage choisi et la sauvegarde', async () => {
     const { getGame, readSave } = await openNewGame();
-    expect(getGame()).toMatchObject({ player: PLAYER, month: 0, cash: 12_000, startAge: 34 });
+    expect(getGame()).toMatchObject({ month: 0, cash: 12_000, startAge: 34 });
+    expect(getGame().player).toEqual(IDENTITY);
+    expect(getGame().character.appearance).toEqual(APPEARANCE);
     expect(readSave()).toEqual(getGame());
-    expect((await openGame()).getGame().player).toEqual(PLAYER);
+    expect((await openGame()).getGame().player).toEqual(IDENTITY);
   });
 
   it('recommence une partie neuve et remplace la sauvegarde', async () => {
@@ -303,7 +353,11 @@ describe('gameStore', () => {
     store.setState({ game: { ...getGame(), pendingEventId: 'miracle-investment' } });
     expect(store.getState().nextMonth()).toBe('event-pending');
     expect(store.getState().chooseOption('check')).toBeNull();
-    expect(store.getState().resolvedEvent?.title).toBe('Le placement miracle');
+    const { resolvedEvent } = store.getState();
+    expect(resolvedEvent?.title).toBe('Le placement miracle');
+    // La même scène se rejoue, avec un autre visage : elle a besoin de la partie d'avant.
+    expect(resolvedEvent?.scene).toEqual({ decor: 'cloud', prop: 'phone-chart' });
+    expect(resolvedEvent?.before.pendingEventId).toBe('miracle-investment');
     expect(getGame().pendingEventId).toBeNull();
     store.getState().dismissResolvedEvent();
     expect(store.getState().resolvedEvent).toBeNull();
@@ -319,6 +373,7 @@ describe('gameStore', () => {
     expect(store.getState().pursueCareer('raise-rates')).toBeNull();
     const { resolvedEvent } = store.getState();
     expect(resolvedEvent?.title).toBe('Augmenter tes tarifs');
+    expect(resolvedEvent?.scene.prop).toBe('price-tag');
     expect(resolvedEvent?.outcome.text).not.toBe('');
     expect(getGame().careerHistory).toEqual({ 'raise-rates': 6 });
     expect(readSave()).toEqual(getGame());
@@ -384,13 +439,14 @@ describe('hôtels dans la sauvegarde', () => {
     });
     expect(store.getState().chooseOption('replace')).toBeNull();
     const { resolvedEvent } = store.getState();
-    expect(resolvedEvent?.nightValue).toBeGreaterThan(0);
+    expect(resolvedEvent?.before.pendingEventHotelIds).toEqual([hotel.id]);
     expect(JSON.stringify(resolvedEvent)).not.toContain('{hotel}');
     expect(getGame().pendingEventHotelIds).toEqual([]);
   });
 
   it('écarte une sauvegarde dont un hôtel n’existe plus dans le jeu', async () => {
     const { getGame, SAVE_KEY, buyCheapest } = await openHotelGame();
+    const { SAVE_VERSION } = await import('../src/store/saves');
     buyCheapest();
     const game = getGame();
     const withHotel = (change: object) => ({
@@ -409,7 +465,7 @@ describe('hôtels dans la sauvegarde', () => {
     ] as const) {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ state: { game: withHotel(change) }, version: 7 }),
+        JSON.stringify({ state: { game: withHotel(change) }, version: SAVE_VERSION }),
       );
       expect((await openGame()).store.getState().game !== null, JSON.stringify(change)).toBe(
         isUsable,
@@ -450,6 +506,7 @@ describe('export et import', () => {
       parseSave(JSON.stringify({ state: { game }, version }));
     expect(read(VERSION_3_GAME, 3)).toMatchObject({ ok: true, game: { month: 30, pea: null } });
     expect(read(VERSION_6_GAME, 6)).toMatchObject({ ok: true, game: { capitalLosses: [] } });
+    expect(read(VERSION_6_GAME, 6)).toMatchObject({ ok: true, game: FREELANCE_LIFE });
   });
 
   it('explique pourquoi un fichier est refusé', async () => {
@@ -469,6 +526,19 @@ describe('export et import', () => {
     expect(read({ modifiers: 'aucun' })).toBe('damaged-save');
     expect(read({ savings: { 'regulated-savings': 'beaucoup' } })).toBe('damaged-save');
     expect(read({ pendingEventId: 'unknown-event' })).toBe('damaged-save');
+    const { privateLife, character } = game;
+    const withLife = (changes: object) => read({ privateLife: { ...privateLife, ...changes } });
+    expect(withLife({})).toBeNull();
+    expect(withLife({ home: { ...privateLife.home, homeId: 'castle' } })).toBe('damaged-save');
+    expect(withLife({ car: { ...privateLife.car, carId: 'tractor' } })).toBe('damaged-save');
+    expect(withLife({ love: 'complicated' })).toBe('damaged-save');
+    expect(withLife({ lifestyleId: 'royal' })).toBe('damaged-save');
+    expect(withLife({ children: null })).toBe('damaged-save');
+    const withCharacter = (changes: object) => read({ character: { ...character, ...changes } });
+    expect(withCharacter({ appearance: null })).toBeNull();
+    expect(withCharacter({ appearance: { ...APPEARANCE, skinId: 'blue' } })).toBe('damaged-save');
+    expect(withCharacter({ ownedItemIds: ['armour'] })).toBe('damaged-save');
+    expect(withCharacter({ worn: { ...character.worn, outfit: null } })).toBe('damaged-save');
   });
 
   it('accepte une partie qui attend une réponse, ou déjà perdue', async () => {
@@ -481,6 +551,38 @@ describe('export et import', () => {
 });
 
 describe('anciennes sauvegardes', () => {
+  it('garde une copie de l’original avant de le convertir, une seule fois', async () => {
+    storeSave(VERSION_6_GAME, 6);
+    const original = localStorage.getItem('interet-compose-save');
+    const { getGame, SAVE_KEY } = await openGame();
+    expect(getGame().month).toBe(VERSION_6_GAME.month);
+    expect(localStorage.getItem(`${SAVE_KEY}-v6`)).toBe(original);
+    // Une partie à jour, ou l'absence de partie, ne laisse aucune copie.
+    await openGame();
+    expect(localStorage.length).toBe(2);
+    storeSave(null, 7);
+    await openGame();
+    expect(localStorage.length).toBe(2);
+  });
+
+  it('ne perd pas une partie impossible à reprendre, même quand une autre la remplace', async () => {
+    for (const [game, version] of [
+      // Une version du jeu que celle-ci ne connaît pas encore, puis une partie abîmée.
+      [VERSION_6_GAME, 99],
+      [{ ...VERSION_6_GAME, hotelGroup: { hotels: null } }, 6],
+      [{ ...VERSION_6_GAME, cash: null }, 5],
+    ] as const) {
+      localStorage.clear();
+      storeSave(game, version);
+      const original = localStorage.getItem('interet-compose-save');
+      const { store, readSave, SAVE_KEY } = await openGame();
+      expect(store.getState().game, `version ${version}`).toBeNull();
+      store.getState().startGame(PLAYER);
+      expect(readSave().month).toBe(0);
+      expect(localStorage.getItem(`${SAVE_KEY}-v${version}`)).toBe(original);
+    }
+  });
+
   it('reprend une partie de la version 6 : comptes, marché du travail et entreprise', async () => {
     storeSave(VERSION_6_GAME, 6);
     const { getGame } = await openGame();
@@ -498,6 +600,7 @@ describe('anciennes sauvegardes', () => {
         temporary,
       ],
       businesses: [{ ...VERSION_6_GAME.businesses[0], commitment: 'side' }],
+      ...FREELANCE_LIFE,
     });
 
     // Le témoin part avec tout ce que possède le joueur, et chaque bien compte à sa valeur du jour.
@@ -533,6 +636,7 @@ describe('anciennes sauvegardes', () => {
     const [hotel, unencumbered] = hotelGroup.hotels;
     expect(getGame()).toMatchObject({
       ...VERSION_5_GAME,
+      ...FREELANCE_LIFE,
       hotelGroup: {
         ...hotelGroup,
         marketRate: 0.03,
@@ -569,7 +673,12 @@ describe('anciennes sauvegardes', () => {
   it('reprend une partie de la version 4 telle quelle, sans hôtel', async () => {
     storeSave(VERSION_4_GAME, 4);
     const { getGame } = await openGame();
-    expect(getGame()).toEqual({ ...VERSION_4_GAME, ...WITHOUT_HOTELS, ...LONG_GAME });
+    expect(getGame()).toEqual({
+      ...VERSION_4_GAME,
+      ...WITHOUT_HOTELS,
+      ...LONG_GAME,
+      ...FREELANCE_LIFE,
+    });
     // La même conversion donne toujours le même hasard : recharger la page n'y change rien.
     const { hotels } = getGame().randomStates;
     storeSave(VERSION_4_GAME, 4);
@@ -585,6 +694,7 @@ describe('anciennes sauvegardes', () => {
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
       ...LONG_GAME,
+      ...QUIET_LIFE,
     });
   });
 
@@ -597,6 +707,7 @@ describe('anciennes sauvegardes', () => {
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
       ...LONG_GAME,
+      ...QUIET_LIFE,
     });
   });
 
@@ -615,6 +726,7 @@ describe('anciennes sauvegardes', () => {
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
       ...LONG_GAME,
+      ...QUIET_LIFE,
     });
   });
 
@@ -637,14 +749,18 @@ describe('anciennes sauvegardes', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 7 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 7 })],
+    ['vide', JSON.stringify({ state: {}, version: 8 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 8 })],
     ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une version future', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 99 })],
     ['de version 4 sans journal', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 4 })],
     ['de version 5 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 5 })],
     ['de version 6 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 6 })],
     ['de version 7 sans comptes', JSON.stringify({ state: { game: VERSION_6_GAME }, version: 7 })],
+    [
+      'de version 8 sans vie privée',
+      JSON.stringify({ state: { game: { ...VERSION_6_GAME, ...LONG_GAME } }, version: 8 }),
+    ],
     [
       'au profil disparu',
       JSON.stringify({
