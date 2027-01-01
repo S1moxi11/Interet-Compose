@@ -1,9 +1,10 @@
 import type { GameData, GameState, Ledger, PassivePortfolio } from '../types';
+import { sum } from './common';
 import { calculateMonthlyTax, compoundFutureValue } from './finance';
 import { requireAsset, requireOnlyAsset } from './gameData';
 import { getMonthlyExpenses, getSecurityProceeds } from './wealth';
 
-// Comptes de toute la partie, en euros du premier mois : ils nourrissent le bilan de retraite.
+// Comptes de toute la partie : ils nourrissent la courbe du patrimoine et le bilan de retraite.
 
 /**
  * Ouvre les comptes. Dans une partie déjà commencée, tout ce que possède le joueur (`assetValues`)
@@ -18,6 +19,7 @@ export const createLedger = (
   flows: Object.fromEntries(
     Object.entries(assetValues).map(([assetId, value]) => [assetId, 0 - value / priceLevel]),
   ),
+  invested: sum(Object.values(assetValues)),
   workIncome: 0,
   taxes: 0,
   fees: 0,
@@ -41,6 +43,7 @@ export function recordFlow(
         ...ledger.flows,
         [assetId]: (ledger.flows[assetId] ?? 0) + received / market.priceLevel,
       },
+      invested: ledger.invested - received,
       fees: ledger.fees + fees / market.priceLevel,
       taxes: ledger.taxes + taxes / market.priceLevel,
     },
@@ -148,6 +151,7 @@ export function recordMonth(
   return {
     ...ledger,
     flows,
+    invested: ledger.invested + overdraftFees - sum(Object.values(assetFlows)),
     workIncome: ledger.workIncome + salary / market.priceLevel,
     taxes: ledger.taxes + taxes / market.priceLevel,
     fees: ledger.fees + overdraftFees / market.priceLevel,

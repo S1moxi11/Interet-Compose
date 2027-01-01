@@ -3,10 +3,14 @@ import {
   buildChart,
   getChange,
   getChartRanges,
+  getGrowth,
   keepLastMonths,
+  splitGrowth,
+  type ChartGeometry,
   type ChartPoint,
 } from '../chart';
-import { formatShortDate, formatSignedPercent } from '../format';
+import { formatGameDate, formatShortDate, formatSignedPercent } from '../format';
+import { Label, type Term } from './Explain';
 import { PillTabs } from './PillTabs';
 import { SignedValue } from './SignedValue';
 
@@ -60,7 +64,10 @@ interface HistoryChartProps {
   heightClass?: string;
 }
 
-/** Courbe mensuelle avec sa variation et un choix de durée. */
+/**
+ * Courbe mensuelle avec sa variation et un choix de durée. Quand ses points distinguent l'épargne du
+ * joueur, elle montre aussi ce que son argent a gagné.
+ */
 export function HistoryChart({ points, ...props }: HistoryChartProps) {
   const [months, setMonths] = useState(Infinity);
   const ranges = getChartRanges(points.length);
@@ -101,9 +108,15 @@ function LineChart({
   const { index, isPointed, handlers } = useChartPointer(points.length - 1);
   const first = points[0];
   const last = points[points.length - 1];
-  const { positions, linePath, areaPath } = buildChart(points.map(({ value }) => value));
+  const values = points.map(({ value }) => value);
+  const growth = splitGrowth(points);
+  const scale = growth ? [...values, ...growth.savedValues] : values;
+  const { positions, linePath, areaPath, abovePath } = buildChart(values, scale);
   const shown = points[index];
   const change = getChange(first.value, shown.value);
+  // Un patrimoine grossit aussi de ce que le joueur y ajoute : son pourcentage ne dirait rien.
+  const rate = last.saved === undefined ? change.rate : null;
+  const parts = growth ? describeGrowth(getGrowth(growth, points, index), formatChange) : [];
 
   return (
     <div>
@@ -111,7 +124,7 @@ function LineChart({
         <span className="font-medium">
           <SignedValue value={change.amount}>
             {formatChange(change.amount)}
-            {change.rate !== null && ` (${formatSignedPercent(change.rate)})`}
+            {rate !== null && ` (${formatSignedPercent(rate)})`}
           </SignedValue>
         </span>
         {isPointed && (
@@ -129,7 +142,10 @@ function LineChart({
         aria-valuemin={first.month}
         aria-valuemax={last.month}
         aria-valuenow={shown.month}
-        aria-valuetext={`${formatShortDate(shown.month)}, ${formatValue(shown.value)}`}
+        aria-valuetext={[
+          `${formatShortDate(shown.month)}, ${formatValue(shown.value)}`,
+          ...parts.map(({ label: part, value }) => `${part}\u00a0: ${value}`),
+        ].join('. ')}
         {...handlers}
         className={`relative mt-3 cursor-crosshair touch-pan-y rounded-lg ${heightClass} ${getTrendColor(last.value - first.value)}`}
       >
@@ -145,7 +161,15 @@ function LineChart({
               <stop offset="1" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <path d={areaPath} fill={`url(#${gradientId})`} />
+          {growth ? (
+            <GrowthArea
+              areaPath={areaPath}
+              abovePath={abovePath}
+              saved={buildChart(growth.savedValues, scale, growth.start)}
+            />
+          ) : (
+            <path d={areaPath} fill={`url(#${gradientId})`} />
+          )}
           <path
             d={linePath}
             fill="none"
@@ -177,6 +201,91 @@ function LineChart({
         <span>{formatShortDate(first.month)}</span>
         <span>{formatShortDate(last.month)}</span>
       </p>
+      {growth && (
+        <div className="mt-3 text-sm tabular-nums">
+          {growth.start > 0 && (
+            <p className="mb-1 text-xs text-ink-soft">
+              Depuis {formatGameDate(points[growth.start].month)}
+            </p>
+          )}
+          <dl className="space-y-1">
+            {parts.map((part) => (
+              <LegendRow key={part.color} {...part} />
+            ))}
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Les deux raisons pour lesquelles un patrimoine bouge : l'épargne, et ce qu'elle rapporte. */
+function describeGrowth(
+  { saved, gained }: { saved: number; gained: number },
+  formatChange: (value: number) => string,
+): LegendRowProps[] {
+  const isLoss = gained < 0;
+  return [
+    {
+      color: 'bg-ink-soft',
+      label: saved < 0 ? 'Pris sur ton épargne' : 'Mis de côté',
+      value: formatChange(saved),
+    },
+    {
+      color: isLoss ? 'bg-loss' : 'bg-gain',
+      label: `${isLoss ? 'Perdu' : 'Gagné'} par tes placements`,
+      term: 'compound-interest',
+      value: formatChange(gained),
+    },
+  ];
+}
+
+/** Entre la ligne du patrimoine et celle de l'épargne : ce que l'argent a gagné, ou perdu. */
+function GrowthArea({
+  areaPath,
+  abovePath,
+  saved,
+}: Pick<ChartGeometry, 'areaPath' | 'abovePath'> & { saved: ChartGeometry }) {
+  const id = useId();
+  return (
+    <>
+      <clipPath id={`${id}-value`}>
+        <path d={areaPath} />
+      </clipPath>
+      <clipPath id={`${id}-saved`}>
+        <path d={saved.areaPath} />
+      </clipPath>
+      <path d={saved.abovePath} clipPath={`url(#${id}-value)`} className="fill-gain/25" />
+      <path d={abovePath} clipPath={`url(#${id}-saved)`} className="fill-loss/25" />
+      <path
+        d={saved.linePath}
+        fill="none"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+        className="stroke-ink-soft"
+      />
+    </>
+  );
+}
+
+interface LegendRowProps {
+  color: string;
+  label: string;
+  term?: Term;
+  value: string;
+}
+
+/** Ligne de légende : la couleur d'une courbe, son nom et sa valeur. */
+export function LegendRow({ color, label, term, value }: LegendRowProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <span aria-hidden="true" className={`h-0.5 w-3 rounded-full ${color}`} />
+      <dt className="flex-1 text-ink-soft">
+        <Label text={label} term={term} />
+      </dt>
+      <dd className="font-medium">{value}</dd>
     </div>
   );
 }

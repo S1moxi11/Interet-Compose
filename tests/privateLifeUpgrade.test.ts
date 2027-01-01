@@ -104,7 +104,7 @@ describe('parties de la version 7', () => {
         baseSalary: old.baseSalary,
         morale: old.morale,
         randomStates: old.randomStates,
-        ledger: old.ledger,
+        ledger: { ...old.ledger, invested: 0 },
         journal: old.journal,
       });
       expect(getNetWorth(game)).toBeCloseTo(8_000 + 9_000 + 16_000, 6);

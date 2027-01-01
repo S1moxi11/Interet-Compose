@@ -39,12 +39,7 @@ export function RetirementNotice({ game, report, onOpen }: ReportProps & { onOpe
     <Notice
       title={`${getAge(report.month, game.startAge)} ans, l’heure du bilan`}
       tone="neutral"
-      action={
-        // Un filet détache le bouton de cette carte, du même gris que lui.
-        <Button className="ring-1 ring-ink-soft/50 ring-inset" onClick={onOpen}>
-          Lire mon bilan
-        </Button>
-      }
+      action={<Button onClick={onOpen}>Lire mon bilan</Button>}
     >
       Ce que tes choix ont rapporté, ce qu’ils ont coûté, et ce qu’aurait donné une vie sans y
       penser. Ta partie continue ensuite comme avant.

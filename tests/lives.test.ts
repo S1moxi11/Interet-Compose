@@ -5,7 +5,6 @@ import { makeCareerMove } from '../src/core/career';
 import {
   advanceMonth,
   createInitialState,
-  depositToSavings,
   sellBusiness,
   startBusiness,
 } from '../src/core/engine';
@@ -30,6 +29,7 @@ import {
   wearItem,
 } from '../src/core/lifeActions';
 import { createRandom, type RandomGenerator } from '../src/core/market';
+import { depositToSavings } from '../src/core/savings';
 import type { EventOutcome, GameState, LifeEvent, WardrobeSlot } from '../src/types';
 import { EventModal, OutcomeModal } from '../src/ui/EventModal';
 import { EventScene } from '../src/ui/scenes/EventScene';

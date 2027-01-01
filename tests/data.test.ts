@@ -10,6 +10,7 @@ import { GAME_DATA } from '../src/core/gameData';
 import { areValidPolicies, PRICE_RANGE } from '../src/core/hotel';
 import { getPlayerMetrics } from '../src/core/wealth';
 import glossary from '../src/data/glossary.json';
+import wealth from '../src/data/wealth.json';
 import type { BusinessPlan, EventConditions, LifeEvent, WorkStatus } from '../src/types';
 import { formatEuros, formatPercent } from '../src/ui/format';
 import { expectCleanText, expectValidEffect, hasConsequence, ids, isRate } from './dataChecks';
@@ -468,9 +469,22 @@ describe('retirement.json', () => {
   });
 });
 
+describe('wealth.json', () => {
+  it('propose des réserves raisonnables, de la plus petite à la plus grande', () => {
+    const { reserveChoices, defaultReserve, idleMonths } = wealth.autoInvest;
+    expect(reserveChoices).toEqual([...new Set(reserveChoices)].sort((a, b) => a - b));
+    expect(reserveChoices[0]).toBeGreaterThan(0);
+    expect(reserveChoices).toContain(defaultReserve);
+    // Un argent n'est « dormant » que s'il dépasse la plus grande réserve possible.
+    expect(idleMonths).toBeGreaterThanOrEqual(Math.max(...reserveChoices));
+  });
+});
+
 describe('glossary.json', () => {
   it('explique chaque notion en deux phrases au plus', () => {
     expect(Object.keys(glossary)).toEqual([
+      'compound-interest',
+      'regular-investing',
       'inflation',
       'savings-cap',
       'flat-tax',

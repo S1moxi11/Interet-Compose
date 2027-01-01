@@ -12,11 +12,9 @@ import {
   advanceToNextNews,
   buyProperty,
   createInitialState,
-  depositToSavings,
   sellBusiness,
   sellProperty,
   startBusiness,
-  withdrawFromSavings,
 } from '../core/engine';
 import {
   chooseEventOption,
@@ -26,6 +24,7 @@ import {
 } from '../core/events';
 import { GAME_DATA } from '../core/gameData';
 import { makePrivateMove } from '../core/lifeActions';
+import { depositToSavings, withdrawFromSavings } from '../core/savings';
 import { buySecurity, sellSecurity } from '../core/securities';
 import type {
   ActionError,

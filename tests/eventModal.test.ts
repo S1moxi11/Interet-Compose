@@ -102,7 +102,7 @@ describe('fenêtre d’une carte', () => {
 });
 
 describe('fenêtre de l’issue', () => {
-  const PROJECTION = 'Projection sur dix ans';
+  const PROJECTION = 'Projection sur 10\u00a0ans';
 
   it('projette sur dix ans une dépense qui dure', () => {
     const saving = showOutcome({ monthlyExpenses: -35 });

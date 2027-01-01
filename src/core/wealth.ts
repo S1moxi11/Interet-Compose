@@ -103,9 +103,13 @@ export const getNetWorth = (
   data: GameData = GAME_DATA,
 ): number => state.cash + sum(Object.values(getAssetValues(state, data)));
 
+/** Ce que le joueur a mis de côté lui-même : le reste de son patrimoine, ses placements l'ont gagné. */
+export const getSavedMoney = ({ cash, ledger }: GameState): number => cash + ledger.invested;
+
 const takeSnapshot = (state: GameState, data: GameData): MonthlySnapshot => ({
   month: state.month,
   netWorth: getNetWorth(state, data),
+  saved: getSavedMoney(state),
   prices: state.market.prices,
 });
 
@@ -125,6 +129,10 @@ export function getMonthlyExpenses(
 ): number {
   return Math.max(0, sum(Object.values(getExpenseBreakdown(state, data, isRenting))));
 }
+
+/** Ce que coûte un mois de vie, mensualité du logement comprise : un propriétaire n'a plus de loyer. */
+export const getLivingCost = (state: GameState, data: GameData = GAME_DATA): number =>
+  getMonthlyExpenses(state, data) + getHomeLoanPayment(state);
 
 /**
  * Ce que laisse un mois ordinaire, sans événement ni surprise : revenus moyens, moins les dépenses,
@@ -157,8 +165,8 @@ export function getMonthlyBalance(state: GameState, data: GameData = GAME_DATA):
 
 export function getPlayerMetrics(state: GameState, data: GameData = GAME_DATA): PlayerMetrics {
   const netWorth = getNetWorth(state, data);
-  // Un propriétaire a une mensualité à la place du loyer. Au moins 1 €, pour ne jamais diviser par zéro.
-  const expenses = Math.max(1, getMonthlyExpenses(state, data) + getHomeLoanPayment(state));
+  // Au moins 1 €, pour ne jamais diviser par zéro.
+  const expenses = Math.max(1, getLivingCost(state, data));
   const hotels = state.hotelGroup ? getOpenedHotels(state.hotelGroup) : [];
   return {
     month: state.month,

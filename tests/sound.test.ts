@@ -29,6 +29,7 @@ const quietReport: MonthlyReport = {
   netCashFlow: 430,
   savingsInterest: 0,
   failedBusinesses: [],
+  autoInvested: null,
 };
 
 const game = (overrides: Partial<GameState> = {}): GameState => ({
@@ -80,7 +81,7 @@ describe('getSounds : passer un mois', () => {
     expect(getSounds(game(beyond), nextMonth({ cash: -950 }))).toEqual(['month']);
   });
 
-  it('salue un niveau, un objectif ou le bilan de retraite', () => {
+  it('salue un niveau, un objectif, une somme ronde ou le bilan de retraite', () => {
     const before = game({ journal: [] });
     const reach = (entry: JournalEntry) => getSounds(before, nextMonth({ journal: [entry] }));
     expect(reach({ month: 11, kind: 'level-up', level: 2 })).toEqual(['month', 'level']);
@@ -90,6 +91,12 @@ describe('getSounds : passer un mois', () => {
     ]);
     const retirement = { month: 11, kind: 'retirement', netWorth: 1, passiveNetWorth: 1 } as const;
     expect(reach(retirement)).toEqual(['month', 'level']);
+    const milestone = { amount: 10_000, previous: 0, months: 11, gained: 20, firstMonths: null };
+    expect(reach({ month: 11, kind: 'milestone', ...milestone })).toEqual(['month', 'level']);
+    expect(reach({ month: 11, kind: 'tipping-point', saved: 9_000, gained: 9_100 })).toEqual([
+      'month',
+      'level',
+    ]);
     expect(reach({ month: 11, kind: 'consequence', text: 'Une suite.' })).toEqual(['month']);
   });
 });

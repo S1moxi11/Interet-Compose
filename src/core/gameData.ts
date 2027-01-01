@@ -10,6 +10,7 @@ import profilesJson from '../data/profiles.json';
 import retirementRules from '../data/retirement.json';
 import scenesJson from '../data/scenes.json';
 import wardrobeJson from '../data/wardrobe.json';
+import wealthRules from '../data/wealth.json';
 import type {
   AssetDefinition,
   CareerData,
@@ -32,6 +33,7 @@ export const GAME_DATA: GameData = {
   goals: goalsJson as LifeGoal[],
   careers: careersJson as CareerData,
   retirement: retirementRules,
+  wealth: wealthRules,
   // Le JSON décrit des listes là où les types attendent des paires (« roomRange »).
   hotels: hotelsJson as unknown as HotelData,
   privateLife: privateLifeJson as PrivateLifeData,

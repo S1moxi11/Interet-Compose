@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState, NewPlayer } from '../src/types';
 import { PLAYER as TEST_PLAYER } from './fixtures';
+import VERSION_8_SAVE from './saves/version-8.json';
 
 const PLAYER: NewPlayer = { ...TEST_PLAYER, profileId: 'freelance', goalId: 'freedom' };
 /** Le même, tel que la partie le garde : ses traits sont ceux du personnage. */
@@ -220,8 +221,13 @@ const WITHOUT_HOTELS = {
   pendingEventHotelIds: [],
 };
 
-/** Ce que la version 7 ajoute : le salaire suit le marché, et les comptes partent d'aujourd'hui. */
+/**
+ * Ce que les versions 7 et 9 ajoutent : le salaire suit le marché, les comptes partent d'aujourd'hui,
+ * et aucun placement n'est automatique.
+ */
 const startLongGame = (ledger: object) => ({
+  autoInvest: null,
+  lastReport: { ...VERSION_3_GAME.lastReport, autoInvested: null },
   scheduledEvents: [],
   marketSalary: 1_900 / 1.05,
   careerHistory: {},
@@ -235,6 +241,7 @@ const startLongGame = (ledger: object) => ({
 const LONG_GAME = startLongGame({
   startMonth: 30,
   flows: { 'regulated-savings': -5_000 / 1.05, 'world-etf': -6_000 / 1.05 },
+  invested: expect.closeTo(11_000, 8),
   passive: { savings: 15_000, security: { units: 0, costBasis: 0 } },
 });
 
@@ -526,6 +533,10 @@ describe('export et import', () => {
     expect(read({ modifiers: 'aucun' })).toBe('damaged-save');
     expect(read({ savings: { 'regulated-savings': 'beaucoup' } })).toBe('damaged-save');
     expect(read({ pendingEventId: 'unknown-event' })).toBe('damaged-save');
+    const plan = { assetId: 'regulated-savings', isInPea: false, reserveMonths: 1 };
+    expect(read({ autoInvest: plan })).toBeNull();
+    expect(read({ autoInvest: { ...plan, assetId: 'moon-etf' } })).toBe('damaged-save');
+    expect(read({ autoInvest: { ...plan, reserveMonths: null } })).toBe('damaged-save');
     const { privateLife, character } = game;
     const withLife = (changes: object) => read({ privateLife: { ...privateLife, ...changes } });
     expect(withLife({})).toBeNull();
@@ -583,6 +594,41 @@ describe('anciennes sauvegardes', () => {
     }
   });
 
+  it('reprend une vraie partie de la version 8 sans rien y changer', async () => {
+    const original = JSON.stringify(VERSION_8_SAVE);
+    localStorage.setItem('interet-compose-save', original);
+    const { store, getGame, SAVE_KEY } = await openGame();
+    const { game: old } = VERSION_8_SAVE.state;
+    expect(getGame()).toEqual({
+      ...old,
+      autoInvest: null,
+      lastReport: { ...old.lastReport, autoInvested: null },
+      ledger: { ...old.ledger, invested: expect.any(Number) },
+    });
+    expect(localStorage.getItem(`${SAVE_KEY}-v8`)).toBe(original);
+
+    // Son épargne est celle de son bilan de retraite, sans l'inflation subie par le compte courant.
+    const { buildRetirementReport, getOwnSavings } = await import('../src/core/retirement');
+    const { getNetWorth, getSavedMoney } = await import('../src/core/wealth');
+    const saved = getSavedMoney(getGame());
+    const erosion = old.ledger.flows['checking-account'] * old.market.priceLevel;
+    expect(erosion).toBeLessThan(0);
+    expect(saved).toBeCloseTo(getOwnSavings(buildRetirementReport(getGame())) + erosion, 6);
+    expect(saved).toBeLessThan(getNetWorth(getGame()));
+
+    // Les mois d'avant ne connaissent pas cette épargne ; les suivants, si.
+    expect(getGame().pendingEventId).toBe('guarantee');
+    expect(store.getState().chooseOption('refuse')).toBeNull();
+    expect(store.getState().nextMonth()).toBeNull();
+    const { history, journal } = getGame();
+    expect(history.filter((month) => month.saved !== undefined)).toHaveLength(1);
+    expect(history.at(-1)!.saved).toBeDefined();
+    // Les 10 000 € étaient déjà passés : personne ne les fête après coup.
+    expect(journal.some((entry) => entry.kind === 'milestone' && entry.amount === 10_000)).toBe(
+      false,
+    );
+  });
+
   it('reprend une partie de la version 6 : comptes, marché du travail et entreprise', async () => {
     storeSave(VERSION_6_GAME, 6);
     const { getGame } = await openGame();
@@ -592,6 +638,7 @@ describe('anciennes sauvegardes', () => {
       ...startLongGame({
         startMonth: 148,
         flows: expect.any(Object),
+        invested: expect.any(Number),
         passive: { savings: expect.any(Number), security: { units: 0, costBasis: 0 } },
       }),
       // Seule la hausse définitive change ce que vaut le travail du joueur.
@@ -609,6 +656,8 @@ describe('anciennes sauvegardes', () => {
     expect(ledger.passive.savings).toBeCloseTo(getNetWorth(getGame()), 6);
     const invested = -Object.values(ledger.flows).reduce((total, flow) => total + flow, 0);
     expect(invested * 1.05).toBeCloseTo(getNetWorth(getGame()) - cash, 6);
+    // Ce qu'il possède déjà compte comme mis de côté : ses gains se mesurent à partir d'aujourd'hui.
+    expect(ledger.invested).toBeCloseTo(getNetWorth(getGame()) - cash, 6);
     expect(Object.keys(ledger.flows).sort()).toEqual([
       'hotel-group',
       'own-company',
@@ -721,7 +770,6 @@ describe('anciennes sauvegardes', () => {
       market: { ...oldGame.market, prices: { ...oldGame.market.prices, crypto: 1_000 } },
       businesses: [],
       nextBusinessNumber: 1,
-      lastReport: { ...oldGame.lastReport, businessProfit: 0, failedBusinesses: [] },
       history: [],
       ...WITHOUT_CHARACTER,
       ...WITHOUT_HOTELS,
@@ -749,14 +797,15 @@ describe('anciennes sauvegardes', () => {
 
   it.each([
     ['illisible', '{pas du json'],
-    ['vide', JSON.stringify({ state: {}, version: 8 })],
-    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 8 })],
+    ['vide', JSON.stringify({ state: {}, version: 9 })],
+    ['sans les prix des actifs', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 9 })],
     ['ancienne et incomplète', JSON.stringify({ state: { game: { month: 5, cash: 10 } }, version: 1 })],
     ['d’une version future', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 99 })],
     ['de version 4 sans journal', JSON.stringify({ state: { game: VERSION_3_GAME }, version: 4 })],
     ['de version 5 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 5 })],
     ['de version 6 sans hôtels', JSON.stringify({ state: { game: VERSION_4_GAME }, version: 6 })],
     ['de version 7 sans comptes', JSON.stringify({ state: { game: VERSION_6_GAME }, version: 7 })],
+    ['de version 9 sans épargne', JSON.stringify({ ...VERSION_8_SAVE, version: 9 })],
     [
       'de version 8 sans vie privée',
       JSON.stringify({ state: { game: { ...VERSION_6_GAME, ...LONG_GAME } }, version: 8 }),

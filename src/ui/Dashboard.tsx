@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { getAutoInvestQuote, isAutoInvestBlocked } from '../core/autoInvest';
+import { requireById } from '../core/common';
 import { chooseLifeGoal, getLifeGoal, hasReachedGoal } from '../core/engine';
 import { calculateMonthlyTax } from '../core/finance';
 import { GAME_DATA } from '../core/gameData';
@@ -14,10 +16,12 @@ import type {
   MonthlySnapshot,
   UnlockLevel,
 } from '../types';
+import { describeAutoInvest, describeBlock, getTargetName } from './autoInvestText';
 import { getNetWorthPoints } from './chart';
 import { BudgetCard, CARD, nonZero } from './components/BudgetCard';
 import { Button } from './components/Button';
 import { HistoryChart } from './components/Chart';
+import { DrawerRow } from './components/DrawerRow';
 import { MonthNews } from './components/MonthNews';
 import { Notice } from './components/Notice';
 import { OptionList } from './components/OptionList';
@@ -45,10 +49,24 @@ interface DashboardProps {
   history: MonthlySnapshot[];
   onOpenHotels: () => void;
   onOpenProfile: (tab: ProfileTab) => void;
+  onOpenAutoInvest: () => void;
 }
 
-export function Dashboard({ game, history, onOpenHotels, onOpenProfile }: DashboardProps) {
-  const { hotelGroup, market } = game;
+export function Dashboard({
+  game,
+  history,
+  onOpenHotels,
+  onOpenProfile,
+  onOpenAutoInvest,
+}: DashboardProps) {
+  const { hotelGroup, market, autoInvest } = game;
+  const autoInvestRow = (
+    <DrawerRow
+      title="Placement automatique"
+      {...describeAutoInvest(game)}
+      onOpen={onOpenAutoInvest}
+    />
+  );
   return (
     <div className="flex flex-col gap-4">
       <section className="mb-2">
@@ -74,6 +92,8 @@ export function Dashboard({ game, history, onOpenHotels, onOpenProfile }: Dashbo
         <Notice title="Krach en bourse" tone="bad">
           Les marchés chutent brutalement. Tant que tu ne vends pas, la perte n’est pas définitive&nbsp;:
           un placement diversifié finit en général par remonter, parfois après plusieurs années.
+          {isBuyingSecurities(game) &&
+            ' Et chaque mois, ton placement automatique achète plus de parts pour la même somme.'}
         </Notice>
       )}
       {game.lastReport?.failedBusinesses.map((business) => (
@@ -85,19 +105,34 @@ export function Dashboard({ game, history, onOpenHotels, onOpenProfile }: Dashbo
             : 'Rien ne t’empêche de retenter ta chance.'}
         </Notice>
       ))}
-      <MonthNews game={game} />
-      {game.lastReport ? (
-        <MonthSummary game={game} report={game.lastReport} />
-      ) : (
-        <StartingBudget game={game} />
+      {autoInvest && isAutoInvestBlocked(game) && (
+        <Notice
+          title="Placement automatique en pause"
+          tone="neutral"
+          action={<Button onClick={onOpenAutoInvest}>Choisir la suite</Button>}
+        >
+          {describeBlock(autoInvest, game)}&nbsp;: ton argent reste sur ton compte courant.
+        </Notice>
       )}
+      <MonthNews game={game} onOpenAutoInvest={onOpenAutoInvest} />
+      {game.lastReport ? (
+        <MonthSummary game={game} report={game.lastReport} footer={autoInvestRow} />
+      ) : (
+        <StartingBudget game={game} footer={autoInvestRow} />
+      )}
+      {game.unlockedLevel < MAX_LEVEL && <NextLevel game={game} />}
       <ProfileCard game={game} onOpenProfile={onOpenProfile} />
       <SituationCard game={game} />
-      {game.unlockedLevel < MAX_LEVEL && <NextLevel game={game} />}
       <LifeGoalCard game={game} />
     </div>
   );
 }
+
+/** Vrai si le placement automatique va acheter des titres à la fin du mois. */
+const isBuyingSecurities = (game: GameState): boolean =>
+  game.autoInvest !== null &&
+  requireById(GAME_DATA.assets, game.autoInvest.assetId).kind === 'security' &&
+  getAutoInvestQuote(game, game.autoInvest).amount > 0;
 
 function OverdraftNotice({ cash }: { cash: number }) {
   const { overdraftLimit, overdraftAnnualRate } = checkingAccount;
@@ -114,8 +149,15 @@ function OverdraftNotice({ cash }: { cash: number }) {
   );
 }
 
-function MonthSummary({ game, report }: { game: GameState; report: MonthlyReport }) {
+interface MonthSummaryProps {
+  game: GameState;
+  report: MonthlyReport;
+  footer: ReactNode;
+}
+
+function MonthSummary({ game, report, footer }: MonthSummaryProps) {
   const groupReport = game.hotelGroup?.lastReport;
+  const { autoInvested } = report;
   const income = nonZero([
     { label: 'Revenus du travail', amount: report.salary },
     { label: 'Loyers perçus', amount: report.rent },
@@ -144,9 +186,12 @@ function MonthSummary({ game, report }: { game: GameState; report: MonthlyReport
           `Ton livret a aussi rapporté ${formatEurosOrLess(report.savingsInterest)} d’intérêts.`,
         groupReport &&
           `Ton groupe hôtelier tient ses propres comptes\u00a0: ${formatSignedShortEuros(groupReport.netCashFlow)} ce mois-ci.`,
+        autoInvested &&
+          `${formatShortEuros(autoInvested.amount)} placés automatiquement\u00a0: ${getTargetName(autoInvested)}.`,
       ]
         .filter(Boolean)
         .join(' ')}
+      footer={footer}
     />
   );
 }
@@ -155,7 +200,7 @@ const formatEurosOrLess = (amount: number): string =>
   amount < 1 ? 'moins de 1\u00a0€' : formatEuros(amount);
 
 /** Avant le premier mois, montre ce que le joueur doit s'attendre à gagner et à dépenser. */
-function StartingBudget({ game }: { game: GameState }) {
+function StartingBudget({ game, footer }: { game: GameState; footer: ReactNode }) {
   const salary = getMonthlySalary(game);
   const expenses = getMonthlyExpenses(game);
   const tax = calculateMonthlyTax(salary, 0, game.market.priceLevel);
@@ -172,6 +217,7 @@ function StartingBudget({ game }: { game: GameState }) {
         { label: 'Impôt', amount: tax },
       ]}
       footnote={'Commence par mettre de côté sur ton livret\u00a0: trois mois de dépenses ouvrent l’accès à la bourse.'}
+      footer={footer}
     />
   );
 }

@@ -8,13 +8,11 @@ import {
   buyProperty,
   chooseLifeGoal,
   createInitialState,
-  depositToSavings,
   getLaunchReserve,
   isBankAlarmed,
   sellBusiness,
   sellProperty,
   startBusiness,
-  withdrawFromSavings,
 } from '../src/core/engine';
 import { chooseEventOption, getAvailableChoices, getEventNightValue } from '../src/core/events';
 import {
@@ -48,6 +46,7 @@ import {
   getTaxProvision,
 } from '../src/core/hotelGroup';
 import { createRandom, type RandomGenerator } from '../src/core/market';
+import { depositToSavings, withdrawFromSavings } from '../src/core/savings';
 import {
   buyInPea,
   buySecurity,
@@ -709,6 +708,8 @@ describe('historique mensuel', () => {
     expect(getHistory(poorer).at(-1)).toEqual({
       month: 3,
       netWorth: getNetWorth(poorer),
+      // Rien n'est placé : tout ce que possède le joueur vient de lui.
+      saved: poorer.cash,
       prices: poorer.market.prices,
     });
     expect(poorer.history).toHaveLength(3);

@@ -1,13 +1,15 @@
 import { advanceMonth } from '../core/engine';
 import { getRemainingBalance } from '../core/finance';
-import { GAME_DATA } from '../core/gameData';
+import { GAME_DATA, requireOnlyAsset } from '../core/gameData';
 import { isValidAppearance } from '../core/character';
+import { sum } from '../core/common';
 import { createLedger } from '../core/ledger';
 import { createRandom } from '../core/market';
 import { createPrivateLife } from '../core/privateLife';
 import { getAssetValues, getNetWorth } from '../core/wealth';
 import type {
   ActiveLoan,
+  AutoInvestPlan,
   Character,
   GameState,
   HotelBuilding,
@@ -119,6 +121,25 @@ function addLongGame(game: GameState): GameState {
   };
 }
 
+/**
+ * Version 8 → 9 : placement automatique, et épargne du joueur séparée de ses gains. Les anciens
+ * comptes ne connaissaient les versements qu'en euros du premier mois : on part de leur valeur
+ * d'aujourd'hui. Ce que l'inflation a pris au compte courant n'en est pas un.
+ */
+function addAutoInvest(game: GameState): GameState {
+  const { ledger, lastReport, market } = game;
+  const checking = requireOnlyAsset(GAME_DATA, 'checking');
+  const flows = Object.entries(ledger.flows)
+    .filter(([assetId]) => assetId !== checking.id)
+    .map(([, amount]) => amount);
+  return {
+    ...game,
+    autoInvest: null,
+    lastReport: lastReport && { ...lastReport, autoInvested: null },
+    ledger: { ...ledger, invested: 0 - sum(flows) * market.priceLevel },
+  };
+}
+
 /** Conversions à enchaîner : la première s'applique aux sauvegardes de version 1. */
 const UPGRADES = [
   addLevelFour,
@@ -128,10 +149,11 @@ const UPGRADES = [
   addVariableRates,
   addLongGame,
   addPrivateLife,
+  addAutoInvest,
 ];
 
 /** À augmenter quand GameState change de forme, en ajoutant une étape à UPGRADES. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** Convertit une ancienne sauvegarde ; renvoie undefined si sa version est inconnue. */
 export function upgradeSave(game: GameState, version: number): GameState | undefined {
@@ -179,6 +201,12 @@ const isUsableLife = (life: PrivateLife | undefined): boolean => {
   );
 };
 
+/** Un placement automatique vers un actif disparu du jeu bloquerait le mois suivant. */
+const isUsablePlan = (plan: AutoInvestPlan | null | undefined): boolean =>
+  plan === null ||
+  (Number.isFinite(plan?.reserveMonths) &&
+    GAME_DATA.assets.some(({ id }) => id === plan?.assetId));
+
 const isUsableCharacter = (character: Character | undefined): boolean => {
   const { appearance, ownedItemIds, worn } = character ?? {};
   const isKnown = (itemId: string) => GAME_DATA.wardrobe.items.some(({ id }) => id === itemId);
@@ -203,6 +231,8 @@ export function isUsableSave(game: Partial<GameState> | null | undefined): game 
     Array.isArray(game?.scheduledEvents) &&
     Number.isFinite(game?.marketSalary) &&
     Number.isFinite(game?.ledger?.passive.savings) &&
+    Number.isFinite(game?.ledger?.invested) &&
+    isUsablePlan(game?.autoInvest) &&
     isUsablePlayer(game?.player) &&
     isUsableLife(game?.privateLife) &&
     isUsableCharacter(game?.character) &&

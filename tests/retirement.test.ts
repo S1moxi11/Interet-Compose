@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  advanceMonth,
-  createInitialState,
-  depositToSavings,
-  startBusiness,
-  withdrawFromSavings,
-} from '../src/core/engine';
+import { advanceMonth, createInitialState, startBusiness } from '../src/core/engine';
 import { GAME_DATA } from '../src/core/gameData';
 import { advancePassive, createLedger, getPassiveNetWorth } from '../src/core/ledger';
 import {
@@ -13,6 +7,7 @@ import {
   getOwnSavings,
   getSustainableIncome,
 } from '../src/core/retirement';
+import { depositToSavings, withdrawFromSavings } from '../src/core/savings';
 import { buyInPea, buySecurity, openPea, sellSecurity } from '../src/core/securities';
 import { getAssetValues, getMonthlyExpenses, getNetWorth } from '../src/core/wealth';
 import type { GameState } from '../src/types';
@@ -44,6 +39,7 @@ describe('comptes de la partie', () => {
     expect(start().ledger).toEqual({
       startMonth: 0,
       flows: {},
+      invested: 0,
       workIncome: 0,
       taxes: 0,
       fees: 0,
@@ -54,7 +50,7 @@ describe('comptes de la partie', () => {
 
   it('comptent ce que l’on possède déjà comme acheté aujourd’hui', () => {
     const ledger = createLedger({ month: 30, priceLevel: 1.25 }, 20_000, { [ETF]: 5_000 });
-    expect(ledger).toMatchObject({ startMonth: 30, flows: { [ETF]: -4_000 } });
+    expect(ledger).toMatchObject({ startMonth: 30, flows: { [ETF]: -4_000 }, invested: 5_000 });
     expect(ledger.passive.savings).toBe(20_000);
     // Un livret vide compte pour 0, jamais pour -0.
     const { flows } = createLedger({ month: 30, priceLevel: 1.25 }, 0, { [SAVINGS]: 0 });

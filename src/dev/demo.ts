@@ -1,9 +1,10 @@
 import { getCareerOptions, makeCareerMove } from '../core/career';
 import { getDefaultAppearance } from '../core/character';
-import { advanceMonth, createInitialState, depositToSavings } from '../core/engine';
+import { advanceMonth, createInitialState } from '../core/engine';
 import { chooseEventOption, getAvailableChoices } from '../core/events';
 import { GAME_DATA } from '../core/gameData';
 import { getStarterBudget } from '../core/hotelActions';
+import { depositToSavings } from '../core/savings';
 import { buySecurity, sellSecurity } from '../core/securities';
 import { getMonthlyExpenses } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';

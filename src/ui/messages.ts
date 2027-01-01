@@ -55,6 +55,13 @@ export const ERROR_MESSAGES: Record<ActionError, string> = {
   'appearance-locked': 'Tes traits ne changent plus une fois la partie commencée.',
 };
 
+/** Risque d'un titre en un mot, d'après l'ampleur de ses variations. */
+export function getRiskLabel(volatility: number): string {
+  if (volatility < 0.08) return 'Modéré';
+  if (volatility < 0.2) return 'Élevé';
+  return volatility < 0.5 ? 'Très élevé' : 'Extrême';
+}
+
 /** Ce qu'une vente retire du prix : sans gain, il n'y a pas d'impôt. */
 export const describeDeductions = (before: GameState, after: GameState): string =>
   after.ledger.taxes > before.ledger.taxes ? 'frais et impôt sur le gain' : 'frais';

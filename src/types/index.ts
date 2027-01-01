@@ -994,6 +994,22 @@ export interface RetirementRules {
   passive: { savingsAssetId: string; securityAssetId: string; reserveMonths: number };
 }
 
+// ---------------------------------------------------------------------------
+// Placement automatique et caps de patrimoine (src/data/wealth.json)
+// ---------------------------------------------------------------------------
+
+export interface WealthRules {
+  autoInvest: {
+    /** Réserves au choix, en mois de dépenses. */
+    reserveChoices: number[];
+    defaultReserve: number;
+    /** Au-delà de ce nombre de mois de dépenses, l'argent du compte courant dort. */
+    idleMonths: number;
+  };
+  /** Patrimoines nets à fêter la première fois, du plus petit au plus grand. */
+  milestones: number[];
+}
+
 /** Chiffres clés du joueur, utilisés par les niveaux et les objectifs de vie. */
 export interface PlayerMetrics {
   month: number;
@@ -1042,6 +1058,7 @@ export interface GameData {
   goals: LifeGoal[];
   careers: CareerData;
   retirement: RetirementRules;
+  wealth: WealthRules;
   hotels: HotelData;
   privateLife: PrivateLifeData;
   character: CharacterData;
@@ -1093,6 +1110,19 @@ export interface CapitalLoss {
   amount: number;
 }
 
+/** Un placement que l'on peut alimenter sans y penser : le livret, ou un titre. */
+export interface AutoInvestTarget {
+  assetId: string;
+  /** Vrai pour loger le titre dans le PEA plutôt que sur le compte-titres. */
+  isInPea: boolean;
+}
+
+/** Placement automatique : chaque mois, l'argent au-delà de la réserve part sur ce placement. */
+export interface AutoInvestPlan extends AutoInvestTarget {
+  /** Argent gardé sur le compte courant, en mois de dépenses. */
+  reserveMonths: number;
+}
+
 /** Portefeuille témoin : la même vie que le joueur, sans aucune autre décision d'investissement. */
 export interface PassivePortfolio {
   savings: number;
@@ -1100,14 +1130,19 @@ export interface PassivePortfolio {
 }
 
 /**
- * Comptes tenus depuis le début de la partie pour le bilan de retraite.
- * Tout est en euros du premier mois : on peut ainsi additionner des sommes payées à trente ans d'écart.
+ * Comptes tenus depuis le début de la partie pour le bilan de retraite. Tout est en euros du premier
+ * mois, sauf `invested` : on peut ainsi additionner des sommes payées à trente ans d'écart.
  */
 export interface Ledger {
   /** Premier mois compté : 0, sauf pour une partie plus ancienne que ces comptes. */
   startMonth: number;
   /** Par actif : argent reçu moins argent versé. Avec sa valeur actuelle, on obtient son gain. */
   flows: Record<string, number>;
+  /**
+   * Argent versé dans tous les actifs, moins celui qu'ils ont rendu, en euros de chaque époque.
+   * Il sépare, sans compter l'inflation, l'épargne du joueur de ce qu'elle a rapporté.
+   */
+  invested: number;
   /** Revenus du travail, avant impôt. */
   workIncome: number;
   taxes: number;
@@ -1373,6 +1408,8 @@ export interface MonthlyReport {
   savingsInterest: number;
   /** Entreprises qui ont fermé ce mois-ci. */
   failedBusinesses: Business[];
+  /** Ce que le placement automatique a fait partir juste avant ce mois. */
+  autoInvested: (AutoInvestTarget & { amount: number }) | null;
 }
 
 /** Moment marquant du parcours. L'interface le raconte en français. */
@@ -1413,6 +1450,21 @@ export type JournalEvent =
   | { kind: 'group-rank'; rank: number }
   | { kind: 'group-failed'; name: string; loss: number }
   | { kind: 'goal-reached'; goalId: string }
+  | {
+      /** Premier passage d'un patrimoine rond. */
+      kind: 'milestone';
+      amount: number;
+      /** Cap d'avant ; 0 pour le premier. */
+      previous: number;
+      /** Mois écoulés depuis ce cap ; null si plusieurs caps ont été franchis d'un coup. */
+      months: number | null;
+      /** Part de cette étape gagnée par les placements ; null si les comptes ne la connaissent pas. */
+      gained: number | null;
+      /** Mois qu'avait demandé la même somme en partant de zéro ; null si rien n'est comparable. */
+      firstMonths: number | null;
+    }
+  /** Les placements ont rapporté plus que tout ce que le joueur a mis de côté. */
+  | { kind: 'tipping-point'; saved: number; gained: number }
   | { kind: 'bankruptcy' };
 
 export type JournalEntry = JournalEvent & { month: number };
@@ -1421,6 +1473,8 @@ export type JournalEntry = JournalEvent & { month: number };
 export interface MonthlySnapshot {
   month: number;
   netWorth: number;
+  /** Part du patrimoine mise de côté par le joueur ; absente des mois plus anciens que ce compte. */
+  saved?: number;
   /** Prix de chaque actif de marché, par identifiant. */
   prices: Record<string, number>;
 }
@@ -1446,6 +1500,8 @@ export interface GameState {
   pea: Pea | null;
   /** Pertes en bourse reportées, de la plus ancienne à la plus récente. */
   capitalLosses: CapitalLoss[];
+  /** null tant que le joueur place son argent lui-même. */
+  autoInvest: AutoInvestPlan | null;
   properties: Property[];
   nextPropertyNumber: number;
   businesses: Business[];

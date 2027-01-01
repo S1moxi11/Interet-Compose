@@ -298,6 +298,41 @@ describe('récit du journal', () => {
     expect([retire(1_900_000).tone, retire(900_000).tone]).toEqual(['good', 'neutral']);
   });
 
+  it('raconte une somme ronde, et ce que les placements y ont apporté', () => {
+    const milestone = {
+      kind: 'milestone',
+      amount: 200_000,
+      previous: 100_000,
+      months: 28,
+      gained: 71_000.4,
+      firstMonths: 132,
+    } as const;
+    const { title, detail, tone } = tell(milestone);
+    expect([plain(title), plain(detail), tone]).toEqual([
+      '200 000 € de patrimoine',
+      '100 000 € de plus en 2 ans et 4 mois, dont 71 000 € gagnés par tes placements. Au début, la même somme t’avait pris 11 ans.',
+      'good',
+    ]);
+    const first = tell({ ...milestone, amount: 10_000, previous: 0, months: 22, firstMonths: null });
+    expect(plain(first.detail)).toBe(
+      'Atteints en 1 an et 10 mois, dont 71 000 € gagnés par tes placements.',
+    );
+    // Une perte, ou des comptes trop jeunes, ne font pas une phrase.
+    const loss = tell({ ...milestone, gained: -3_000, firstMonths: null });
+    expect(plain(loss.detail)).toBe('100 000 € de plus en 2 ans et 4 mois.');
+    const unknown = tell({ ...milestone, months: null, gained: null, firstMonths: null });
+    expect(unknown.detail).toBe('Tu n’avais encore jamais possédé autant.');
+  });
+
+  it('raconte le jour où les gains dépassent l’épargne', () => {
+    const { title, detail, tone } = tell({ kind: 'tipping-point', saved: 310_000, gained: 312_000 });
+    expect([title, plain(detail), tone]).toEqual([
+      'Tes gains dépassent ton épargne',
+      'Tes placements ont gagné 312 000 €, plus que les 310 000 € venus de toi, capital de départ compris. C’est la force des intérêts composés.',
+      'good',
+    ]);
+  });
+
   it('distingue une nouvelle étoile d’un palace', () => {
     const upgrade = (stars: 4 | 6) =>
       tell({ kind: 'hotel-upgraded', hotelName: 'Anemos', stars }).title;

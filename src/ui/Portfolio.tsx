@@ -35,15 +35,16 @@ import {
   formatSignedPercent,
   formatUnits,
 } from './format';
-import { describeSecuritySale } from './messages';
+import { describeSecuritySale, getRiskLabel } from './messages';
 
 interface PortfolioProps {
   game: GameState;
   history: MonthlySnapshot[];
   onOpenHotels: () => void;
+  onOpenAutoInvest: () => void;
 }
 
-export function Portfolio({ game, history, onOpenHotels }: PortfolioProps) {
+export function Portfolio({ game, history, onOpenHotels, onOpenAutoInvest }: PortfolioProps) {
   const unlocked = GAME_DATA.assets.filter((asset) => isAssetUnlocked(asset, game.unlockedLevel));
   const locked = GAME_DATA.assets.filter((asset) => !isAssetUnlocked(asset, game.unlockedLevel));
 
@@ -59,6 +60,7 @@ export function Portfolio({ game, history, onOpenHotels }: PortfolioProps) {
               game={game}
               history={history}
               onOpenHotels={onOpenHotels}
+              onOpenAutoInvest={onOpenAutoInvest}
             />
           ))}
         </AssetList>
@@ -88,10 +90,11 @@ function UnlockedAsset({
   game,
   history,
   onOpenHotels,
+  onOpenAutoInvest,
 }: PortfolioProps & { asset: AssetDefinition }) {
   switch (asset.kind) {
     case 'checking':
-      return <CheckingCard asset={asset} game={game} />;
+      return <CheckingCard asset={asset} game={game} onOpenAutoInvest={onOpenAutoInvest} />;
     case 'savings':
       return <SavingsCard asset={asset} game={game} />;
     case 'security':
@@ -137,7 +140,13 @@ function HotelGroupCard({
   );
 }
 
-function CheckingCard({ asset, game }: { asset: CheckingAsset; game: GameState }) {
+interface CheckingCardProps {
+  asset: CheckingAsset;
+  game: GameState;
+  onOpenAutoInvest: () => void;
+}
+
+function CheckingCard({ asset, game, onOpenAutoInvest }: CheckingCardProps) {
   return (
     <AssetCard
       name={asset.name}
@@ -152,6 +161,9 @@ function CheckingCard({ asset, game }: { asset: CheckingAsset; game: GameState }
           { label: 'Taux du découvert', value: `${formatPercent(asset.overdraftAnnualRate)}/an` },
         ]}
       />
+      <Button className="mt-5 w-full" onClick={onOpenAutoInvest}>
+        {game.autoInvest ? 'Régler le placement automatique' : 'Placer l’argent en trop, chaque mois'}
+      </Button>
     </AssetCard>
   );
 }
@@ -225,17 +237,11 @@ function PriceWithChange({ price, previousPrice }: { price: number; previousPric
   );
 }
 
-function getRiskLabel(volatility: number): string {
-  if (volatility < 0.08) return 'Modéré';
-  if (volatility < 0.2) return 'Élevé';
-  return volatility < 0.5 ? 'Très élevé' : 'Extrême';
-}
-
 function SecurityCard({
   asset,
   game,
   history,
-}: Omit<PortfolioProps, 'onOpenHotels'> & { asset: SecurityAsset }) {
+}: Pick<PortfolioProps, 'game' | 'history'> & { asset: SecurityAsset }) {
   const { buyUnits, sellUnits } = useGameStore.getState();
   const price = game.market.prices[asset.id];
   const holding = game.holdings[asset.id];
@@ -282,6 +288,7 @@ function SecurityCard({
           ...(holding
             ? [
                 { label: 'Parts détenues', value: formatUnits(holding.units) },
+                { label: 'Prix moyen payé', value: formatCents(holding.costBasis / holding.units) },
                 { label: 'Total investi', value: formatEuros(holding.costBasis) },
                 {
                   label: 'Gain ou perte',

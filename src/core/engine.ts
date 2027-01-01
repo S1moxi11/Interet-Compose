@@ -12,10 +12,11 @@ import type {
   Player,
   Property,
 } from '../types';
+import { runAutoInvest, isAutoInvestBlocked } from './autoInvest';
 import { advanceBusiness, getExpectedProfit } from './business';
 import { gainExperience, getComebackSalary, returnToWork } from './career';
 import { createCharacter, isValidAppearance } from './character';
-import { clampMorale, fail, isPositiveAmount, normalizeName, remember, succeed, sum } from './common';
+import { clampMorale, fail, hasFreshMemory, normalizeName, remember, succeed, sum } from './common';
 import { applyEffect, openMonthlyEvent, triggerEffects } from './events';
 import {
   buildAmortizationSchedule,
@@ -41,19 +42,16 @@ import {
   nextGaussian,
   type RandomGenerator,
 } from './market';
+import { findMilestone, findTippingPoint } from './milestones';
 import { getLoanPayments, requestMortgage } from './mortgage';
-import {
-  createPrivateLife,
-  getExpenseBreakdown,
-  getHomeLoanPayment,
-  getHousingCost,
-} from './privateLife';
+import { createPrivateLife, getExpenseBreakdown, getHousingCost } from './privateLife';
 import { celebrateRetirement } from './retirement';
 import { getProgress, getPurchaseError, updateUnlockedLevel } from './unlocks';
 import {
   getBusinessProceeds,
   getHistory,
   getLiquidationValue,
+  getLivingCost,
   getMonthlyExpenses,
   getMonthsToPeaMaturity,
   getPlayerMetrics,
@@ -143,6 +141,7 @@ export function createInitialState(
     holdings: {},
     pea: null,
     capitalLosses: [],
+    autoInvest: null,
     properties: [],
     nextPropertyNumber: 1,
     businesses: [],
@@ -302,7 +301,9 @@ function rememberMonth(
   ) {
     next = remember(next, { kind: 'goal-reached', goalId: goal.id });
   }
-  return next;
+  return [findMilestone(before, after, data), findTippingPoint(before, after, data)]
+    .filter((event) => event !== null)
+    .reduce(remember, next);
 }
 
 export const hasReachedGoal = ({ journal }: GameState, goalId: string): boolean =>
@@ -317,15 +318,20 @@ const comeHome = (state: GameState): GameState => {
     : state;
 };
 
-/** Joue un mois : revenus, impôt, dépenses, marché, puis tirage d'un éventuel événement. */
-export function advanceMonth(state: GameState, data: GameData = GAME_DATA): ActionResult {
-  if (state.status === 'bankrupt') {
+/**
+ * Joue un mois : placement automatique, revenus, impôt, dépenses, marché, puis tirage d'un éventuel
+ * événement.
+ */
+export function advanceMonth(current: GameState, data: GameData = GAME_DATA): ActionResult {
+  if (current.status === 'bankrupt') {
     return fail('game-over');
   }
-  if (state.pendingEventId !== null) {
+  if (current.pendingEventId !== null) {
     return fail('event-pending');
   }
 
+  // L'argent en trop part aux prix que le joueur a sous les yeux, une fois ses décisions prises.
+  const { state, transfer } = runAutoInvest(current, data);
   const marketRandom = createRandom(state.randomStates.market);
   const lifeRandom = createRandom(state.randomStates.life);
   const hotelRandom = createRandom(state.randomStates.hotels);
@@ -383,6 +389,7 @@ export function advanceMonth(state: GameState, data: GameData = GAME_DATA): Acti
     netCashFlow: regularCashFlow + eventCash,
     savingsInterest: sum(Object.values(savings)) - sum(Object.values(state.savings)),
     failedBusinesses,
+    autoInvested: transfer,
   };
 
   // 3. Groupe hôtelier : ses comptes restent séparés de ceux du joueur.
@@ -498,9 +505,10 @@ function hasNews(before: GameState, after: GameState, data: GameData): boolean {
   const group = after.hotelGroup;
   return (
     after.pendingEventId !== null ||
-    after.journal.length > before.journal.length ||
+    hasFreshMemory(after) ||
     after.cash < 0 ||
     isBankAlarmed(after, data) ||
+    (isAutoInvestBlocked(after, data) && !isAutoInvestBlocked(before, data)) ||
     (group !== null &&
       ((group.cash < 0 && (before.hotelGroup?.cash ?? 0) >= 0) ||
         (group.lastReport?.finishedProjects.length ?? 0) > 0))
@@ -531,52 +539,6 @@ export function advanceToNextNews(
 // ---------------------------------------------------------------------------
 // Actions du joueur
 // ---------------------------------------------------------------------------
-
-export function depositToSavings(
-  state: GameState,
-  assetId: string,
-  amount: number,
-  data: GameData = GAME_DATA,
-): ActionResult {
-  const asset = findAsset(data, assetId, 'savings');
-  const error = getPurchaseError(state, asset, amount);
-  if (error || !asset) {
-    return fail(error ?? 'unknown-asset');
-  }
-  const balance = (state.savings[assetId] ?? 0) + amount;
-  if (balance > asset.depositCap) {
-    return fail('deposit-cap-exceeded');
-  }
-  const next = {
-    ...state,
-    cash: state.cash - amount,
-    savings: { ...state.savings, [assetId]: balance },
-  };
-  return succeed(recordFlow(next, assetId, -amount));
-}
-
-export function withdrawFromSavings(
-  state: GameState,
-  assetId: string,
-  amount: number,
-): ActionResult {
-  if (state.status === 'bankrupt') {
-    return fail('game-over');
-  }
-  if (!isPositiveAmount(amount)) {
-    return fail('invalid-amount');
-  }
-  const balance = state.savings[assetId] ?? 0;
-  if (amount > balance) {
-    return fail('insufficient-holdings');
-  }
-  const next = {
-    ...state,
-    cash: state.cash + amount,
-    savings: { ...state.savings, [assetId]: balance - amount },
-  };
-  return succeed(recordFlow(next, assetId, amount));
-}
 
 /**
  * Achète un bien locatif. L'apport et les frais de notaire sortent du compte courant,
@@ -682,7 +644,7 @@ export function getLaunchReserve(
   const asset = requireAsset(data, assetId, 'business');
   const { priceLevel } = state.market;
   const { targetMonthlyProfit, rampUpMonths } = asset.commitments[commitment];
-  const expenses = getMonthlyExpenses(state, data) + getHomeLoanPayment(state);
+  const expenses = getLivingCost(state, data);
   let balance = 0;
   let lowest = 0;
   for (let monthsActive = 0; monthsActive < rampUpMonths; monthsActive++) {

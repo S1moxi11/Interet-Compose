@@ -13,7 +13,7 @@ import { BalanceBar } from './components/BalanceBar';
 import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
 import { EventBadges } from './components/EventBadges';
-import { Projection } from './components/Projection';
+import { SpendingProjection } from './components/Projection';
 import {
   describeEffect,
   getBalanceChanges,
@@ -234,7 +234,7 @@ export function OutcomeModal({ resolved, game }: OutcomeModalProps) {
           ))}
         </p>
       )}
-      {projectedAmount !== null && <Projection monthlyAmount={projectedAmount} />}
+      {projectedAmount !== null && <SpendingProjection monthlyAmount={projectedAmount} />}
       <Button variant="primary" className="mt-6 w-full" onClick={dismiss}>
         Continuer
       </Button>

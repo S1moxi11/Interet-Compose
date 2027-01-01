@@ -70,17 +70,30 @@ export interface SavingsYear {
   invested: number;
 }
 
-/** Une somme mise de côté chaque mois, année après année : dans un tiroir, ou placée. */
-export const projectSavings = (
+/**
+ * Une somme mise de côté chaque mois, année après année : dans un tiroir, ou placée. Au-delà de
+ * `maxDeposits` versés en tout, le placement est plein et le reste ne rapporte plus rien.
+ */
+export function projectSavings(
   monthlyAmount: number,
   annualRate: AnnualRate,
   years: number,
-): SavingsYear[] =>
-  Array.from({ length: years + 1 }, (_, year) => ({
-    year,
-    saved: compoundFutureValue(0, 0, year * 12, monthlyAmount),
-    invested: compoundFutureValue(0, annualRate, year * 12, monthlyAmount),
-  }));
+  maxDeposits = Infinity,
+): SavingsYear[] {
+  const monthlyGrowth = 1 + annualToMonthlyRate(annualRate);
+  const points: SavingsYear[] = [{ year: 0, saved: 0, invested: 0 }];
+  let [deposits, balance] = [0, 0];
+  for (let month = 1; month <= years * 12; month++) {
+    const deposit = Math.min(monthlyAmount, maxDeposits - deposits);
+    deposits += deposit;
+    balance = balance * monthlyGrowth + deposit;
+    if (month % 12 === 0) {
+      const saved = monthlyAmount * month;
+      points.push({ year: month / 12, saved, invested: balance + saved - deposits });
+    }
+  }
+  return points;
+}
 
 /** Facteur de hausse des prix sur `months` mois. Une déflation est admise (taux négatif). */
 function priceGrowth(annualInflation: AnnualRate, months: number): number {

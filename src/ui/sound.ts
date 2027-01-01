@@ -22,7 +22,11 @@ const isDisaster = (entry: JournalEntry): boolean =>
   entry.kind === 'group-failed' || (entry.kind === 'hotel-sold' && entry.isForced);
 
 const isMilestone = ({ kind }: JournalEntry): boolean =>
-  kind === 'level-up' || kind === 'goal-reached' || kind === 'retirement';
+  kind === 'level-up' ||
+  kind === 'goal-reached' ||
+  kind === 'milestone' ||
+  kind === 'tipping-point' ||
+  kind === 'retirement';
 
 const isHotelSuccess = (entry: JournalEntry): boolean =>
   entry.kind === 'hotel-opened' ||

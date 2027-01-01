@@ -4,6 +4,8 @@ import type { MonthlySnapshot } from '../types';
 export interface ChartPoint {
   month: number;
   value: number;
+  /** Part mise de côté par le joueur, si elle est connue : le reste, ses placements l'ont gagné. */
+  saved?: number;
 }
 
 export interface ChartRange {
@@ -28,16 +30,53 @@ export const keepLastMonths = <T>(points: T[], months: number): T[] =>
   points.slice(-(months + 1));
 
 export const getNetWorthPoints = (history: MonthlySnapshot[]): ChartPoint[] =>
-  history.map(({ month, netWorth }) => ({ month, value: netWorth }));
+  history.map(({ month, netWorth, saved }) => ({ month, value: netWorth, saved }));
 
 export const getPricePoints = (history: MonthlySnapshot[], assetId: string): ChartPoint[] =>
   history.map(({ month, prices }) => ({ month, value: prices[assetId] }));
+
+/** Ce qui fait monter un patrimoine, depuis le premier mois où ses deux parts sont connues. */
+export interface GrowthSplit {
+  /** Rang de ce premier mois : 0, sauf dans une partie plus ancienne que ces comptes. */
+  start: number;
+  /** Ce que vaudrait le patrimoine, mois après mois, si rien n'avait fructifié depuis. */
+  savedValues: number[];
+}
+
+/** Sépare ce que le joueur a mis de côté de ce que son argent a gagné ; null s'il est trop tôt. */
+export function splitGrowth(points: ChartPoint[]): GrowthSplit | null {
+  const start = points.findIndex(({ saved }) => saved !== undefined);
+  if (start === -1 || start > points.length - 2) {
+    return null;
+  }
+  const { value, saved: firstSaved = 0 } = points[start];
+  return {
+    start,
+    savedValues: points.slice(start).map(({ saved = 0 }) => value + saved - firstSaved),
+  };
+}
+
+/** Ce que le joueur a mis de côté et ce que ses placements ont gagné, jusqu'à ce point de la courbe. */
+export function getGrowth(
+  { start, savedValues }: GrowthSplit,
+  points: ChartPoint[],
+  index: number,
+): { saved: number; gained: number } {
+  // Avant les premiers comptes, rien ne distingue encore l'un de l'autre.
+  const known = Math.max(0, index - start);
+  return {
+    saved: savedValues[known] - savedValues[0],
+    gained: points[start + known].value - savedValues[known],
+  };
+}
 
 export interface ChartGeometry {
   /** Position de chaque point, en pourcentage de la largeur et de la hauteur. */
   positions: { x: number; y: number }[];
   linePath: string;
+  /** Surface sous la ligne, puis au-dessus. */
   areaPath: string;
+  abovePath: string;
 }
 
 /** Marge en haut et en bas, pour que la ligne ne touche jamais les bords. */
@@ -55,17 +94,25 @@ export function getVerticalPosition(value: number, values: number[]): number {
 
 /**
  * Place une série dans un carré de 100 × 100. Il faut au moins deux valeurs. `scale` contient les
- * valeurs de toutes les séries du même dessin, pour qu'elles partagent leur échelle.
+ * valeurs de toutes les séries du même dessin, pour qu'elles partagent leur échelle. `start` décale
+ * vers la droite une série qui commence plus tard que les autres.
  */
-export function buildChart(values: number[], scale = values): ChartGeometry {
+export function buildChart(values: number[], scale = values, start = 0): ChartGeometry {
+  const lastIndex = start + values.length - 1;
   const positions = values.map((value, index) => ({
-    x: (index / (values.length - 1)) * 100,
+    x: ((start + index) / lastIndex) * 100,
     y: getVerticalPosition(value, scale),
   }));
   const linePath = positions
     .map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
     .join('');
-  return { positions, linePath, areaPath: `${linePath}L100 100L0 100Z` };
+  const left = Number(positions[0].x.toFixed(2));
+  return {
+    positions,
+    linePath,
+    areaPath: `${linePath}L100 100L${left} 100Z`,
+    abovePath: `${linePath}L100 0L${left} 0Z`,
+  };
 }
 
 /** Variation entre deux valeurs. Le pourcentage n'a pas de sens en partant de zéro ou moins. */

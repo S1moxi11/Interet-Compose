@@ -20,10 +20,20 @@ interface BudgetCardProps {
   income: Line[];
   spending: Line[];
   footnote?: ReactNode;
+  /** Ligne qui occupe tout le bas de la carte. */
+  footer?: ReactNode;
 }
 
 /** Bilan d'un mois : ce qui reste, puis le détail des entrées et des sorties. */
-export function BudgetCard({ title, net, netLabel, income, spending, footnote }: BudgetCardProps) {
+export function BudgetCard({
+  title,
+  net,
+  netLabel,
+  income,
+  spending,
+  footnote,
+  footer,
+}: BudgetCardProps) {
   return (
     <section className={CARD} aria-live="polite">
       <h2 className="text-sm text-ink-soft">{title}</h2>
@@ -41,6 +51,9 @@ export function BudgetCard({ title, net, netLabel, income, spending, footnote }:
       </div>
       {footnote && (
         <p className="mt-5 border-t border-line pt-4 text-sm text-pretty text-ink-soft">{footnote}</p>
+      )}
+      {footer && (
+        <div className="-mx-5 mt-5 -mb-5 border-t border-line sm:-mx-6 sm:-mb-6">{footer}</div>
       )}
     </section>
   );

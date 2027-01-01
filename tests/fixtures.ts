@@ -62,10 +62,14 @@ export const PLAYER: NewPlayer = {
   },
 };
 
-/** Mêmes actifs que le jeu, sans événement aléatoire ; `effects` sont les effets de départ. */
+/**
+ * Mêmes actifs que le jeu, sans événement aléatoire ni somme ronde à fêter : rien n'interrompt un
+ * test par hasard. `effects` sont les effets de départ.
+ */
 export const quietDataWith = (profile: Partial<StartingProfile> = {}): GameData => ({
   ...GAME_DATA,
   events: [],
+  wealth: { ...GAME_DATA.wealth, milestones: [] },
   profiles: [{ ...PLAIN_PROFILE, ...profile }],
   privateLife: {
     ...GAME_DATA.privateLife,

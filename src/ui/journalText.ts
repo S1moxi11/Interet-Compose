@@ -3,7 +3,13 @@ import { getLifeGoal } from '../core/engine';
 import { MATURE_PEA_TAX_RATE } from '../core/finance';
 import { GAME_DATA } from '../core/gameData';
 import type { AssetDefinition, HotelStars, JournalEntry, Player } from '../types';
-import { formatEuros, formatPercent, formatRooms, formatShortEuros } from './format';
+import {
+  formatDuration,
+  formatEuros,
+  formatPercent,
+  formatRooms,
+  formatShortEuros,
+} from './format';
 
 export interface JournalText {
   title: string;
@@ -48,6 +54,8 @@ export const isNews = (entry: JournalEntry): boolean => {
     case 'birth':
     case 'level-up':
     case 'goal-reached':
+    case 'milestone':
+    case 'tipping-point':
     case 'pea-matured':
     case 'hotel-upgraded':
     case 'laurels':
@@ -198,9 +206,47 @@ export function describeEntry(entry: JournalEntry, player: Player | null): Journ
         detail: 'Tu y es. La suite t’appartient.',
         tone: 'good',
       };
+    case 'milestone':
+      return describeMilestone(entry);
+    case 'tipping-point':
+      return {
+        title: 'Tes gains dépassent ton épargne',
+        detail: `Tes placements ont gagné ${formatShortEuros(entry.gained)}, plus que les ${formatShortEuros(entry.saved)} venus de toi, capital de départ compris. C’est la force des intérêts composés.`,
+        tone: 'good',
+      };
     case 'bankruptcy':
       return { title: 'Faillite', detail: 'Il ne reste plus rien à vendre.', tone: 'bad' };
   }
+}
+
+/** Étape après étape, la même somme demande moins de temps et moins d'épargne. */
+function describeMilestone({
+  amount,
+  previous,
+  months,
+  gained,
+  firstMonths,
+}: JournalEntry & { kind: 'milestone' }): JournalText {
+  const pace =
+    months !== null &&
+    (previous === 0
+      ? `Atteints en ${formatDuration(months)}`
+      : `${formatShortEuros(amount - previous)} de plus en ${formatDuration(months)}`);
+  const share =
+    gained !== null && gained >= 1
+      ? `, dont ${formatShortEuros(gained)} gagnés par tes placements`
+      : '';
+  return {
+    title: `${formatShortEuros(amount)} de patrimoine`,
+    detail: [
+      pace ? `${pace}${share}.` : 'Tu n’avais encore jamais possédé autant.',
+      firstMonths !== null &&
+        `Au début, la même somme t’avait pris ${formatDuration(firstMonths)}.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    tone: 'good',
+  };
 }
 
 const describeGain = (gain: number, deductions: string): Pick<JournalText, 'detail' | 'tone'> =>

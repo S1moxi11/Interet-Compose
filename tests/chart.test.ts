@@ -4,8 +4,12 @@ import {
   buildChart,
   getChange,
   getChartRanges,
+  getGrowth,
+  getNetWorthPoints,
   getVerticalPosition,
   keepLastMonths,
+  splitGrowth,
+  type ChartPoint,
 } from '../src/ui/chart';
 
 describe('buildChart', () => {
@@ -16,6 +20,15 @@ describe('buildChart', () => {
     expect(positions[2].y).toBeLessThan(positions[0].y);
     expect(linePath).toBe('M0.00 94.00L50.00 6.00L100.00 50.00');
     expect(areaPath).toBe(`${linePath}L100 100L0 100Z`);
+  });
+
+  it('décale une série qui commence plus tard, sans déborder à sa gauche', () => {
+    const scale = [0, 100];
+    const { positions, areaPath, abovePath, linePath } = buildChart([0, 100], scale, 2);
+    expect(positions.map(({ x }) => x)).toEqual([(2 / 3) * 100, 100]);
+    expect(linePath).toBe('M66.67 94.00L100.00 6.00');
+    expect(areaPath).toBe(`${linePath}L100 100L66.67 100Z`);
+    expect(abovePath).toBe(`${linePath}L100 0L66.67 0Z`);
   });
 
   it('trace une série constante au milieu, sans NaN', () => {
@@ -41,6 +54,54 @@ describe('buildChart', () => {
       expect(y).toBeGreaterThanOrEqual(0);
       expect(y).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe('épargne et gains', () => {
+  const points = (...values: [value: number, saved?: number][]): ChartPoint[] =>
+    values.map(([value, saved], month) => ({ month, value, saved }));
+  const growthAt = (list: ChartPoint[], index: number) =>
+    getGrowth(splitGrowth(list)!, list, index);
+
+  it('se séparent depuis le premier point affiché', () => {
+    // 1 500 € au départ, 1 000 € de plus mis de côté, et 300 € gagnés en chemin.
+    const list = points([1_500, 1_500], [2_050, 2_000], [2_800, 2_500]);
+    expect(splitGrowth(list)).toEqual({ start: 0, savedValues: [1_500, 2_000, 2_500] });
+    expect(growthAt(list, 0)).toEqual({ saved: 0, gained: 0 });
+    expect(growthAt(list, 2)).toEqual({ saved: 1_000, gained: 300 });
+    // Sur une durée plus courte, seuls comptent les gains de cette durée.
+    expect(growthAt(list.slice(1), 1)).toEqual({ saved: 500, gained: 250 });
+  });
+
+  it('s’additionnent toujours pour donner la variation affichée', () => {
+    const list = points([900, 1_000], [400, 1_200], [5_000, 700], [-200, -350]);
+    for (const [index, { value }] of list.entries()) {
+      const { saved, gained } = growthAt(list, index);
+      expect(saved + gained).toBeCloseTo(value - 900, 10);
+    }
+  });
+
+  it('partent du premier mois connu dans une ancienne partie', () => {
+    const list = points([10_000], [11_000], [12_000, 9_000], [12_700, 9_500]);
+    expect(splitGrowth(list)).toEqual({ start: 2, savedValues: [12_000, 12_500] });
+    expect(growthAt(list, 0)).toEqual({ saved: 0, gained: 0 });
+    expect(growthAt(list, 3)).toEqual({ saved: 500, gained: 200 });
+  });
+
+  it('attendent deux mois connus', () => {
+    expect(splitGrowth(points([10_000], [11_000]))).toBeNull();
+    expect(splitGrowth(points([10_000], [11_000, 9_000]))).toBeNull();
+  });
+
+  it('viennent de l’historique de la partie', () => {
+    const history = [
+      { month: 4, netWorth: 50, prices: {} },
+      { month: 5, netWorth: 90, saved: 70, prices: {} },
+    ];
+    expect(getNetWorthPoints(history)).toEqual([
+      { month: 4, value: 50, saved: undefined },
+      { month: 5, value: 90, saved: 70 },
+    ]);
   });
 });
 

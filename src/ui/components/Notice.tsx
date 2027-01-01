@@ -2,9 +2,14 @@ import type { ReactNode } from 'react';
 import { getRenderUrl } from '../renders';
 
 const TONES = {
-  neutral: { box: 'border-line bg-raised', title: '' },
-  good: { box: 'border-gain/25 bg-gain-soft', title: 'text-gain' },
-  bad: { box: 'border-loss/25 bg-loss-soft', title: 'text-loss' },
+  neutral: {
+    box: 'border-line bg-raised',
+    title: '',
+    // Un filet détache le bouton de cette carte, du même gris que lui.
+    action: '*:ring-1 *:ring-ink-soft/50 *:ring-inset',
+  },
+  good: { box: 'border-gain/25 bg-gain-soft', title: 'text-gain', action: '' },
+  bad: { box: 'border-loss/25 bg-loss-soft', title: 'text-loss', action: '' },
 };
 
 interface NoticeProps {
@@ -31,7 +36,7 @@ export function Notice({ title, tone, children, action, render }: NoticeProps) {
         </div>
         {render && <img src={getRenderUrl(render)} alt="" className="size-20 object-contain" />}
       </div>
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className={`mt-4 ${TONES[tone].action}`}>{action}</div>}
     </section>
   );
 }

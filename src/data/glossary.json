@@ -1,4 +1,12 @@
 {
+  "compound-interest": {
+    "title": "Intérêts composés",
+    "text": "Tes gains rapportent à leur tour : discret au début, cet effet boule de neige finit par dépasser ton épargne. Montants avant inflation et avant impôt de vente."
+  },
+  "regular-investing": {
+    "title": "Placement programmé",
+    "text": "Investir chaque mois évite de chercher le bon moment. La même somme achète plus de parts quand les prix sont bas, et moins quand ils sont hauts."
+  },
   "inflation": {
     "title": "Inflation",
     "text": "Les prix montent chaque année : la même somme achète un peu moins qu’avant. L’argent qui dort sur ton compte courant perd donc de sa valeur, même si le montant ne bouge pas."

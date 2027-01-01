@@ -8,7 +8,7 @@
 <img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-3178c6?style=for-the-badge&logo=typescript&logoColor=white">
 <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646cff?style=for-the-badge&logo=vite&logoColor=white">
 <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-0ea5e9?style=for-the-badge&logo=tailwindcss&logoColor=white">
-<img alt="Vitest 1165 tests" src="https://img.shields.io/badge/Vitest-1165_tests-6e9f18?style=for-the-badge&logo=vitest&logoColor=white">
+<img alt="Vitest 1235 tests" src="https://img.shields.io/badge/Vitest-1235_tests-6e9f18?style=for-the-badge&logo=vitest&logoColor=white">
 
 <a href="https://s1moxi11.github.io/Interet-Compose/"><img alt="▶ Jouer en ligne" src="https://img.shields.io/badge/▶_Jouer_en_ligne-0f766e?style=for-the-badge&logo=githubpages&logoColor=white" height="44"></a>
 
@@ -39,6 +39,7 @@ Il est gratuit, sans compte ni installation, sur ordinateur comme sur téléphon
 - 🧑 **Un personnage à toi** : visage, prénom et départ au choix (études avec bourse, premier CDI, reconversion en freelance). Il vieillit avec toi.
 - 🎲 **243 événements illustrés** : panne, licenciement, héritage, arnaque… Certains choix reviennent des années plus tard.
 - 📈 **Un vrai marché** : inflation, cycles, krachs, impôts et crédits inspirés des règles françaises, en plus simple.
+- 🌱 **L’intérêt composé sous tes yeux** : la courbe sépare ce que tu as mis de côté de ce que tes placements ont gagné, et l’argent en trop peut se placer tout seul chaque mois.
 - 💼 **Une carrière** : augmentation, changement d’entreprise, formation.
 - 🎯 **Quatre objectifs** : sécurité, indépendance financière, empire immobilier ou empire hôtelier.
 - 💡 **Des explications courtes** : un « ? » éclaire chaque notion clé.

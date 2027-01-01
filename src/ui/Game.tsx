@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getAge } from '../core/common';
+import { isAutoInvestBlocked } from '../core/autoInvest';
+import { getAge, hasFreshMemory } from '../core/common';
 import { isBankAlarmed } from '../core/engine';
 import { GAME_DATA } from '../core/gameData';
 import { isAssetUnlocked } from '../core/unlocks';
 import { getHistory, getNetWorth } from '../core/wealth';
 import { useGameStore } from '../store/gameStore';
 import type { GameState } from '../types';
+import { AutoInvest } from './AutoInvest';
 import { Button } from './components/Button';
 import { Dialog } from './components/Dialog';
 import { PillTabs } from './components/PillTabs';
@@ -22,7 +24,7 @@ import { preloadScenes } from './scenes/SceneBanner';
 import { Settings } from './Settings';
 
 type Tab = 'dashboard' | 'portfolio' | 'hotels';
-type Panel = 'profile' | 'journal' | 'report' | 'settings';
+type Panel = 'profile' | 'auto-invest' | 'journal' | 'report' | 'settings';
 
 const FINANCE_TABS: { id: Tab; label: string }[] = [
   { id: 'dashboard', label: 'Tableau de bord' },
@@ -41,9 +43,11 @@ const getTabs = ({ unlockedLevel }: GameState) =>
 /** Le bilan de retraite est proposé pendant un an ; ensuite, il reste dans le journal de vie. */
 const REPORT_NEWS_MONTHS = 12;
 
-/** Vrai si un moment marquant vient d'arriver, ou si la banque du groupe s'inquiète. */
+/** Vrai si l'écran a quelque chose d'important à dire en haut de page. */
 const needsAttention = (before: GameState, after: GameState): boolean =>
-  after.journal.length > before.journal.length || isBankAlarmed(after);
+  hasFreshMemory(after) ||
+  isBankAlarmed(after) ||
+  (isAutoInvestBlocked(after) && !isAutoInvestBlocked(before));
 
 interface GameProps {
   game: GameState;
@@ -71,6 +75,7 @@ export function Game({ game, onRestart }: GameProps) {
   const tabIndex = tabs.findIndex(({ id }) => id === tab);
 
   const openJournal = () => setOpenPanel('journal');
+  const openAutoInvest = () => setOpenPanel('auto-invest');
   const closePanel = () => setOpenPanel(null);
   const openProfile = (tab: ProfileTab) => {
     setProfileTab(tab);
@@ -152,10 +157,16 @@ export function Game({ game, onRestart }: GameProps) {
                 history={history}
                 onOpenHotels={() => selectTab('hotels')}
                 onOpenProfile={openProfile}
+                onOpenAutoInvest={openAutoInvest}
               />
             </div>
             <div className={`min-w-0 animate-rise ${tab === 'portfolio' ? '' : 'hidden lg:block'}`}>
-              <Portfolio game={game} history={history} onOpenHotels={() => selectTab('hotels')} />
+              <Portfolio
+                game={game}
+                history={history}
+                onOpenHotels={() => selectTab('hotels')}
+                onOpenAutoInvest={openAutoInvest}
+              />
             </div>
           </div>
         )}
@@ -195,6 +206,8 @@ export function Game({ game, onRestart }: GameProps) {
 
       {openPanel === 'profile' ? (
         <ProfileDrawer game={game} initialTab={profileTab} onClose={closePanel} />
+      ) : openPanel === 'auto-invest' ? (
+        <AutoInvest game={game} onClose={closePanel} />
       ) : openPanel === 'journal' ? (
         <LifeLog game={game} onOpenReport={openReport} onClose={closePanel} />
       ) : openPanel === 'report' && report ? (

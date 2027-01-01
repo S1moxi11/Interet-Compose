@@ -29,10 +29,13 @@ src/
 │   ├── character.ts       # Traits, vêtements et allure du personnage
 │   ├── mood.ts            # Humeur lue sur son visage
 │   ├── finance.ts         # Formules mathématiques (intérêts, inflation, crédits, impôts)
+│   ├── savings.ts         # Versements et retraits du livret
 │   ├── securities.ts      # Titres : compte-titres, PEA, moins-values
+│   ├── autoInvest.ts      # Placement automatique de l'argent en trop, chaque mois
 │   ├── business.ts        # Vie d'une entreprise (lancement, bénéfices, valeur, échec)
 │   ├── market.ts          # Simulation des cours (volatilité, cycles économiques, krachs)
 │   ├── wealth.ts          # Valeur des actifs, patrimoine net, indicateurs du joueur
+│   ├── milestones.ts      # Caps de patrimoine, et mois où les gains dépassent l'épargne
 │   ├── ledger.ts          # Comptes de toute la partie, et portefeuille témoin
 │   ├── retirement.ts      # Bilan de retraite
 │   ├── unlocks.ts         # Vérification des conditions de déblocage des actifs
@@ -54,6 +57,7 @@ src/
 │   ├── wardrobe.json      # Vêtements et accessoires
 │   ├── scenes.json        # Visuels des événements : catégories, et visages des rôles
 │   ├── retirement.json    # Âge du bilan, règle des 4 %, portefeuille témoin
+│   ├── wealth.json        # Réserves du placement automatique, caps de patrimoine
 │   ├── glossary.json      # Explications des bulles « Comprendre »
 │   └── hotels.json        # Villes, catégories, équipements, personnel, siège, vendeurs, concurrents
 ├── store/                 # État global du jeu et sauvegarde (LocalStorage / Fichier)
@@ -71,10 +75,11 @@ src/
     ├── Dashboard.tsx
     ├── EventModal.tsx
     ├── LifeLog.tsx        # Tiroir « Journal de vie »
+    ├── AutoInvest.tsx     # Tiroir « Placement automatique »
     ├── Settings.tsx       # Tiroir « Réglages » : export, import, nouvelle partie
     ├── RetirementReport.tsx
     ├── Portfolio.tsx
-    ├── *Text.ts           # Phrases écrites selon la partie : journal, carrière, bilan (testées)
+    ├── *Text.ts           # Phrases écrites selon la partie : journal, carrière, placement (testées)
     ├── saveFile.ts        # Nom, téléchargement et lecture du fichier d'export
     ├── eventPreview.ts    # Ce qu'un choix va changer, en quelques mots
     ├── renders.ts         # Image 3D qui correspond à un logement, une voiture, un hôtel
@@ -86,6 +91,7 @@ src/
     ├── hotels/            # Écrans du groupe hôtelier (annonces, fiche d'hôtel, siège, construction)
     └── components/        # Briques réutilisables (Button, Chart, Dialog, Explain, EventBadges...)
 
+public/                    # Icône du jeu, manifeste d'installation, aperçu d'un lien partagé
 public/assets/             # Images 3D (WebP, 60 ko au plus chacune)
 tools/blender/             # Scripts qui les fabriquent
 
@@ -208,19 +214,35 @@ tools/blender/             # Scripts qui les fabriquent
    - **Allure (`getStyleTier`, de 1 à 4) :** celle de la tenue, un cran de plus avec deux pièces plus chics qu'elle. Elle ajoute 0, 1, 3 ou 4 points aux chances, au travail comme en amour, et quelques cartes en dépendent (`minStyle`, `maxStyle`). Jamais davantage : un costume ne remplace pas une épargne.
    - **Humeur (`mood.ts`) :** serein, joyeux, pensif, stressé ou choqué. Elle se lit dans l'état de la partie et ne change aucun calcul.
 
+15. **Placement automatique et caps (`wealth.json`) :** l'intérêt composé récompense celui qui place tôt et souvent. Le jeu rend ce geste facile, puis en montre l'effet.
+   - **Placement automatique (`autoInvest.ts`) :** quand le mois passe, l'argent au-delà d'une réserve de ½ à 3 mois de dépenses part sur un seul placement, le livret ou un titre, dans le PEA s'il est ouvert. Mêmes prix, mêmes frais et mêmes plafonds qu'un achat à la main. Il ne vend rien et ne crée jamais de découvert.
+   - **Jamais à la place du joueur :** un plafond atteint ou un PEA fermé le met en pause. L'avance rapide s'arrête, et un avis propose de choisir la suite. Quand un niveau ouvre la bourse, l'annonce rappelle aussi qu'il peut viser plus loin.
+   - **Ni bonus, ni piège :** il épargne des gestes, pas des décisions. Mesure sur 240 vies menées jusqu'à 65 ans :
+
+   | Façon de placer | Mois passés d'un appui | Placements à la main | Patrimoine réel médian |
+   |---|---|---|---|
+   | Jamais | 129 | 0 | 261 000 € |
+   | À la main, à chaque arrêt de l'avance rapide | 137 | 130 | 971 000 € |
+   | Automatique, en avance rapide | 137 | 2 | 962 000 € |
+   | À la main, mois par mois | 504 | 473 | 1 055 000 € |
+   | Automatique, mois par mois | 504 | 2 | 1 064 000 € |
+
+   - **Épargne et gains :** `getSavedMoney` donne ce que le joueur a mis de côté, capital de départ compris : son compte courant, plus `ledger.invested`. Tout le reste du patrimoine, ses placements l'ont gagné. Ces sommes sont en euros de chaque époque, avant inflation, au contraire du bilan de retraite.
+   - **Caps (`milestones.ts`) :** la première fois qu'une somme ronde est franchie, le journal dit en combien de temps, et ce que les placements y ont apporté. Une seule fois par partie, il salue aussi le mois où les gains dépassent l'épargne. Le capital de départ ne compte pas comme un exploit.
+
 ## 5. Conventions de code et flux de travail pour Claude
 - **Data-Driven :** Ne jamais coder en dur un événement de vie ou un actif financier dans un fichier `.ts` ou `.tsx`. Toujours les ajouter dans `src/data/*.json`, et les lire par `GAME_DATA`.
 - **Fonctions pures :** Toute fonction dans `src/core/` doit être déterministe (ou accepter un générateur/seed contrôlé) et testable unitairement.
 - **Avant d'ajouter une nouvelle mécanique financière :** écrire d'abord ou en même temps le test unitaire dans `tests/` vérifiant les cas limites (solde à 0, plafond dépassé, découvert, krach).
-- **Comptes du bilan :** l'argent qu'un actif reçoit ou rend passe par `recordFlow`, une dépense de vie par `recordLifeCash`. Une action qui les oublie fausse le bilan de retraite sans aucune erreur visible.
+- **Comptes du bilan :** l'argent qu'un actif reçoit ou rend passe par `recordFlow`, une dépense de vie par `recordLifeCash`. Une action qui les oublie fausse le bilan de retraite et la courbe du patrimoine, sans aucune erreur visible.
 - **Zéro contradiction :** une carte ne tombe jamais sur une vie qui la dément. Tout ce que son texte suppose (un couple, un enfant, une voiture, un jardin) devient une condition. `tests/storyJudge.ts` relit chaque texte sans croire les conditions, dans des milliers de situations (`coherence.test.ts`) et tout au long de vies entières (`lives.test.ts`). Une carte qui parle d'une chose nouvelle y ajoute ses mots.
 - **Vie privée :** `lifeEffects.ts` est le seul fichier qui la change. Dans les textes, `{partner}` et `{child}` deviennent des prénoms. Ne jamais supposer le genre du joueur, de son partenaire ou de ses enfants.
 - **Montants dans les textes :** l'argent d'une carte suit les prix. Écrire « une belle somme » plutôt qu'un chiffre, qui serait faux vingt ans plus tard.
 - **Ajouter une carte :** lui donner une `category`, dont elle prend le visuel, et si possible une `scene` à elle. Un test refuse une carte sans visuel, et un dessin qui ne sert à aucune carte.
-- **Sauvegardes :** quand `GameState` change de forme, augmenter `SAVE_VERSION` et ajouter une étape à `UPGRADES` dans `saves.ts`, avec un test sur une ancienne sauvegarde figée. Une ancienne partie se reprend toujours là où elle en était ; `player` vaut `null` si elle date d'avant la création de personnage, `character.appearance` tant que le joueur ne s'est pas dessiné, `hotelGroup` tant qu'il n'a pas fondé de groupe. La vie privée d'une partie d'avant la version 8 se déduit de son passé (`privateLifeUpgrade.ts`), sans changer son solde ni ses dépenses. Avant toute conversion, `gameStore.ts` copie l'original tel quel dans le navigateur, sous `<clé>-v<ancienne version>` : même impossible à reprendre, il n'est pas perdu.
+- **Sauvegardes :** quand `GameState` change de forme, augmenter `SAVE_VERSION` et ajouter une étape à `UPGRADES` dans `saves.ts`, avec un test sur une ancienne sauvegarde figée (`tests/saves/version-8.json` est une vraie partie). Une ancienne partie se reprend toujours là où elle en était ; `player` vaut `null` si elle date d'avant la création de personnage, `character.appearance` tant que le joueur ne s'est pas dessiné, `hotelGroup` tant qu'il n'a pas fondé de groupe, et `saved` manque aux mois d'avant la version 9. La vie privée d'une partie d'avant la version 8 se déduit de son passé (`privateLifeUpgrade.ts`), sans changer son solde ni ses dépenses. Avant toute conversion, `gameStore.ts` copie l'original tel quel dans le navigateur, sous `<clé>-v<ancienne version>` : même impossible à reprendre, il n'est pas perdu.
 - **Export et import :** le fichier contient la même chose que le navigateur. `parseSave` le convertit, le contrôle et lui fait passer un mois à blanc avant de proposer le remplacement. `sessionNumber` change quand une autre partie s'ouvre : l'écran repart alors de zéro, sans aucun son.
 - **Événements d'hôtel :** `scope: "hotel"` vise un hôtel ouvert tiré au sort, `scope: "group"` les vise tous. Leurs effets passent par `hotel` (jamais par `cash`), et `nights` compte en nuits : le prix d'une nuit dans toutes les chambres concernées. `{hotel}` est remplacé par le nom de l'hôtel, contractions comprises (« au Quai Rambert »).
-- **Avance rapide :** `advanceToNextNews` enchaîne les mois, un an au plus, et s'arrête à la première nouvelle. Tout nouvel événement marquant doit l'arrêter.
+- **Avance rapide :** `advanceToNextNews` enchaîne les mois, un an au plus, et s'arrête à la première nouvelle. Tout nouvel événement marquant doit l'arrêter : une entrée du journal datée du mois suffit (`hasFreshMemory`).
 - **Nouvelles du mois :** `MonthNews` et `BankNotice` s'affichent sur le tableau de bord et dans l'onglet « Hôtels ». Une mauvaise nouvelle ne doit jamais dépendre de l'onglet ouvert.
 - **Typographie des textes :** dans `data/*.json`, espace insécable avant `: ; ? ! % » €` et après `«`.
 - **Journal de vie :** le moteur ajoute des entrées typées à `GameState.journal` (jamais de texte d'interface). Pour qu'un événement de vie y laisse une trace, donner un champ `memory` à l'un de ses effets. N'y mettre que des moments marquants.
@@ -239,14 +261,16 @@ Référence : Trade Republic. Minimaliste, chic, épuré. En cas de doute, enlev
 - **Typographie :** Geist, embarquée dans le jeu. Graisses 400, 500 et 600 seulement. Le patrimoine net est le plus grand élément de l'écran. Tous les montants utilisent `tabular-nums` et les fonctions de `src/ui/format.ts`.
 - **Mise en page :** mobile d'abord (375 px), beaucoup d'espace, cartes `rounded-3xl`, boutons en pilule de 44 px de haut minimum. Les actifs forment une liste de lignes qui s'ouvrent d'un appui.
 - **Courbes :** SVG maison, sans librairie. Ligne de 2 px, dégradé léger dessous, ni grille ni axe des montants. La couleur suit la variation sur la durée affichée. Toute courbe se lit au doigt, à la souris et au clavier.
+- **Courbe du patrimoine :** la ligne grise est ce que le joueur a mis de côté. La surface qui la sépare du patrimoine est ce que ses placements ont gagné (émeraude) ou perdu (corail), et la légende donne les deux montants. Pas de pourcentage : un patrimoine grossit aussi de ce qu'on y ajoute.
 - **Scènes :** chaque carte a la sienne, un décor, un objet et parfois une personne face au joueur, dans un cadre de 360 sur 156. Un objet tient dans un carré de 100, posé à 96, éclairé par la gauche. Il est gris (`kit.tsx`) ; seul ce qui compte prend `ACCENT` : émeraude pour une occasion, corail pour un coup dur, blanc le reste du temps. Une scène qui échoue disparaît sans bloquer la partie.
 - **Personnage :** SVG dessiné couche par couche, le même partout. Ses couleurs naturelles (peau, cheveux, tissus) viennent des données, et sont la seule exception aux deux couleurs. Son humeur se lit dans l'en-tête et sur les cartes.
-- **Schémas :** `BalanceBar` montre sous chaque choix ce qu'il laisse sur le compte ; `Projection`, ce que deviendrait en dix ans une dépense de chaque mois si elle était placée.
+- **Schémas :** `BalanceBar` montre sous chaque choix ce qu'il laisse sur le compte ; `Projection`, ce que deviendrait une somme de chaque mois si elle était placée : dix ans pour une dépense, trente pour le placement automatique. Elle tient compte du plafond, et sa ligne est corail quand le placement perd de l'argent en général.
 - **Images 3D :** quinze rendus Blender, pour les logements, les voitures, les hôtels et les lauriers. Même studio, mêmes gris mats, une seule touche émeraude, fond transparent, 60 ko au plus. Tout le reste est en SVG.
+- **Icône :** une courbe blanche qui s'envole et son point émeraude (`public/icon.svg`). `icon.png`, pleine et sans coins, sert aux téléphones, qui la découpent ; `preview.png` illustre un lien partagé. Redessiner l'une demande de refaire les trois.
 - **Événements :** leur `tone` se voit au premier regard. `routine` n'a ni couleur ni étiquette, `opportunity` a un filet et une étiquette émeraude, `crisis` un filet et une étiquette corail. La suite d'un ancien choix porte une étiquette grise. Ne donner `crisis` qu'à un vrai coup dur.
 - **Bulles « Comprendre » :** un petit `?` gris, à côté des seules notions qui en ont besoin, jamais deux fois la même dans une carte. La bulle s'ouvre au-dessus de lui, sans cacher la valeur expliquée.
 - **Mouvement :** court (0,2 à 0,9 s) et amorti (`ease-soft`). Les montants défilent avec `AnimatedNumber`. Toujours respecter `prefers-reduced-motion` : une boucle porte le préfixe `motion-safe:`.
-- **Sons :** synthétisés dans `src/ui/sound.ts`, sans fichier audio, brefs et discrets. Le mois qui passe n'est qu'un choc feutré, dont la hauteur varie. Les sons marqués, un seul par mois au plus, sont réservés aux moments rares : gain ou perte d'au moins 10 % du patrimoine, niveau, objectif, retraite, laurier (`desk`, la sonnette de réception, réservée aux hôtels), alerte de la banque, krach. Un son ne porte jamais seul une information : l'écran la montre aussi. Le bouton muet les coupe tous.
+- **Sons :** synthétisés dans `src/ui/sound.ts`, sans fichier audio, brefs et discrets. Le mois qui passe n'est qu'un choc feutré, dont la hauteur varie. Les sons marqués, un seul par mois au plus, sont réservés aux moments rares : gain ou perte d'au moins 10 % du patrimoine, niveau, objectif, cap de patrimoine, retraite, laurier (`desk`, la sonnette de réception, réservée aux hôtels), alerte de la banque, krach. Un son ne porte jamais seul une information : l'écran la montre aussi. Le bouton muet les coupe tous.
 - **Historique :** le moteur enregistre chaque mois terminé dans `GameState.history` ; l'interface lit `getHistory()`, qui y ajoute la situation actuelle.
 
 ## 7. Commandes utiles
@@ -255,4 +279,4 @@ Référence : Trade Republic. Minimaliste, chic, épuré. En cas de doute, enlev
 - `blender --background --factory-startup --python tools/blender/render.py -- car-city` : refaire une image 3D, ou toutes si aucun nom n'est donné. `GAME_DRAFTS=dossier` les envoie ailleurs pour comparer.
 - `npm run test` : Lancer les tests unitaires du moteur financier.
 - `npm run build` : Compiler le projet pour vérifier qu'il n'y a aucune erreur TypeScript.
-- **Mise en ligne :** chaque push sur `main` lance les tests, puis publie le jeu sur https://s1moxi11.github.io/Interet-Compose/ (`.github/workflows/deploy.yml`). Le jeu y vit dans un sous-dossier : ne jamais écrire de chemin absolu (`/image.png`).
+- **Mise en ligne :** chaque push sur `main` lance les tests, puis publie le jeu sur https://s1moxi11.github.io/Interet-Compose/ (`.github/workflows/deploy.yml`). Le jeu y vit dans un sous-dossier : ne jamais écrire de chemin absolu (`/image.png`), sauf dans `index.html`, où Vite les rend relatifs.

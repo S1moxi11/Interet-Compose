@@ -62,6 +62,10 @@ export const remember = (state: GameState, event: JournalEvent): GameState => ({
   journal: [...state.journal, { month: state.month, ...event }],
 });
 
+/** Vrai si le mois en cours a déjà laissé une trace dans le journal. */
+export const hasFreshMemory = ({ journal, month }: GameState): boolean =>
+  journal.at(-1)?.month === month;
+
 /** Texte saisi par le joueur : sans espaces superflus ni excès de longueur ; vide si inutilisable. */
 export const normalizeName = (input: string, maxLength: number): string =>
   input.replace(/\s+/g, ' ').trim().slice(0, maxLength).trim();

@@ -119,6 +119,23 @@ describe('projectSavings (dix ans d’une petite dépense)', () => {
     }
     expect(projectSavings(0, 0.07, 2)[2]).toEqual({ year: 2, saved: 0, invested: 0 });
   });
+
+  it('s’arrête au plafond de versement : le reste ne rapporte plus rien', () => {
+    const [free, capped] = [Infinity, 6_000].map((max) => projectSavings(500, 0.05, 10, max));
+    // Un an de versements, puis plus rien que les intérêts, à côté de l'argent qui dort.
+    expect(capped[1]).toEqual(free[1]);
+    expect(capped[10].saved).toBe(60_000);
+    expect(capped[10].invested).toBeCloseTo(capped[1].invested * 1.05 ** 9 + 54_000, 6);
+    expect(capped[10].invested).toBeLessThan(free[10].invested);
+    // Un placement déjà plein ne reçoit rien.
+    expect(projectSavings(500, 0.05, 1, 0)[1]).toEqual({ year: 1, saved: 6_000, invested: 6_000 });
+  });
+
+  it('peut aussi perdre, pour un pari comme la crypto', () => {
+    const { saved, invested } = projectSavings(100, -0.15, 30)[30];
+    expect(invested).toBeGreaterThan(0);
+    expect(invested).toBeLessThan(saved / 4);
+  });
 });
 
 describe('inflation', () => {
